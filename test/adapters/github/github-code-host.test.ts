@@ -1,0 +1,107 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { Octokit } from "@octokit/rest";
+import { GitHubCodeHost } from "../../../src/adapters/github/github-code-host.ts";
+import { ProcessRunner } from "../../../src/process/process-runner.ts";
+
+const REPOSITORY = "mohasarc/kudospage";
+const BRANCH = "factory/FAC-1";
+const PULL_REQUEST_URL = "https://github.com/mohasarc/kudospage/pull/7";
+const PULL_REQUEST_NUMBER = 7;
+const CREATED_STATUS = 201;
+
+interface CreatedPullRequest {
+  readonly body: unknown;
+  readonly remoteBranchHead: string;
+}
+
+class GitRepositories {
+  private static readonly PROCESS_RUNNER = new ProcessRunner();
+
+  static async git(workingDirectory: string, args: readonly string[]): Promise<string> {
+    const outcome = await GitRepositories.PROCESS_RUNNER.run({ command: "git", args, workingDirectory });
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    return outcome.stdout.trim();
+  }
+
+  static async withFactoryBranch(): Promise<{ readonly workingDirectory: string; readonly remoteDirectory: string }> {
+    const root = await mkdtemp(path.join(tmpdir(), "factory-github-code-host-"));
+    const remoteDirectory = path.join(root, "remote.git");
+    const workingDirectory = path.join(root, "work");
+    await mkdir(remoteDirectory);
+    await mkdir(workingDirectory);
+    await GitRepositories.git(remoteDirectory, ["init", "--bare", "--quiet"]);
+    await GitRepositories.git(workingDirectory, ["-c", "init.defaultBranch=main", "init", "--quiet"]);
+    await GitRepositories.git(workingDirectory, ["config", "user.name", "Factory Test"]);
+    await GitRepositories.git(workingDirectory, ["config", "user.email", "factory-test@example.com"]);
+    await GitRepositories.git(workingDirectory, ["config", "commit.gpgsign", "false"]);
+    await writeFile(path.join(workingDirectory, "README.md"), "Kudos\n");
+    await GitRepositories.git(workingDirectory, ["add", "README.md"]);
+    await GitRepositories.git(workingDirectory, ["commit", "--quiet", "-m", "Start"]);
+    await GitRepositories.git(workingDirectory, ["checkout", "--quiet", "-b", BRANCH]);
+    await writeFile(path.join(workingDirectory, "kudos.md"), "Thanks\n");
+    await GitRepositories.git(workingDirectory, ["add", "kudos.md"]);
+    await GitRepositories.git(workingDirectory, ["commit", "--quiet", "-m", "Let visitors leave kudos"]);
+    return { workingDirectory, remoteDirectory };
+  }
+}
+
+class ScriptedGitHub {
+  readonly createdPullRequests: CreatedPullRequest[] = [];
+  private readonly remoteDirectory: string;
+
+  constructor(remoteDirectory: string) {
+    this.remoteDirectory = remoteDirectory;
+  }
+
+  octokit(): Octokit {
+    return new Octokit({ request: { fetch: this.fetch } });
+  }
+
+  private readonly fetch: typeof fetch = async (input, init) => {
+    const url = input instanceof Request ? input.url : input.toString();
+    if (url === `https://api.github.com/repos/${REPOSITORY}`) return ScriptedGitHub.json(200, { default_branch: "main" });
+    if (url === `https://api.github.com/repos/${REPOSITORY}/pulls` && init?.method === "POST") {
+      const body: unknown = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
+      const remoteBranchHead = await GitRepositories.git(this.remoteDirectory, ["rev-parse", `refs/heads/${BRANCH}`]);
+      this.createdPullRequests.push({ body, remoteBranchHead });
+      return ScriptedGitHub.json(CREATED_STATUS, { number: PULL_REQUEST_NUMBER, html_url: PULL_REQUEST_URL });
+    }
+    return ScriptedGitHub.json(404, { message: `Not scripted: ${url}` });
+  };
+
+  private static json(status: number, body: unknown): Response {
+    return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  }
+}
+
+describe("GitHubCodeHost.openPullRequest", () => {
+  it("pushes the branch to the push URL, then opens a PR against the default branch", async () => {
+    const { workingDirectory, remoteDirectory } = await GitRepositories.withFactoryBranch();
+    const gitHub = new ScriptedGitHub(remoteDirectory);
+    const codeHost = new GitHubCodeHost({
+      octokit: gitHub.octokit(),
+      repository: REPOSITORY,
+      pushUrl: remoteDirectory,
+      processRunner: new ProcessRunner(),
+    });
+
+    const pullRequest = await codeHost.openPullRequest({
+      branch: BRANCH,
+      title: "Let visitors leave kudos",
+      body: "## Why\n\nVisitors want to say thanks.\n",
+      workingDirectory,
+    });
+
+    assert.deepEqual(pullRequest, { number: PULL_REQUEST_NUMBER, url: PULL_REQUEST_URL });
+    assert.deepEqual(gitHub.createdPullRequests, [
+      {
+        body: { head: BRANCH, base: "main", title: "Let visitors leave kudos", body: "## Why\n\nVisitors want to say thanks.\n" },
+        remoteBranchHead: await GitRepositories.git(workingDirectory, ["rev-parse", BRANCH]),
+      },
+    ]);
+  });
+});
