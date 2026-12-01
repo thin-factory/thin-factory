@@ -35,11 +35,17 @@ export class BuildAgent {
   }
 
   private async runHarness(issue: Issue, branch: string): Promise<BuildResult> {
-    const harnessResult = await this.harness.run({
-      prompt: await this.buildPrompt(issue, branch),
-      workingDirectory: this.environment.projectDirectory,
-    });
-    return BuildResultParser.parse(harnessResult);
+    const request = { prompt: await this.buildPrompt(issue, branch), workingDirectory: this.environment.projectDirectory };
+    try {
+      return BuildResultParser.parse(await this.harness.run(request));
+    } catch (error) {
+      return { kind: "failed", report: `The Harness threw: ${BuildAgent.messageOf(error)}` };
+    }
+  }
+
+  private static messageOf(error: unknown): string {
+    if (error instanceof Error) return error.message;
+    return String(error);
   }
 
   private async readDecisionBrief(briefPath: string): Promise<string> {
