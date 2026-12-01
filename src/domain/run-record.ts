@@ -1,4 +1,4 @@
-export const STEP_NAMES = ["build"] as const;
+export const STEP_NAMES = ["build", "gate"] as const;
 export type StepName = (typeof STEP_NAMES)[number];
 
 export const RUN_RESULTS = ["succeeded", "failed"] as const;

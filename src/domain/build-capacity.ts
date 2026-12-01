@@ -28,6 +28,11 @@ export class BuildCapacity {
 
   private static buildsSinceMidnight(records: readonly RunRecord[], now: Date): number {
     const dayStart = BuildCapacity.dayStart(now).getTime();
-    return records.filter((record) => Date.parse(record.startedAt) >= dayStart).length;
+    const buildsToday = records.filter((record) => {
+      const isBuild = record.step === "build";
+      const startedToday = Date.parse(record.startedAt) >= dayStart;
+      return isBuild && startedToday;
+    });
+    return buildsToday.length;
   }
 }
