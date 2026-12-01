@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { access, mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { BuildHandoff } from "../../src/cli/build-handoff.ts";
+import { ProcessRunner } from "../../src/process/process-runner.ts";
+import type { AgentBuildReport } from "../../src/steps/build-agent.ts";
+import { GitRepositories } from "../support/git-repositories.ts";
+
+const BRANCH = GitRepositories.FACTORY_BRANCH;
+const PULL_REQUEST_REPORT: AgentBuildReport = {
+  kind: "pull-request",
+  branch: BRANCH,
+  title: "Let visitors leave kudos",
+  decisionBrief: "## Why\n\nVisitors want to say thanks.\n",
+};
+
+class Handoffs {
+  static async create(projectDirectory: string): Promise<BuildHandoff> {
+    const directory = path.join(await mkdtemp(path.join(tmpdir(), "factory-build-handoff-")), "handoff");
+    return new BuildHandoff({ directory, projectDirectory, processRunner: new ProcessRunner() });
+  }
+
+  static async writtenReport(handoff: BuildHandoff): Promise<unknown> {
+    return JSON.parse(await readFile(handoff.reportPath, "utf8"));
+  }
+}
+
+describe("BuildHandoff.write", () => {
+  it("writes the report and a bundle holding only the reported branch", async () => {
+    const { workingDirectory } = await GitRepositories.withFactoryBranch();
+    const handoff = await Handoffs.create(workingDirectory);
+
+    await handoff.write(PULL_REQUEST_REPORT);
+
+    assert.deepEqual(await Handoffs.writtenReport(handoff), PULL_REQUEST_REPORT);
+    const branchHead = await GitRepositories.git(workingDirectory, ["rev-parse", BRANCH]);
+    assert.equal(await GitRepositories.git(workingDirectory, ["bundle", "list-heads", handoff.bundlePath]), `${branchHead} refs/heads/${BRANCH}`);
+  });
+
+  it("writes only the report for a failed Build", async () => {
+    const { workingDirectory } = await GitRepositories.withFactoryBranch();
+    const handoff = await Handoffs.create(workingDirectory);
+    const failedReport: AgentBuildReport = { kind: "failed", report: "The schema is missing." };
+
+    await handoff.write(failedReport);
+
+    assert.deepEqual(await Handoffs.writtenReport(handoff), failedReport);
+    await assert.rejects(access(handoff.bundlePath));
+  });
+
+  it("rejects with git's error when the reported branch does not exist", async () => {
+    const { workingDirectory } = await GitRepositories.withFactoryBranch();
+    const handoff = await Handoffs.create(workingDirectory);
+
+    await assert.rejects(handoff.write({ ...PULL_REQUEST_REPORT, branch: "factory/FAC-9" }), /Bundling factory\/FAC-9 failed/);
+  });
+});
