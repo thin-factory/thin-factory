@@ -143,4 +143,21 @@ describe("GitHubCodeHost.openPullRequest", () => {
     );
     assert.ok(processRunner.invocations.length > 0);
   });
+
+  it("rejects with git's error and opens no PR when the push fails", async () => {
+    const { workingDirectory, remoteDirectory } = await GitRepositories.withFactoryBranch();
+    const gitHub = new ScriptedGitHub(remoteDirectory);
+    const codeHost = new GitHubCodeHost({
+      octokit: gitHub.octokit(),
+      repository: REPOSITORY,
+      pushUrl: path.join(remoteDirectory, "missing.git"),
+      token: TOKEN,
+      processRunner: new ProcessRunner(),
+    });
+
+    const opening = codeHost.openPullRequest({ branch: BRANCH, title: "Let visitors leave kudos", body: "", workingDirectory });
+
+    await assert.rejects(opening, /Pushing factory\/FAC-1 failed:[\s\S]*does not appear to be a git repository/);
+    assert.deepEqual(gitHub.createdPullRequests, []);
+  });
 });
