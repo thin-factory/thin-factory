@@ -29,4 +29,15 @@ describe("ProjectConfigLoader.load", () => {
 
     assert.deepEqual(loaded, { config: VALID_CONFIG });
   });
+
+  it("names the path when the Project has no config file", async () => {
+    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-config-"));
+
+    await assert.rejects(ProjectConfigLoader.load(projectDirectory), (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.ok(error.message.includes(path.join(projectDirectory, ProjectConfigLoader.CONFIG_PATH)));
+      assert.match(error.message, /No Project Config/);
+      return true;
+    });
+  });
 });
