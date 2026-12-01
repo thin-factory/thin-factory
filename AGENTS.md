@@ -13,7 +13,14 @@ Factory is a reusable software factory for its Owner (Mo). It installs into othe
 
 ## Commands
 
-None yet — add them as soon as the project has them.
+Node 24 runs the TypeScript directly; there is no build step. Verify with the same steps CI runs:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm typecheck
+pnpm lint
+pnpm test
+```
 
 ## How we work
 
