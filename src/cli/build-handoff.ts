@@ -17,6 +17,7 @@ export class BuildHandoff {
 
   private static readonly REPORT_SCHEMA: z.ZodType<AgentBuildReport> = z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("pull-request"), branch: z.string().min(1), title: z.string().min(1), decisionBrief: z.string() }),
+    z.object({ kind: z.literal("too-large"), suggestedSplit: z.string().min(1) }),
     z.object({ kind: z.literal("failed"), report: z.string().min(1) }),
   ]);
 

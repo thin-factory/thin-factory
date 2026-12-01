@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import type { BuildStartOutcome } from "../steps/build-step.ts";
+import type { BuildFinishOutcome, BuildStartOutcome } from "../steps/build-step.ts";
 import { StartedBuildFile } from "./started-build-file.ts";
 import type { CompositionRoot } from "./composition-root.ts";
 
@@ -40,15 +40,14 @@ export class FactoryProgram {
       });
     build
       .command("finish")
-      .description("Push the handed-off branch, open its PR and move the Issue to In Review. Needs the Provider secrets.")
+      .description("Open the PR from the handed-off branch and move the Issue to In Review, or return it to Backlog. Needs the Provider secrets.")
       .requiredOption(FactoryProgram.STARTED_BUILD_OPTION, "started Build recorded by build start")
       .requiredOption(FactoryProgram.HANDOFF_OPTION, "directory written by build agent")
       .action(async (options: HandoffOptions) => {
         const startedBuild = await StartedBuildFile.read(options.startedBuild);
         const handoff = compositionRoot.buildHandoff(options.handoff);
         const outcome = await (await compositionRoot.buildStep()).finish(startedBuild, await handoff.readReport(), handoff.bundlePath);
-        const pullRequest = outcome.pullRequest;
-        FactoryProgram.write(program, `Built ${outcome.issue.identifier} into PR #${String(pullRequest.number)}: ${pullRequest.url}`);
+        FactoryProgram.write(program, FactoryProgram.describeFinish(outcome));
       });
     return program;
   }
@@ -56,6 +55,11 @@ export class FactoryProgram {
   private static describeStart(outcome: BuildStartOutcome): string {
     if (outcome.kind === "idle") return `Build idle: ${outcome.reason}`;
     return `Started the Build of ${outcome.startedBuild.issue.identifier} on ${outcome.startedBuild.branch}`;
+  }
+
+  private static describeFinish(outcome: BuildFinishOutcome): string {
+    if (outcome.kind === "returned") return `Returned ${outcome.issue.identifier} to Backlog: ${outcome.reason}`;
+    return `Built ${outcome.issue.identifier} into PR #${String(outcome.pullRequest.number)}: ${outcome.pullRequest.url}`;
   }
 
   private static write(program: Command, line: string): void {

@@ -13,6 +13,7 @@ export interface BuildAgentEnvironment {
 
 export type AgentBuildReport =
   | { readonly kind: "pull-request"; readonly branch: string; readonly title: string; readonly decisionBrief: string }
+  | { readonly kind: "too-large"; readonly suggestedSplit: string }
   | { readonly kind: "failed"; readonly report: string };
 
 export class BuildAgent {

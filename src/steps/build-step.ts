@@ -31,11 +31,9 @@ export type BuildStartOutcome =
   | { readonly kind: "idle"; readonly reason: "no-ready-issue" | CapReason }
   | { readonly kind: "started"; readonly startedBuild: StartedBuild };
 
-export interface BuildFinishOutcome {
-  readonly kind: "built";
-  readonly issue: Issue;
-  readonly pullRequest: PullRequestReference;
-}
+export type BuildFinishOutcome =
+  | { readonly kind: "built"; readonly issue: Issue; readonly pullRequest: PullRequestReference }
+  | { readonly kind: "returned"; readonly issue: Issue; readonly reason: "too-large" };
 
 type PullRequestReport = Extract<AgentBuildReport, { kind: "pull-request" }>;
 
@@ -62,11 +60,19 @@ export class BuildStep {
   async finish(startedBuild: StartedBuild, agentReport: AgentBuildReport, branchSource: string): Promise<BuildFinishOutcome> {
     const { issue, startedAt } = startedBuild;
     if (agentReport.kind === "failed") throw new Error(`The Build of ${issue.identifier} failed: ${agentReport.report}`);
+    if (agentReport.kind === "too-large") return this.returnTooLarge(startedBuild, agentReport.suggestedSplit);
     const pullRequest = await this.openPullRequest(startedBuild, agentReport, branchSource);
     await this.ports.tracker.linkPullRequest(issue.id, pullRequest);
     await this.ports.tracker.setStatus(issue.id, "In Review");
     await this.postRunComment(issue, startedAt, "succeeded", `Opened PR #${String(pullRequest.number)}: ${pullRequest.url}`);
     return { kind: "built", issue, pullRequest };
+  }
+
+  private async returnTooLarge(startedBuild: StartedBuild, suggestedSplit: string): Promise<BuildFinishOutcome> {
+    const { issue, startedAt } = startedBuild;
+    await this.ports.tracker.setStatus(issue.id, "Backlog");
+    await this.postRunComment(issue, startedAt, "failed", `The Issue is too large for one PR. Suggested split:\n\n${suggestedSplit}`);
+    return { kind: "returned", issue, reason: "too-large" };
   }
 
   private async checkCapacity(now: Date): Promise<CapacityVerdict> {
