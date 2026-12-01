@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { ProjectConfigLoader } from "../../src/config/project-config.ts";
+
+const VALID_CONFIG = {
+  tracker: { provider: "linear", teamKey: "KUD" },
+  codeHost: { provider: "github", repository: "mohasarc/kudospage" },
+  harness: { provider: "claude-code" },
+  checkCommands: ["pnpm typecheck", "pnpm test"],
+};
+
+class ProjectDirectories {
+  static async withConfig(config: unknown): Promise<string> {
+    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-config-"));
+    await mkdir(path.join(projectDirectory, ".factory"));
+    await writeFile(path.join(projectDirectory, ProjectConfigLoader.CONFIG_PATH), JSON.stringify(config));
+    return projectDirectory;
+  }
+}
+
+describe("ProjectConfigLoader.load", () => {
+  it("loads a valid Project Config", async () => {
+    const projectDirectory = await ProjectDirectories.withConfig(VALID_CONFIG);
+
+    const loaded = await ProjectConfigLoader.load(projectDirectory);
+
+    assert.deepEqual(loaded, { config: VALID_CONFIG });
+  });
+});
