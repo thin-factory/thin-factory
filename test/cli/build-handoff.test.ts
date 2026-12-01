@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { access, mkdtemp, readFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -55,5 +55,28 @@ describe("BuildHandoff.write", () => {
     const handoff = await Handoffs.create(workingDirectory);
 
     await assert.rejects(handoff.write({ ...PULL_REQUEST_REPORT, branch: "factory/FAC-9" }), /Bundling factory\/FAC-9 failed/);
+  });
+});
+
+describe("BuildHandoff.readReport", () => {
+  it("reads back the report it wrote", async () => {
+    const { workingDirectory } = await GitRepositories.withFactoryBranch();
+    const handoff = await Handoffs.create(workingDirectory);
+    await handoff.write(PULL_REQUEST_REPORT);
+
+    assert.deepEqual(await handoff.readReport(), PULL_REQUEST_REPORT);
+  });
+
+  it("rejects a report that does not match the schema, naming the file", async () => {
+    const handoff = await Handoffs.create(tmpdir());
+    await mkdir(path.dirname(handoff.reportPath), { recursive: true });
+    await writeFile(handoff.reportPath, JSON.stringify({ kind: "pull-request", branch: BRANCH, title: "" }));
+
+    await assert.rejects(handoff.readReport(), (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.ok(error.message.includes(handoff.reportPath));
+      assert.match(error.message, /title|decisionBrief/);
+      return true;
+    });
   });
 });
