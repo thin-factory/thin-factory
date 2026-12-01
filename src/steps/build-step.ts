@@ -15,6 +15,7 @@ export interface StepEnvironment {
   readonly runLink?: string;
   readonly now: () => Date;
   readonly checkCommands: readonly string[];
+  readonly guidance?: string;
 }
 
 export interface BuildStepPorts {
@@ -116,7 +117,14 @@ export class BuildStep {
       BuildStep.branchFor(issue),
       "## Check commands",
       this.checkCommandList(),
+      ...this.guidanceSection(),
     ].join("\n\n");
+  }
+
+  private guidanceSection(): string[] {
+    const guidance = this.environment.guidance;
+    if (guidance === undefined) return [];
+    return ["## Project guidance", guidance];
   }
 
   private checkCommandList(): string {
