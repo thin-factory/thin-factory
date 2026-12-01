@@ -57,4 +57,28 @@ describe("ClaudeCodeHarness.run", () => {
 
     assert.deepEqual(result, { succeeded: true, output: RESULT_TEXT });
   });
+
+  it("fails when Claude Code reports an error", async () => {
+    const processRunner = new ScriptedProcessRunner({
+      exitCode: 0,
+      stdout: envelope({ isError: true, result: "The session hit its limit." }),
+      stderr: "",
+    });
+
+    const result = await new ClaudeCodeHarness(processRunner).run({ prompt: PROMPT, workingDirectory: WORKING_DIRECTORY });
+
+    assert.deepEqual(result, { succeeded: false, output: "The session hit its limit." });
+  });
+
+  it("fails when Claude Code exits non-zero", async () => {
+    const processRunner = new ScriptedProcessRunner({
+      exitCode: 1,
+      stdout: envelope({ isError: false, result: RESULT_TEXT }),
+      stderr: "",
+    });
+
+    const result = await new ClaudeCodeHarness(processRunner).run({ prompt: PROMPT, workingDirectory: WORKING_DIRECTORY });
+
+    assert.equal(result.succeeded, false);
+  });
 });
