@@ -1,12 +1,14 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import { DEFAULT_CAPS, type Caps } from "../domain/caps.ts";
 
 export interface ProjectConfig {
   readonly tracker: { readonly provider: "linear"; readonly teamKey: string };
   readonly codeHost: { readonly provider: "github"; readonly repository: string };
   readonly harness: { readonly provider: "claude-code" };
   readonly checkCommands: readonly string[];
+  readonly caps: Caps;
 }
 
 export interface LoadedProjectConfig {
@@ -17,12 +19,23 @@ export interface LoadedProjectConfig {
 export class ProjectConfigLoader {
   static readonly CONFIG_PATH = ".factory/config.json";
 
+  private static readonly CAPS_SCHEMA = z
+    .object({
+      maxBuilding: z.int().positive().exactOptional(),
+      maxInReview: z.int().positive().exactOptional(),
+      maxBuildsPerDay: z.int().positive().exactOptional(),
+    })
+    .strict()
+    .optional()
+    .transform((caps): Caps => ({ ...DEFAULT_CAPS, ...caps }));
+
   private static readonly SCHEMA: z.ZodType<ProjectConfig> = z
     .object({
       tracker: z.object({ provider: z.literal("linear"), teamKey: z.string().min(1) }),
       codeHost: z.object({ provider: z.literal("github"), repository: z.string().regex(/^[^/]+\/[^/]+$/) }),
       harness: z.object({ provider: z.literal("claude-code") }),
       checkCommands: z.array(z.string().min(1)),
+      caps: ProjectConfigLoader.CAPS_SCHEMA,
     })
     .strict();
 
