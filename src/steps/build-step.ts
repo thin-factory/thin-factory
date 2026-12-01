@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import type { Issue } from "../domain/issue.ts";
 import { NextIssueSelector } from "../domain/next-issue-selector.ts";
@@ -30,6 +30,7 @@ type PullRequestBuildResult = Extract<BuildResult, { kind: "pull-request" }>;
 
 export class BuildStep {
   private static readonly BRANCH_PREFIX = "factory/";
+  private static readonly PARENT_DIRECTORY = "..";
   private readonly ports: BuildStepPorts;
   private readonly environment: StepEnvironment;
 
@@ -65,13 +66,23 @@ export class BuildStep {
     if (pullRequestResult.branch !== branch) {
       throw new Error(`The Build of ${issue.identifier} reported branch ${pullRequestResult.branch} instead of ${branch}`);
     }
-    const decisionBriefPath = path.resolve(this.environment.projectDirectory, pullRequestResult.briefPath);
+    const decisionBrief = await this.readDecisionBrief(pullRequestResult.briefPath);
     return this.ports.codeHost.openPullRequest({
       branch,
       title: pullRequestResult.title,
-      body: await readFile(decisionBriefPath, "utf8"),
+      body: decisionBrief,
       workingDirectory: this.environment.projectDirectory,
     });
+  }
+
+  private async readDecisionBrief(briefPath: string): Promise<string> {
+    const projectRealPath = await realpath(this.environment.projectDirectory);
+    const briefRealPath = await realpath(path.resolve(projectRealPath, briefPath));
+    const relativeBriefPath = path.relative(projectRealPath, briefRealPath);
+    const leavesProject = relativeBriefPath.split(path.sep)[0] === BuildStep.PARENT_DIRECTORY;
+    const isOutsideProject = leavesProject || path.isAbsolute(relativeBriefPath);
+    if (isOutsideProject) throw new Error(`The Decision Brief ${briefPath} is outside the project directory`);
+    return readFile(briefRealPath, "utf8");
   }
 
   private async postRunComment(issue: Issue, startedAt: Date, pullRequest: PullRequestReference): Promise<void> {
