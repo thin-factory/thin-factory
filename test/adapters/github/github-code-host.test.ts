@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { devNull, tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { Octokit } from "@octokit/rest";
 import { GitHubCodeHost } from "../../../src/adapters/github/github-code-host.ts";
-import { ProcessRunner } from "../../../src/process/process-runner.ts";
+import { ProcessRunner, type ProcessInvocation, type ProcessOutcome } from "../../../src/process/process-runner.ts";
 
 const REPOSITORY = "mohasarc/kudospage";
 const BRANCH = "factory/FAC-1";
 const PULL_REQUEST_URL = "https://github.com/mohasarc/kudospage/pull/7";
 const PULL_REQUEST_NUMBER = 7;
 const CREATED_STATUS = 201;
+const TOKEN = "ghp_factory";
 
 interface CreatedPullRequest {
   readonly body: unknown;
@@ -46,6 +47,15 @@ class GitRepositories {
     await GitRepositories.git(workingDirectory, ["add", "kudos.md"]);
     await GitRepositories.git(workingDirectory, ["commit", "--quiet", "-m", "Let visitors leave kudos"]);
     return { workingDirectory, remoteDirectory };
+  }
+}
+
+class RecordingProcessRunner extends ProcessRunner {
+  readonly invocations: ProcessInvocation[] = [];
+
+  override run(invocation: ProcessInvocation): Promise<ProcessOutcome> {
+    this.invocations.push(invocation);
+    return super.run(invocation);
   }
 }
 
@@ -86,6 +96,7 @@ describe("GitHubCodeHost.openPullRequest", () => {
       octokit: gitHub.octokit(),
       repository: REPOSITORY,
       pushUrl: remoteDirectory,
+      token: TOKEN,
       processRunner: new ProcessRunner(),
     });
 
@@ -103,5 +114,33 @@ describe("GitHubCodeHost.openPullRequest", () => {
         remoteBranchHead: await GitRepositories.git(workingDirectory, ["rev-parse", BRANCH]),
       },
     ]);
+  });
+
+  it("pushes with the token in that invocation's environment and nothing else from the CLI's", async () => {
+    const { workingDirectory, remoteDirectory } = await GitRepositories.withFactoryBranch();
+    const processRunner = new RecordingProcessRunner();
+    const codeHost = new GitHubCodeHost({
+      octokit: new ScriptedGitHub(remoteDirectory).octokit(),
+      repository: REPOSITORY,
+      pushUrl: remoteDirectory,
+      token: TOKEN,
+      processRunner,
+    });
+
+    await codeHost.openPullRequest({ branch: BRANCH, title: "Let visitors leave kudos", body: "", workingDirectory });
+
+    const basicCredentials = Buffer.from(`x-access-token:${TOKEN}`).toString("base64");
+    assert.deepEqual(
+      processRunner.invocations.map((invocation) => invocation.environment),
+      processRunner.invocations.map(() => ({
+        PATH: process.env.PATH,
+        GIT_CONFIG_NOSYSTEM: "1",
+        GIT_CONFIG_GLOBAL: devNull,
+        GIT_CONFIG_COUNT: "1",
+        GIT_CONFIG_KEY_0: "http.extraheader",
+        GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${basicCredentials}`,
+      })),
+    );
+    assert.ok(processRunner.invocations.length > 0);
   });
 });
