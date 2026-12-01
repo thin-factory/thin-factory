@@ -1,14 +1,19 @@
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { access, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { BuildHandoff } from "../../src/cli/build-handoff.ts";
+import { StartedBuildFile } from "../../src/cli/started-build-file.ts";
 import { FactoryProgram } from "../../src/cli/program.ts";
 import type { Issue } from "../../src/domain/issue.ts";
-import { BuildStep } from "../../src/steps/build-step.ts";
+import { ProcessRunner } from "../../src/process/process-runner.ts";
+import { BuildAgent } from "../../src/steps/build-agent.ts";
+import { BuildStep, type StartedBuild } from "../../src/steps/build-step.ts";
 import { FakeCodeHost } from "../fakes/fake-code-host.ts";
 import { FakeHarness } from "../fakes/fake-harness.ts";
 import { FakeTracker } from "../fakes/fake-tracker.ts";
+import { GitRepositories } from "../support/git-repositories.ts";
 
 const READY_ISSUE: Issue = {
   id: "issue-1",
@@ -20,24 +25,10 @@ const READY_ISSUE: Issue = {
   rank: 1,
 };
 
+const BRANCH = GitRepositories.FACTORY_BRANCH;
+const STARTED_BUILD: StartedBuild = { issue: READY_ISSUE, branch: BRANCH, startedAt: "2026-12-02T09:00:00.000Z" };
 const BRIEF_PATH = "decision-brief.md";
-
-class BuildScenarios {
-  static async withReadyIssue(): Promise<{ readonly tracker: FakeTracker; readonly step: BuildStep }> {
-    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-program-"));
-    await writeFile(path.join(projectDirectory, BRIEF_PATH), "## Why\n");
-    const buildResult = { kind: "pull-request", branch: "factory/FAC-1", title: READY_ISSUE.title, briefPath: BRIEF_PATH };
-    const tracker = new FakeTracker([READY_ISSUE]);
-    const harness = new FakeHarness([{ succeeded: true, output: `\`\`\`json\n${JSON.stringify(buildResult)}\n\`\`\`` }]);
-    const step = new BuildStep({ tracker, codeHost: new FakeCodeHost(), harness }, { projectDirectory, now: () => new Date(), checkCommands: [] });
-    return { tracker, step };
-  }
-
-  static withoutReadyIssue(): BuildStep {
-    const environment = { projectDirectory: tmpdir(), now: () => new Date(), checkCommands: [] };
-    return new BuildStep({ tracker: new FakeTracker([]), codeHost: new FakeCodeHost(), harness: new FakeHarness([]) }, environment);
-  }
-}
+const DECISION_BRIEF = "## Why\n";
 
 class OutputCapture {
   readonly written: string[] = [];
@@ -47,40 +38,97 @@ class OutputCapture {
   };
 }
 
+class ProgramScenarios {
+  static async create(issues: readonly Issue[]) {
+    const { workingDirectory } = await GitRepositories.withFactoryBranch();
+    await writeFile(path.join(workingDirectory, BRIEF_PATH), DECISION_BRIEF);
+    const filesDirectory = await mkdtemp(path.join(tmpdir(), "factory-program-"));
+    const startedBuildPath = path.join(filesDirectory, "started-build.json");
+    const handoffDirectory = path.join(filesDirectory, "handoff");
+    const tracker = new FakeTracker(issues);
+    const codeHost = new FakeCodeHost();
+    const buildResult = { kind: "pull-request", branch: BRANCH, title: READY_ISSUE.title, briefPath: BRIEF_PATH };
+    const harness = new FakeHarness([{ succeeded: true, output: `\`\`\`json\n${JSON.stringify(buildResult)}\n\`\`\`` }]);
+    const environment = { projectDirectory: workingDirectory, now: () => new Date(), checkCommands: [] };
+    const root = {
+      buildStep: () => Promise.resolve(new BuildStep({ tracker, codeHost, harness }, environment)),
+      buildAgent: () => Promise.resolve(new BuildAgent(harness, environment)),
+      buildHandoff: (directory: string) => new BuildHandoff({ directory, projectDirectory: workingDirectory, processRunner: new ProcessRunner() }),
+    };
+    const output = new OutputCapture();
+    const run = (args: readonly string[]) => FactoryProgram.create(root).configureOutput(output).parseAsync(args, { from: "user" });
+    return { tracker, codeHost, harness, startedBuildPath, handoffDirectory, root, output, run };
+  }
+}
+
 describe("FactoryProgram", () => {
   it("lists the build command in its help", async () => {
-    const { step } = await BuildScenarios.withReadyIssue();
+    const { root } = await ProgramScenarios.create([]);
 
-    const help = FactoryProgram.create({ buildStep: () => Promise.resolve(step) }).helpInformation();
+    const help = FactoryProgram.create(root).helpInformation();
 
     assert.match(help, /^\s+build\b/m);
   });
 
-  it("runs the BuildStep from the composition root on build", async () => {
-    const { tracker, step } = await BuildScenarios.withReadyIssue();
+  it("lists the start, agent and finish subcommands of build", async () => {
+    const { root } = await ProgramScenarios.create([]);
 
-    await FactoryProgram.create({ buildStep: () => Promise.resolve(step) }).parseAsync(["build"], { from: "user" });
+    const buildCommand = FactoryProgram.create(root).commands.find((command) => command.name() === "build");
 
-    assert.equal(tracker.issue(READY_ISSUE.id).status, "In Review");
+    assert.deepEqual(
+      buildCommand?.commands.map((command) => command.name()),
+      ["start", "agent", "finish"],
+    );
+  });
+});
+
+describe("FactoryProgram build start", () => {
+  it("moves the top Ready Issue to Building and records the started Build", async () => {
+    const { tracker, startedBuildPath, output, run } = await ProgramScenarios.create([READY_ISSUE]);
+
+    await run(["build", "start", "--started-build", startedBuildPath]);
+
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "Building");
+    assert.equal((await StartedBuildFile.read(startedBuildPath)).branch, BRANCH);
+    assert.deepEqual(output.written, [`Started the Build of FAC-1 on ${BRANCH}\n`]);
   });
 
-  it("prints the opened PR after a Build", async () => {
-    const { step } = await BuildScenarios.withReadyIssue();
-    const output = new OutputCapture();
-    const program = FactoryProgram.create({ buildStep: () => Promise.resolve(step) }).configureOutput(output);
+  it("prints why the Build idled and records no started Build", async () => {
+    const { startedBuildPath, output, run } = await ProgramScenarios.create([]);
 
-    await program.parseAsync(["build"], { from: "user" });
-
-    assert.deepEqual(output.written, ["Built FAC-1 into PR #1: https://code-host.test/pull/1\n"]);
-  });
-
-  it("prints why the Build idled", async () => {
-    const output = new OutputCapture();
-    const step = BuildScenarios.withoutReadyIssue();
-    const program = FactoryProgram.create({ buildStep: () => Promise.resolve(step) }).configureOutput(output);
-
-    await program.parseAsync(["build"], { from: "user" });
+    await run(["build", "start", "--started-build", startedBuildPath]);
 
     assert.deepEqual(output.written, ["Build idle: no-ready-issue\n"]);
+    await assert.rejects(access(startedBuildPath));
+  });
+});
+
+describe("FactoryProgram build agent", () => {
+  it("runs the BuildAgent on the started Build and hands off its report and branch", async () => {
+    const { harness, startedBuildPath, handoffDirectory, root, output, run } = await ProgramScenarios.create([]);
+    await StartedBuildFile.write(startedBuildPath, STARTED_BUILD);
+
+    await run(["build", "agent", "--started-build", startedBuildPath, "--handoff", handoffDirectory]);
+
+    assert.ok(harness.requests[0]?.prompt.includes(READY_ISSUE.title));
+    const handoff = root.buildHandoff(handoffDirectory);
+    assert.deepEqual(await handoff.readReport(), { kind: "pull-request", branch: BRANCH, title: READY_ISSUE.title, decisionBrief: DECISION_BRIEF });
+    await access(handoff.bundlePath);
+    assert.deepEqual(output.written, ["Handed off the Build of FAC-1: pull-request\n"]);
+  });
+});
+
+describe("FactoryProgram build finish", () => {
+  it("opens the PR from the handed-off bundle and prints it", async () => {
+    const { tracker, codeHost, startedBuildPath, handoffDirectory, root, output, run } = await ProgramScenarios.create([{ ...READY_ISSUE, status: "Building" }]);
+    await StartedBuildFile.write(startedBuildPath, STARTED_BUILD);
+    const handoff = root.buildHandoff(handoffDirectory);
+    await handoff.write({ kind: "pull-request", branch: BRANCH, title: READY_ISSUE.title, decisionBrief: DECISION_BRIEF });
+
+    await run(["build", "finish", "--started-build", startedBuildPath, "--handoff", handoffDirectory]);
+
+    assert.deepEqual(codeHost.openedPullRequests, [{ branch: BRANCH, title: READY_ISSUE.title, body: DECISION_BRIEF, branchSource: handoff.bundlePath }]);
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "In Review");
+    assert.deepEqual(output.written, ["Built FAC-1 into PR #1: https://code-host.test/pull/1\n"]);
   });
 });
