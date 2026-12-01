@@ -97,6 +97,16 @@ describe("BuildAgent.run", () => {
     assert.deepEqual(report, tooLargeResult);
   });
 
+  it("reports a failed Build naming the error when the Harness throws", async () => {
+    const throwingHarness = { run: () => Promise.reject(new Error("claude was killed by SIGKILL")) };
+    const agent = new BuildAgent(throwingHarness, { projectDirectory: tmpdir(), checkCommands: CHECK_COMMANDS });
+
+    const report = await agent.run(BUILDING_ISSUE, BRANCH);
+
+    assert.equal(report.kind, "failed");
+    assert.match(report.report, /claude was killed by SIGKILL/);
+  });
+
   it("rejects a Decision Brief that links outside the project directory", async () => {
     const outsideDirectory = await mkdtemp(path.join(tmpdir(), "factory-outside-"));
     const outsideFile = path.join(outsideDirectory, "secrets.env");
