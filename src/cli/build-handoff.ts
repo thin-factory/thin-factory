@@ -14,6 +14,7 @@ export class BuildHandoff {
   private static readonly REPORT_FILE = "report.json";
   private static readonly BUNDLE_FILE = "branch.bundle";
   private static readonly SUCCESS_EXIT_CODE = 0;
+  private static readonly MISSING_FILE_CODE = "ENOENT";
 
   private static readonly REPORT_SCHEMA: z.ZodType<AgentBuildReport> = z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("pull-request"), branch: z.string().min(1), title: z.string().min(1), decisionBrief: z.string() }),
@@ -42,11 +43,29 @@ export class BuildHandoff {
   }
 
   async readReport(): Promise<AgentBuildReport> {
-    const reportText = await readFile(this.reportPath, "utf8");
+    const reportText = await BuildHandoff.unlessMissing(() => readFile(this.reportPath, "utf8"));
+    if (reportText === undefined) return BuildHandoff.failed("The agent job handed off no report.");
     const validation = BuildHandoff.REPORT_SCHEMA.safeParse(JSON.parse(reportText));
     if (!validation.success) throw new Error(`Invalid Build report at ${this.reportPath}:\n${z.prettifyError(validation.error)}`);
     if (validation.data.kind === "pull-request") await this.checkBundleIsRegularFile();
     return validation.data;
+  }
+
+  private static failed(report: string): AgentBuildReport {
+    return { kind: "failed", report };
+  }
+
+  private static async unlessMissing<T>(read: () => Promise<T>): Promise<T | undefined> {
+    try {
+      return await read();
+    } catch (error) {
+      if (BuildHandoff.isMissingFile(error)) return undefined;
+      throw error;
+    }
+  }
+
+  private static isMissingFile(error: unknown): boolean {
+    return error instanceof Error && "code" in error && error.code === BuildHandoff.MISSING_FILE_CODE;
   }
 
   private async checkBundleIsRegularFile(): Promise<void> {
