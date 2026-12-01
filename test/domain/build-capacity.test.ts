@@ -51,6 +51,16 @@ describe("BuildCapacity.check", () => {
 
     assert.deepEqual(BuildCapacity.check({ ...UNDER_EVERY_CAP, runRecords }, DEFAULT_CAPS), { allowed: false, reason: "builds-today" });
   });
+  it("does not count Gate records toward the daily cap, while counting the Builds beside them", () => {
+    const gateRecord: RunRecord = { step: "gate", result: "failed", startedAt: "2026-12-02T09:30:00.000Z", endedAt: "2026-12-02T09:40:00.000Z" };
+    const builds = ["2026-12-02T08:00:00.000Z", "2026-12-02T09:00:00.000Z"].map((startedAt) => buildRecord(startedAt));
+
+    assert.deepEqual(BuildCapacity.check({ ...UNDER_EVERY_CAP, runRecords: [...builds, gateRecord] }, DEFAULT_CAPS), { allowed: true });
+    assert.deepEqual(BuildCapacity.check({ ...UNDER_EVERY_CAP, runRecords: [...builds, gateRecord, buildRecord("2026-12-02T10:00:00.000Z")] }, DEFAULT_CAPS), {
+      allowed: false,
+      reason: "builds-today",
+    });
+  });
 });
 
 describe("BuildCapacity.dayStart", () => {
