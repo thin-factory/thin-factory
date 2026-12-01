@@ -198,6 +198,31 @@ describe("LinearTracker.comment", () => {
   });
 });
 
+describe("LinearTracker.addLabel", () => {
+  it("adds the team's label named like the Factory label to the Issue", async () => {
+    const linear = new ScriptedLinear([{ issueLabels: { nodes: [{ id: "label-needs-owner" }] } }, { issueAddLabel: { success: true } }]);
+
+    await linear.tracker().addLabel("id-FAC-1", "needs-owner");
+
+    assert.match(linear.request(0).query, /issueLabels\(filter: \{ name: \{ eq: \$name \}, team: \{ key: \{ eq: \$teamKey \} \} \}\)/);
+    assert.deepEqual(linear.request(0).variables, { teamKey: TEAM_KEY, name: "needs-owner" });
+    assert.match(linear.request(1).query, /issueAddLabel\(id: \$issueId, labelId: \$labelId\)/);
+    assert.deepEqual(linear.request(1).variables, { issueId: "id-FAC-1", labelId: "label-needs-owner" });
+  });
+
+  it("asks to run factory init when the team has no such label", async () => {
+    const linear = new ScriptedLinear([{ issueLabels: { nodes: [] } }]);
+
+    await assert.rejects(linear.tracker().addLabel("id-FAC-1", "needs-owner"), (error: unknown) => {
+      assert.ok(error instanceof MissingTrackerSetupError);
+      assert.match(error.message, /label named needs-owner/);
+      assert.match(error.message, /run `factory init`/);
+      return true;
+    });
+    assert.equal(linear.requests.length, 1);
+  });
+});
+
 describe("LinearTracker.linkPullRequest", () => {
   it("attaches the PR to the Issue", async () => {
     const linear = new ScriptedLinear([{ attachmentCreate: { success: true } }]);
