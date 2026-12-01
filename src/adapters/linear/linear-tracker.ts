@@ -26,6 +26,11 @@ export class LinearTracker {
       }
     }`;
 
+  private static readonly SET_STATUS_MUTATION = `
+    mutation FactorySetStatus($issueId: String!, $stateId: String!) {
+      issueUpdate(id: $issueId, input: { stateId: $stateId }) { success }
+    }`;
+
   private static readonly WORKFLOW_STATES_SCHEMA = z.object({
     workflowStates: z.object({ nodes: z.array(z.object({ id: z.string(), name: z.string() })) }),
   });
@@ -44,6 +49,8 @@ export class LinearTracker {
       ),
     }),
   });
+
+  private static readonly SET_STATUS_SCHEMA = z.object({ issueUpdate: z.object({ success: z.literal(true) }) });
 
   private readonly client: LinearGraphQLClient;
   private readonly teamKey: string;
@@ -65,6 +72,11 @@ export class LinearTracker {
       priority: LinearTracker.priorityOf(node.priority),
       rank: node.sortOrder,
     }));
+  }
+
+  async setStatus(issueId: string, status: IssueStatus): Promise<void> {
+    const stateId = await this.stateId(status);
+    await this.client.request(LinearTracker.SET_STATUS_MUTATION, { issueId, stateId }, LinearTracker.SET_STATUS_SCHEMA);
   }
 
   private async stateId(status: IssueStatus): Promise<string> {
