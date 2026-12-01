@@ -112,3 +112,14 @@ describe("LinearTracker.listIssues", () => {
     });
   });
 });
+
+describe("LinearTracker.setStatus", () => {
+  it("moves the Issue to the workflow state named like the Status", async () => {
+    const linear = new ScriptedLinear([WORKFLOW_STATES, { issueUpdate: { success: true } }]);
+
+    await linear.tracker().setStatus("id-FAC-1", "Building");
+
+    assert.match(linear.request(1).query, /issueUpdate\(id: \$issueId, input: \{ stateId: \$stateId \}\)/);
+    assert.deepEqual(linear.request(1).variables, { issueId: "id-FAC-1", stateId: "state-building" });
+  });
+});
