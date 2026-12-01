@@ -1,3 +1,8 @@
+export interface ProviderSecrets {
+  readonly linearApiKey: string;
+  readonly githubToken: string;
+}
+
 export class EnvironmentVariables {
   private readonly variables: NodeJS.ProcessEnv;
 
@@ -12,5 +17,15 @@ export class EnvironmentVariables {
     const isActionsRun = serverUrl !== undefined && repository !== undefined && runId !== undefined;
     if (!isActionsRun) return undefined;
     return `${serverUrl}/${repository}/actions/runs/${runId}`;
+  }
+
+  providerSecrets(): ProviderSecrets {
+    return { linearApiKey: this.secret("LINEAR_API_KEY"), githubToken: this.secret("FACTORY_GITHUB_TOKEN") };
+  }
+
+  private secret(name: string): string {
+    const value = this.variables[name];
+    if (value === undefined || value === "") throw new Error(`The secret ${name} is not set.`);
+    return value;
   }
 }
