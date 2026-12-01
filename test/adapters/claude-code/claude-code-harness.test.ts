@@ -81,4 +81,14 @@ describe("ClaudeCodeHarness.run", () => {
 
     assert.equal(result.succeeded, false);
   });
+
+  it("fails with the exit code and stderr when stdout is not a JSON envelope", async () => {
+    const processRunner = new ScriptedProcessRunner({ exitCode: 1, stdout: "", stderr: "Invalid API key" });
+
+    const result = await new ClaudeCodeHarness(processRunner).run({ prompt: PROMPT, workingDirectory: WORKING_DIRECTORY });
+
+    assert.equal(result.succeeded, false);
+    assert.match(result.output, /exit code 1/);
+    assert.match(result.output, /Invalid API key/);
+  });
 });
