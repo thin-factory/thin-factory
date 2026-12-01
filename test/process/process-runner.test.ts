@@ -40,4 +40,10 @@ describe("ProcessRunner.run", () => {
 
     assert.equal(outcome.stdout, `${workingDirectory}:probe`);
   });
+
+  it("rejects naming the command when it cannot start", async () => {
+    const invocation = { command: "factory-missing-command", args: [], workingDirectory: tmpdir() };
+
+    await assert.rejects(new ProcessRunner().run(invocation), /factory-missing-command/);
+  });
 });
