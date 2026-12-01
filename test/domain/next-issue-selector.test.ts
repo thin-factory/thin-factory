@@ -12,6 +12,7 @@ function readyIssue(identifier: string, priority: IssuePriority, rank: number): 
     status: "Ready",
     priority,
     rank,
+    held: false,
   };
 }
 

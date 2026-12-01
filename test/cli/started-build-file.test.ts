@@ -15,6 +15,7 @@ const STARTED_BUILD: StartedBuild = {
     status: "Ready",
     priority: "high",
     rank: 1.5,
+    held: false,
   },
   branch: "factory/FAC-1",
   startedAt: "2026-12-02T09:00:00.000Z",

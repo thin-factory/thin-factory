@@ -17,6 +17,7 @@ const BUILDING_ISSUE: Issue = {
   status: "Building",
   priority: "high",
   rank: 1,
+  held: false,
 };
 
 const BRANCH = "factory/FAC-1";

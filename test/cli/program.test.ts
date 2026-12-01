@@ -24,6 +24,7 @@ const READY_ISSUE: Issue = {
   status: "Ready",
   priority: "medium",
   rank: 1,
+  held: false,
 };
 
 const BRANCH = GitRepositories.FACTORY_BRANCH;
