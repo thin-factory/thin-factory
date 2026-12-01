@@ -1,5 +1,7 @@
-import { Command } from "commander";
+import { Command, Option } from "commander";
+import type { AgentBuildReport } from "../steps/build-agent.ts";
 import type { BuildFinishOutcome, BuildStartOutcome } from "../steps/build-step.ts";
+import type { BuildHandoff } from "./build-handoff.ts";
 import { StartedBuildFile } from "./started-build-file.ts";
 import type { CompositionRoot } from "./composition-root.ts";
 
@@ -9,6 +11,13 @@ interface StartedBuildOptions {
 
 interface HandoffOptions extends StartedBuildOptions {
   readonly handoff: string;
+}
+
+const AGENT_JOB_RESULTS = ["success", "failure", "cancelled", "skipped"] as const;
+type AgentJobResult = (typeof AGENT_JOB_RESULTS)[number];
+
+interface FinishOptions extends HandoffOptions {
+  readonly agentJobResult: AgentJobResult;
 }
 
 export class FactoryProgram {
@@ -43,13 +52,22 @@ export class FactoryProgram {
       .description("Open the PR from the handed-off branch and move the Issue to In Review, or return it to Backlog. Needs the Provider secrets.")
       .requiredOption(FactoryProgram.STARTED_BUILD_OPTION, "started Build recorded by build start")
       .requiredOption(FactoryProgram.HANDOFF_OPTION, "directory written by build agent")
-      .action(async (options: HandoffOptions) => {
+      .addOption(
+        new Option("--agent-job-result <result>", "how the agent job ended, from needs.agent.result").choices(AGENT_JOB_RESULTS).makeOptionMandatory(),
+      )
+      .action(async (options: FinishOptions) => {
         const startedBuild = await StartedBuildFile.read(options.startedBuild);
         const handoff = compositionRoot.buildHandoff(options.handoff);
-        const outcome = await (await compositionRoot.buildStep()).finish(startedBuild, await handoff.readReport(), handoff.bundlePath);
+        const agentReport = await FactoryProgram.agentReport(options.agentJobResult, handoff);
+        const outcome = await (await compositionRoot.buildStep()).finish(startedBuild, agentReport, handoff.bundlePath);
         FactoryProgram.write(program, FactoryProgram.describeFinish(outcome));
       });
     return program;
+  }
+
+  private static async agentReport(agentJobResult: AgentJobResult, handoff: BuildHandoff): Promise<AgentBuildReport> {
+    if (agentJobResult !== "success") return { kind: "failed", report: `The agent job ended with result ${agentJobResult}, so its handoff was not read.` };
+    return handoff.readReport();
   }
 
   private static describeStart(outcome: BuildStartOutcome): string {
