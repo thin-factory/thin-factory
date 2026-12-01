@@ -45,14 +45,33 @@ export class BuildHandoff {
   async readReport(): Promise<AgentBuildReport> {
     const reportText = await BuildHandoff.unlessMissing(() => readFile(this.reportPath, "utf8"));
     if (reportText === undefined) return BuildHandoff.failed("The agent job handed off no report.");
-    const validation = BuildHandoff.REPORT_SCHEMA.safeParse(JSON.parse(reportText));
-    if (!validation.success) throw new Error(`Invalid Build report at ${this.reportPath}:\n${z.prettifyError(validation.error)}`);
-    if (validation.data.kind === "pull-request") await this.checkBundleIsRegularFile();
+    const json = BuildHandoff.parseJson(reportText);
+    if (json === undefined) return BuildHandoff.failed("The handed-off report is not valid JSON.");
+    const validation = BuildHandoff.REPORT_SCHEMA.safeParse(json);
+    if (!validation.success) return BuildHandoff.failed(`The handed-off report does not match the schema:\n${z.prettifyError(validation.error)}`);
+    if (validation.data.kind !== "pull-request") return validation.data;
+    const bundleProblem = await this.bundleProblem();
+    if (bundleProblem !== undefined) return BuildHandoff.failed(bundleProblem);
     return validation.data;
+  }
+
+  private async bundleProblem(): Promise<string | undefined> {
+    const bundleStats = await BuildHandoff.unlessMissing(() => lstat(this.bundlePath));
+    if (bundleStats === undefined) return `The agent job handed off no branch bundle at ${this.bundlePath}.`;
+    if (!bundleStats.isFile()) return `The branch bundle ${this.bundlePath} is not a regular file.`;
+    return undefined;
   }
 
   private static failed(report: string): AgentBuildReport {
     return { kind: "failed", report };
+  }
+
+  private static parseJson(text: string): unknown {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return undefined;
+    }
   }
 
   private static async unlessMissing<T>(read: () => Promise<T>): Promise<T | undefined> {
@@ -66,11 +85,6 @@ export class BuildHandoff {
 
   private static isMissingFile(error: unknown): boolean {
     return error instanceof Error && "code" in error && error.code === BuildHandoff.MISSING_FILE_CODE;
-  }
-
-  private async checkBundleIsRegularFile(): Promise<void> {
-    const bundleStats = await lstat(this.bundlePath);
-    if (!bundleStats.isFile()) throw new Error(`The branch bundle ${this.bundlePath} is not a regular file`);
   }
 
   private async bundle(branch: string): Promise<void> {
