@@ -25,7 +25,7 @@ export class CompositionRoot {
 
   async buildStep(): Promise<BuildStep> {
     const loaded = await ProjectConfigLoader.load(this.projectDirectory);
-    return new BuildStep(this.ports(loaded.config), this.stepEnvironment(loaded));
+    return new BuildStep(this.ports(loaded.config), this.stepEnvironment());
   }
 
   async buildAgent(): Promise<BuildAgent> {
@@ -44,13 +44,11 @@ export class CompositionRoot {
     return { ...environment, guidance };
   }
 
-  stepEnvironment(loaded: LoadedProjectConfig): StepEnvironment {
+  stepEnvironment(): StepEnvironment {
     const runLink = this.variables.runLink();
-    const guidance = loaded.guidance;
-    const environment = { projectDirectory: this.projectDirectory, now: () => new Date(), checkCommands: loaded.config.checkCommands };
-    const environmentWithRunLink = runLink === undefined ? environment : { ...environment, runLink };
-    if (guidance === undefined) return environmentWithRunLink;
-    return { ...environmentWithRunLink, guidance };
+    const environment = { now: () => new Date() };
+    if (runLink === undefined) return environment;
+    return { ...environment, runLink };
   }
 
   private ports(config: ProjectConfig): BuildStepPorts {
@@ -65,7 +63,6 @@ export class CompositionRoot {
         token: secrets.githubToken,
         processRunner,
       }),
-      harness: new ClaudeCodeHarness(processRunner, this.environment),
     };
   }
 }

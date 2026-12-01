@@ -3,22 +3,17 @@ import { NextIssueSelector } from "../domain/next-issue-selector.ts";
 import { RunComment } from "../domain/run-comment.ts";
 import type { RunRecord } from "../domain/run-record.ts";
 import type { CodeHost, PullRequestReference } from "../ports/code-host.ts";
-import type { Harness } from "../ports/harness.ts";
 import type { Tracker } from "../ports/tracker.ts";
-import { BuildAgent, type AgentBuildReport } from "./build-agent.ts";
+import type { AgentBuildReport } from "./build-agent.ts";
 
 export interface StepEnvironment {
-  readonly projectDirectory: string;
   readonly runLink?: string;
   readonly now: () => Date;
-  readonly checkCommands: readonly string[];
-  readonly guidance?: string;
 }
 
 export interface BuildStepPorts {
   readonly tracker: Tracker;
   readonly codeHost: CodeHost;
-  readonly harness: Harness;
 }
 
 export interface StartedBuild {
@@ -27,9 +22,9 @@ export interface StartedBuild {
   readonly startedAt: string;
 }
 
-type IdleOutcome = { readonly kind: "idle"; readonly reason: "no-ready-issue" };
-
-export type BuildStartOutcome = IdleOutcome | { readonly kind: "started"; readonly startedBuild: StartedBuild };
+export type BuildStartOutcome =
+  | { readonly kind: "idle"; readonly reason: "no-ready-issue" }
+  | { readonly kind: "started"; readonly startedBuild: StartedBuild };
 
 export interface BuildFinishOutcome {
   readonly kind: "built";
@@ -37,20 +32,16 @@ export interface BuildFinishOutcome {
   readonly pullRequest: PullRequestReference;
 }
 
-export type BuildStepOutcome = IdleOutcome | BuildFinishOutcome;
-
 type PullRequestReport = Extract<AgentBuildReport, { kind: "pull-request" }>;
 
 export class BuildStep {
   private static readonly BRANCH_PREFIX = "factory/";
   private readonly ports: BuildStepPorts;
   private readonly environment: StepEnvironment;
-  private readonly agent: BuildAgent;
 
   constructor(ports: BuildStepPorts, environment: StepEnvironment) {
     this.ports = ports;
     this.environment = environment;
-    this.agent = new BuildAgent(ports.harness, environment);
   }
 
   async start(): Promise<BuildStartOutcome> {
@@ -59,14 +50,6 @@ export class BuildStep {
     if (issue === undefined) return { kind: "idle", reason: "no-ready-issue" };
     await this.ports.tracker.setStatus(issue.id, "Building");
     return { kind: "started", startedBuild: { issue, branch: BuildStep.branchFor(issue), startedAt: startedAt.toISOString() } };
-  }
-
-  async run(): Promise<BuildStepOutcome> {
-    const startOutcome = await this.start();
-    if (startOutcome.kind === "idle") return startOutcome;
-    const { startedBuild } = startOutcome;
-    const agentReport = await this.agent.run(startedBuild.issue, startedBuild.branch);
-    return this.finish(startedBuild, agentReport, this.environment.projectDirectory);
   }
 
   async finish(startedBuild: StartedBuild, agentReport: AgentBuildReport, branchSource: string): Promise<BuildFinishOutcome> {

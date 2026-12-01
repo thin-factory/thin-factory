@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import type { Issue } from "../src/domain/issue.ts";
 import { RunComment } from "../src/domain/run-comment.ts";
+import { BuildAgent } from "../src/steps/build-agent.ts";
 import { BuildStep } from "../src/steps/build-step.ts";
 import { FakeCodeHost } from "./fakes/fake-code-host.ts";
 import { FakeHarness } from "./fakes/fake-harness.ts";
@@ -30,8 +31,13 @@ describe("Main Loop on fakes", () => {
     const tracker = new FakeTracker([READY_ISSUE]);
     const codeHost = new FakeCodeHost();
     const harness = new FakeHarness([{ succeeded: true, output: `\`\`\`json\n${JSON.stringify(buildResult)}\n\`\`\`` }]);
+    const step = new BuildStep({ tracker, codeHost }, { now: () => new Date() });
+    const agent = new BuildAgent(harness, { projectDirectory, checkCommands: [] });
 
-    await new BuildStep({ tracker, codeHost, harness }, { projectDirectory, now: () => new Date(), checkCommands: [] }).run();
+    const startOutcome = await step.start();
+    assert.equal(startOutcome.kind, "started");
+    const report = await agent.run(startOutcome.startedBuild.issue, startOutcome.startedBuild.branch);
+    await step.finish(startOutcome.startedBuild, report, projectDirectory);
 
     assert.equal(tracker.issue(READY_ISSUE.id).status, "In Review");
     assert.deepEqual(

@@ -49,10 +49,9 @@ class ProgramScenarios {
     const codeHost = new FakeCodeHost();
     const buildResult = { kind: "pull-request", branch: BRANCH, title: READY_ISSUE.title, briefPath: BRIEF_PATH };
     const harness = new FakeHarness([{ succeeded: true, output: `\`\`\`json\n${JSON.stringify(buildResult)}\n\`\`\`` }]);
-    const environment = { projectDirectory: workingDirectory, now: () => new Date(), checkCommands: [] };
     const root = {
-      buildStep: () => Promise.resolve(new BuildStep({ tracker, codeHost, harness }, environment)),
-      buildAgent: () => Promise.resolve(new BuildAgent(harness, environment)),
+      buildStep: () => Promise.resolve(new BuildStep({ tracker, codeHost }, { now: () => new Date() })),
+      buildAgent: () => Promise.resolve(new BuildAgent(harness, { projectDirectory: workingDirectory, checkCommands: [] })),
       buildHandoff: (directory: string) => new BuildHandoff({ directory, projectDirectory: workingDirectory, processRunner: new ProcessRunner() }),
     };
     const output = new OutputCapture();

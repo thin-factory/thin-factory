@@ -55,31 +55,17 @@ describe("CompositionRoot.buildStep", () => {
 });
 
 describe("CompositionRoot.stepEnvironment", () => {
-  it("gives the BuildStep the project directory and the Actions run link", () => {
-    const environment = new CompositionRoot({ ...SECRETS, ...ACTIONS_VARIABLES }, "/work/kudospage").stepEnvironment({ config: VALID_CONFIG });
+  it("gives the BuildStep the Actions run link and a clock", () => {
+    const environment = new CompositionRoot({ ...SECRETS, ...ACTIONS_VARIABLES }, "/work/kudospage").stepEnvironment();
 
-    assert.equal(environment.projectDirectory, "/work/kudospage");
     assert.equal(environment.runLink, "https://github.com/mohasarc/kudospage/actions/runs/42");
     assert.ok(environment.now() instanceof Date);
   });
 
   it("leaves the run link out outside GitHub Actions", () => {
-    const environment = new CompositionRoot(SECRETS, "/work/kudospage").stepEnvironment({ config: VALID_CONFIG });
+    const environment = new CompositionRoot(SECRETS, "/work/kudospage").stepEnvironment();
 
     assert.equal(environment.runLink, undefined);
-  });
-
-  it("gives the BuildStep the Project Config's check commands", () => {
-    const environment = new CompositionRoot(SECRETS, "/work/kudospage").stepEnvironment({ config: VALID_CONFIG });
-
-    assert.deepEqual(environment.checkCommands, ["pnpm test"]);
-  });
-
-  it("gives the BuildStep the Project guidance when there is some", () => {
-    const root = new CompositionRoot(SECRETS, "/work/kudospage");
-
-    assert.equal(root.stepEnvironment({ config: VALID_CONFIG, guidance: "Keep pages small." }).guidance, "Keep pages small.");
-    assert.equal(root.stepEnvironment({ config: VALID_CONFIG }).guidance, undefined);
   });
 });
 
