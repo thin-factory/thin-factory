@@ -17,6 +17,7 @@ const VALID_CONFIG: ProjectConfig = {
   codeHost: { provider: "github", repository: "mohasarc/kudospage" },
   harness: { provider: "claude-code" },
   checkCommands: ["pnpm test"],
+  caps: { maxBuilding: 2, maxInReview: 4, maxBuildsPerDay: 5 },
 };
 
 class ProjectDirectories {
@@ -56,16 +57,22 @@ describe("CompositionRoot.buildStep", () => {
 
 describe("CompositionRoot.stepEnvironment", () => {
   it("gives the BuildStep the Actions run link and a clock", () => {
-    const environment = new CompositionRoot({ ...SECRETS, ...ACTIONS_VARIABLES }, "/work/kudospage").stepEnvironment();
+    const environment = new CompositionRoot({ ...SECRETS, ...ACTIONS_VARIABLES }, "/work/kudospage").stepEnvironment({ config: VALID_CONFIG });
 
     assert.equal(environment.runLink, "https://github.com/mohasarc/kudospage/actions/runs/42");
     assert.ok(environment.now() instanceof Date);
   });
 
   it("leaves the run link out outside GitHub Actions", () => {
-    const environment = new CompositionRoot(SECRETS, "/work/kudospage").stepEnvironment();
+    const environment = new CompositionRoot(SECRETS, "/work/kudospage").stepEnvironment({ config: VALID_CONFIG });
 
     assert.equal(environment.runLink, undefined);
+  });
+
+  it("gives the BuildStep the Project Config's caps", () => {
+    const environment = new CompositionRoot(SECRETS, "/work/kudospage").stepEnvironment({ config: VALID_CONFIG });
+
+    assert.deepEqual(environment.caps, { maxBuilding: 2, maxInReview: 4, maxBuildsPerDay: 5 });
   });
 });
 
