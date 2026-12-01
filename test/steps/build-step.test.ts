@@ -28,12 +28,17 @@ const PULL_REQUEST_TITLE = "Let visitors leave kudos";
 const STARTED_AT = new Date("2026-12-02T09:00:00.000Z");
 const ENDED_AT = new Date("2026-12-02T09:20:00.000Z");
 const RUN_LINK = "https://github.com/mohasarc/kudospage/actions/runs/42";
+const CHECK_COMMANDS = ["pnpm typecheck", "pnpm test"];
 
 function harnessOutput(result: unknown): HarnessResult {
   return { succeeded: true, output: `Done.\n\n\`\`\`json\n${JSON.stringify(result)}\n\`\`\`\n` };
 }
 
-async function buildScenario(issues: readonly Issue[], harnessResults: readonly HarnessResult[]) {
+interface ScenarioOptions {
+  readonly checkCommands?: readonly string[];
+}
+
+async function buildScenario(issues: readonly Issue[], harnessResults: readonly HarnessResult[], options: ScenarioOptions = {}) {
   const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-build-step-"));
   await writeFile(path.join(projectDirectory, BRIEF_PATH), DECISION_BRIEF);
   const tracker = new FakeTracker(issues);
@@ -41,7 +46,8 @@ async function buildScenario(issues: readonly Issue[], harnessResults: readonly 
   const harness = new FakeHarness(harnessResults);
   const clockReadings = [STARTED_AT, ENDED_AT];
   const now = () => clockReadings.shift() ?? ENDED_AT;
-  const step = new BuildStep({ tracker, codeHost, harness }, { projectDirectory, runLink: RUN_LINK, now });
+  const checkCommands = options.checkCommands ?? CHECK_COMMANDS;
+  const step = new BuildStep({ tracker, codeHost, harness }, { projectDirectory, runLink: RUN_LINK, now, checkCommands });
   return { projectDirectory, tracker, codeHost, harness, step };
 }
 
@@ -149,6 +155,22 @@ describe("BuildStep.run with a Ready Issue", () => {
 
     await assert.rejects(step.run(), /Decision Brief notes is not a regular file/);
     assert.deepEqual(codeHost.openedPullRequests, []);
+  });
+
+  it("lists the check commands in the prompt", async () => {
+    const { harness, step } = await buildScenario([READY_ISSUE], [PULL_REQUEST_RESULT]);
+
+    await step.run();
+
+    assert.ok(harness.requests[0]?.prompt.includes("## Check commands\n\n- `pnpm typecheck`\n- `pnpm test`"));
+  });
+
+  it("states that there are no check commands when none are configured", async () => {
+    const { harness, step } = await buildScenario([READY_ISSUE], [PULL_REQUEST_RESULT], { checkCommands: [] });
+
+    await step.run();
+
+    assert.ok(harness.requests[0]?.prompt.includes("## Check commands\n\nNone."));
   });
 
   it("rejects with the report when the Build fails", async () => {
