@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { Issue, IssuePriority, IssueStatus } from "../../domain/issue.ts";
+import type { PullRequestReference } from "../../ports/code-host.ts";
+import type { Tracker } from "../../ports/tracker.ts";
 import type { LinearGraphQLClient } from "./linear-graphql-client.ts";
 
 export class MissingTrackerSetupError extends Error {
@@ -9,7 +11,7 @@ export class MissingTrackerSetupError extends Error {
   }
 }
 
-export class LinearTracker {
+export class LinearTracker implements Tracker {
   private static readonly ISSUE_PAGE_SIZE = 250;
 
   private static readonly PRIORITIES_BY_LINEAR_PRIORITY: readonly IssuePriority[] = ["none", "urgent", "high", "medium", "low"];
@@ -36,6 +38,11 @@ export class LinearTracker {
       commentCreate(input: { issueId: $issueId, body: $body }) { success }
     }`;
 
+  private static readonly LINK_PULL_REQUEST_MUTATION = `
+    mutation FactoryLinkPullRequest($issueId: String!, $url: String!, $title: String!) {
+      attachmentCreate(input: { issueId: $issueId, url: $url, title: $title }) { success }
+    }`;
+
   private static readonly WORKFLOW_STATES_SCHEMA = z.object({
     workflowStates: z.object({ nodes: z.array(z.object({ id: z.string(), name: z.string() })) }),
   });
@@ -58,6 +65,8 @@ export class LinearTracker {
   private static readonly SET_STATUS_SCHEMA = z.object({ issueUpdate: z.object({ success: z.literal(true) }) });
 
   private static readonly COMMENT_SCHEMA = z.object({ commentCreate: z.object({ success: z.literal(true) }) });
+
+  private static readonly LINK_PULL_REQUEST_SCHEMA = z.object({ attachmentCreate: z.object({ success: z.literal(true) }) });
 
   private readonly client: LinearGraphQLClient;
   private readonly teamKey: string;
@@ -88,6 +97,15 @@ export class LinearTracker {
 
   async comment(issueId: string, body: string): Promise<void> {
     await this.client.request(LinearTracker.COMMENT_MUTATION, { issueId, body }, LinearTracker.COMMENT_SCHEMA);
+  }
+
+  async linkPullRequest(issueId: string, pullRequest: PullRequestReference): Promise<void> {
+    const title = `PR #${String(pullRequest.number)}`;
+    await this.client.request(
+      LinearTracker.LINK_PULL_REQUEST_MUTATION,
+      { issueId, url: pullRequest.url, title },
+      LinearTracker.LINK_PULL_REQUEST_SCHEMA,
+    );
   }
 
   private async stateId(status: IssueStatus): Promise<string> {
