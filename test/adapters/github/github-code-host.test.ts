@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
-import { access, chmod, mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import { devNull, tmpdir } from "node:os";
+import { access, chmod, mkdir, writeFile } from "node:fs/promises";
+import { devNull } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { Octokit } from "@octokit/rest";
 import { GitHubCodeHost } from "../../../src/adapters/github/github-code-host.ts";
 import { ProcessRunner, type ProcessInvocation, type ProcessOutcome } from "../../../src/process/process-runner.ts";
+import { GitRepositories } from "../../support/git-repositories.ts";
 
 const REPOSITORY = "mohasarc/kudospage";
-const BRANCH = "factory/FAC-1";
+const BRANCH = GitRepositories.FACTORY_BRANCH;
 const PULL_REQUEST_URL = "https://github.com/mohasarc/kudospage/pull/7";
 const PULL_REQUEST_NUMBER = 7;
 const CREATED_STATUS = 201;
@@ -17,37 +18,6 @@ const TOKEN = "ghp_factory";
 interface CreatedPullRequest {
   readonly body: unknown;
   readonly remoteBranchHead: string;
-}
-
-class GitRepositories {
-  private static readonly PROCESS_RUNNER = new ProcessRunner();
-
-  static async git(workingDirectory: string, args: readonly string[]): Promise<string> {
-    const outcome = await GitRepositories.PROCESS_RUNNER.run({ command: "git", args, workingDirectory });
-    assert.equal(outcome.exitCode, 0, outcome.stderr);
-    return outcome.stdout.trim();
-  }
-
-  static async withFactoryBranch(): Promise<{ readonly workingDirectory: string; readonly remoteDirectory: string }> {
-    const root = await mkdtemp(path.join(tmpdir(), "factory-github-code-host-"));
-    const remoteDirectory = path.join(root, "remote.git");
-    const workingDirectory = path.join(root, "work");
-    await mkdir(remoteDirectory);
-    await mkdir(workingDirectory);
-    await GitRepositories.git(remoteDirectory, ["init", "--bare", "--quiet"]);
-    await GitRepositories.git(workingDirectory, ["-c", "init.defaultBranch=main", "init", "--quiet"]);
-    await GitRepositories.git(workingDirectory, ["config", "user.name", "Factory Test"]);
-    await GitRepositories.git(workingDirectory, ["config", "user.email", "factory-test@example.com"]);
-    await GitRepositories.git(workingDirectory, ["config", "commit.gpgsign", "false"]);
-    await writeFile(path.join(workingDirectory, "README.md"), "Kudos\n");
-    await GitRepositories.git(workingDirectory, ["add", "README.md"]);
-    await GitRepositories.git(workingDirectory, ["commit", "--quiet", "-m", "Start"]);
-    await GitRepositories.git(workingDirectory, ["checkout", "--quiet", "-b", BRANCH]);
-    await writeFile(path.join(workingDirectory, "kudos.md"), "Thanks\n");
-    await GitRepositories.git(workingDirectory, ["add", "kudos.md"]);
-    await GitRepositories.git(workingDirectory, ["commit", "--quiet", "-m", "Let visitors leave kudos"]);
-    return { workingDirectory, remoteDirectory };
-  }
 }
 
 class RecordingProcessRunner extends ProcessRunner {
