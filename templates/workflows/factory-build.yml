@@ -128,6 +128,7 @@ jobs:
 
   finish:
     needs: [start, agent]
+    if: always() && needs.start.outputs.started_build != ''
     runs-on: ubuntu-latest
     environment: factory
     timeout-minutes: 15
@@ -155,6 +156,7 @@ jobs:
         working-directory: factory-core
         run: pnpm install --frozen-lockfile --prod
       - name: Receive the handoff
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: factory-build-handoff
@@ -165,6 +167,7 @@ jobs:
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           FACTORY_GITHUB_TOKEN: ${{ secrets.FACTORY_GITHUB_TOKEN }}
           FACTORY_STARTED_BUILD: ${{ needs.start.outputs.started_build }}
+          FACTORY_AGENT_JOB_RESULT: ${{ needs.agent.result }}
         run: |
           printf '%s\n' "$FACTORY_STARTED_BUILD" > "$RUNNER_TEMP/started-build.json"
-          node ../factory-core/bin/factory build finish --started-build "$RUNNER_TEMP/started-build.json" --handoff "$RUNNER_TEMP/handoff"
+          node ../factory-core/bin/factory build finish --started-build "$RUNNER_TEMP/started-build.json" --handoff "$RUNNER_TEMP/handoff" --agent-job-result "$FACTORY_AGENT_JOB_RESULT"
