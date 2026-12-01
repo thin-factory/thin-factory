@@ -16,6 +16,7 @@ export class BuildResultParser {
   });
 
   static parse(harnessResult: HarnessResult): BuildResult {
+    if (!harnessResult.succeeded) return BuildResultParser.failed(`The Harness did not succeed:\n\n${harnessResult.output}`);
     const jsonBlock = BuildResultParser.lastJsonBlock(harnessResult.output);
     if (jsonBlock === undefined) return BuildResultParser.failed("The Build output has no json block.");
     const json = BuildResultParser.parseJson(jsonBlock);
