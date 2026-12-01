@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { CompositionRoot } from "../../src/cli/composition-root.ts";
 import { ProjectConfigLoader, type ProjectConfig } from "../../src/config/project-config.ts";
+import { BuildAgent } from "../../src/steps/build-agent.ts";
 import { BuildStep } from "../../src/steps/build-step.ts";
 
 const SECRETS = { LINEAR_API_KEY: "lin_api_test", FACTORY_GITHUB_TOKEN: "ghp_test" };
@@ -78,5 +79,31 @@ describe("CompositionRoot.stepEnvironment", () => {
 
     assert.equal(root.stepEnvironment({ config: VALID_CONFIG, guidance: "Keep pages small." }).guidance, "Keep pages small.");
     assert.equal(root.stepEnvironment({ config: VALID_CONFIG }).guidance, undefined);
+  });
+});
+
+describe("CompositionRoot.buildAgent", () => {
+  it("builds a BuildAgent from the Project Config without any Provider secret", async () => {
+    const projectDirectory = await ProjectDirectories.withValidConfig();
+
+    const agent = await new CompositionRoot({ CLAUDE_CODE_OAUTH_TOKEN: "oauth_test" }, projectDirectory).buildAgent();
+
+    assert.ok(agent instanceof BuildAgent);
+  });
+});
+
+describe("CompositionRoot.agentEnvironment", () => {
+  it("gives the BuildAgent the project directory and the Project Config's check commands", () => {
+    const environment = new CompositionRoot({}, "/work/kudospage").agentEnvironment({ config: VALID_CONFIG });
+
+    assert.equal(environment.projectDirectory, "/work/kudospage");
+    assert.deepEqual(environment.checkCommands, ["pnpm test"]);
+  });
+
+  it("gives the BuildAgent the Project guidance when there is some", () => {
+    const root = new CompositionRoot({}, "/work/kudospage");
+
+    assert.equal(root.agentEnvironment({ config: VALID_CONFIG, guidance: "Keep pages small." }).guidance, "Keep pages small.");
+    assert.equal(root.agentEnvironment({ config: VALID_CONFIG }).guidance, undefined);
   });
 });
