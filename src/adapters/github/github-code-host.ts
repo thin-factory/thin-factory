@@ -1,3 +1,4 @@
+import { devNull } from "node:os";
 import type { Octokit } from "@octokit/rest";
 import type { CodeHost, PullRequestDraft, PullRequestReference } from "../../ports/code-host.ts";
 import type { ProcessRunner } from "../../process/process-runner.ts";
@@ -6,6 +7,7 @@ export interface GitHubCodeHostOptions {
   readonly octokit: Octokit;
   readonly repository: string;
   readonly pushUrl: string;
+  readonly token: string;
   readonly processRunner: ProcessRunner;
 }
 
@@ -15,15 +17,19 @@ interface RepositoryCoordinates {
 }
 
 export class GitHubCodeHost implements CodeHost {
+  private static readonly TOKEN_USER = "x-access-token";
+
   private readonly octokit: Octokit;
   private readonly coordinates: RepositoryCoordinates;
   private readonly pushUrl: string;
+  private readonly pushEnvironment: NodeJS.ProcessEnv;
   private readonly processRunner: ProcessRunner;
 
   constructor(options: GitHubCodeHostOptions) {
     this.octokit = options.octokit;
     this.coordinates = GitHubCodeHost.coordinatesOf(options.repository);
     this.pushUrl = options.pushUrl;
+    this.pushEnvironment = GitHubCodeHost.pushEnvironmentFor(options.token);
     this.processRunner = options.processRunner;
   }
 
@@ -45,7 +51,20 @@ export class GitHubCodeHost implements CodeHost {
       command: "git",
       args: ["push", this.pushUrl, `refs/heads/${draft.branch}:refs/heads/${draft.branch}`],
       workingDirectory: draft.workingDirectory,
+      environment: this.pushEnvironment,
     });
+  }
+
+  private static pushEnvironmentFor(token: string): NodeJS.ProcessEnv {
+    const basicCredentials = Buffer.from(`${GitHubCodeHost.TOKEN_USER}:${token}`).toString("base64");
+    return {
+      PATH: process.env.PATH,
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_GLOBAL: devNull,
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: "http.extraheader",
+      GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${basicCredentials}`,
+    };
   }
 
   private static coordinatesOf(repository: string): RepositoryCoordinates {
