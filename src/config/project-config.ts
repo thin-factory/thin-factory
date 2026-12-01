@@ -25,8 +25,26 @@ export class ProjectConfigLoader {
     })
     .strict();
 
+  private static readonly MISSING_FILE_CODE = "ENOENT";
+
   static async load(projectDirectory: string): Promise<LoadedProjectConfig> {
-    const configText = await readFile(path.join(projectDirectory, ProjectConfigLoader.CONFIG_PATH), "utf8");
+    const configText = await ProjectConfigLoader.readConfigText(path.join(projectDirectory, ProjectConfigLoader.CONFIG_PATH));
     return { config: ProjectConfigLoader.SCHEMA.parse(JSON.parse(configText)) };
+  }
+
+  private static async readConfigText(configPath: string): Promise<string> {
+    const configText = await ProjectConfigLoader.readOptionalFile(configPath);
+    if (configText === undefined) throw new Error(`No Project Config at ${configPath}; run \`factory init\` to write one.`);
+    return configText;
+  }
+
+  private static async readOptionalFile(filePath: string): Promise<string | undefined> {
+    try {
+      return await readFile(filePath, "utf8");
+    } catch (error) {
+      const isMissingFile = error instanceof Error && "code" in error && error.code === ProjectConfigLoader.MISSING_FILE_CODE;
+      if (isMissingFile) return undefined;
+      throw error;
+    }
   }
 }
