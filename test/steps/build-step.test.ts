@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import type { Issue } from "../../src/domain/issue.ts";
+import { RunComment } from "../../src/domain/run-comment.ts";
 import type { HarnessResult } from "../../src/ports/harness.ts";
 import { BuildStep } from "../../src/steps/build-step.ts";
 import { InstructionLibrary } from "../../src/steps/instruction-library.ts";
@@ -24,6 +25,9 @@ const READY_ISSUE: Issue = {
 const BRIEF_PATH = "decision-brief.md";
 const DECISION_BRIEF = "## Why\n\nVisitors want to say thanks.\n";
 const PULL_REQUEST_TITLE = "Let visitors leave kudos";
+const STARTED_AT = new Date("2026-12-02T09:00:00.000Z");
+const ENDED_AT = new Date("2026-12-02T09:20:00.000Z");
+const RUN_LINK = "https://github.com/mohasarc/kudospage/actions/runs/42";
 
 function harnessOutput(result: unknown): HarnessResult {
   return { succeeded: true, output: `Done.\n\n\`\`\`json\n${JSON.stringify(result)}\n\`\`\`\n` };
@@ -35,7 +39,9 @@ async function buildScenario(issues: readonly Issue[], harnessResults: readonly 
   const tracker = new FakeTracker(issues);
   const codeHost = new FakeCodeHost();
   const harness = new FakeHarness(harnessResults);
-  const step = new BuildStep({ tracker, codeHost, harness }, { projectDirectory });
+  const clockReadings = [STARTED_AT, ENDED_AT];
+  const now = () => clockReadings.shift() ?? ENDED_AT;
+  const step = new BuildStep({ tracker, codeHost, harness }, { projectDirectory, runLink: RUN_LINK, now });
   return { projectDirectory, tracker, codeHost, harness, step };
 }
 
@@ -77,6 +83,25 @@ describe("BuildStep.run with a Ready Issue", () => {
     const pullRequest = { number: 1, url: "https://code-host.test/pull/1" };
     assert.deepEqual(tracker.pullRequestLinks, [{ issueId: READY_ISSUE.id, pullRequest }]);
     assert.deepEqual(outcome, { kind: "built", issue: READY_ISSUE, pullRequest });
+  });
+
+  it("posts one run comment recording the Build", async () => {
+    const { tracker, step } = await buildScenario([READY_ISSUE], [PULL_REQUEST_RESULT]);
+
+    await step.run();
+
+    assert.equal(tracker.comments.length, 1);
+    const comment = tracker.comments[0];
+    assert.ok(comment);
+    assert.equal(comment.issueId, READY_ISSUE.id);
+    assert.deepEqual(RunComment.parse(comment.body), {
+      step: "build",
+      result: "succeeded",
+      startedAt: STARTED_AT.toISOString(),
+      endedAt: ENDED_AT.toISOString(),
+      runLink: RUN_LINK,
+      from: "ready",
+    });
   });
 
   it("builds the highest-ranked Ready Issue", async () => {
