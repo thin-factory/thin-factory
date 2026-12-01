@@ -48,7 +48,11 @@ class ScriptedLinear {
 }
 
 function linearIssue(fields: { readonly identifier: string; readonly priority: number; readonly sortOrder: number }) {
-  return { id: `id-${fields.identifier}`, title: `Title ${fields.identifier}`, description: "Details.", labels: { nodes: [] }, ...fields };
+  return { id: `id-${fields.identifier}`, title: `Title ${fields.identifier}`, description: "Details.", labels: { nodes: [] }, inverseRelations: { nodes: [] }, ...fields };
+}
+
+function inverseRelation(type: string, issueId: string, stateName: string) {
+  return { type, issue: { id: issueId, state: { name: stateName } } };
 }
 
 function labeledLinearIssue(identifier: string, labelNames: readonly string[]) {
@@ -76,6 +80,7 @@ describe("LinearTracker.listIssues", () => {
         priority: "high",
         rank: -3.5,
         held: false,
+        blockers: [],
       },
     ]);
   });
@@ -132,6 +137,42 @@ describe("LinearTracker.listIssues", () => {
       assert.match(error.message, /run `factory init`/);
       return true;
     });
+  });
+});
+
+describe("LinearTracker.listIssues blockers", () => {
+  it("reads the Issues that block it, with their Status, from its inverse blocks relations", async () => {
+    const blockedIssue = {
+      ...linearIssue({ identifier: "FAC-1", priority: 0, sortOrder: 0 }),
+      inverseRelations: {
+        nodes: [
+          inverseRelation("blocks", "id-FAC-2", "In Review"),
+          inverseRelation("blocks", "id-OPS-7", "Done"),
+          inverseRelation("related", "id-FAC-3", "Ready"),
+        ],
+      },
+    };
+    const linear = new ScriptedLinear([WORKFLOW_STATES, { issues: { nodes: [blockedIssue] } }]);
+
+    const issues = await linear.tracker().listIssues("Ready");
+
+    assert.match(linear.request(1).query, /inverseRelations \{ nodes \{ type issue \{ id state \{ name \} \} \} \}/);
+    assert.deepEqual(issues[0]?.blockers, [
+      { id: "id-FAC-2", status: "In Review" },
+      { id: "id-OPS-7", status: "Done" },
+    ]);
+  });
+
+  it("reads a blocker in a state outside the Factory's Statuses as Backlog", async () => {
+    const blockedIssue = {
+      ...linearIssue({ identifier: "FAC-1", priority: 0, sortOrder: 0 }),
+      inverseRelations: { nodes: [inverseRelation("blocks", "id-OPS-8", "In Progress")] },
+    };
+    const linear = new ScriptedLinear([WORKFLOW_STATES, { issues: { nodes: [blockedIssue] } }]);
+
+    const issues = await linear.tracker().listIssues("Ready");
+
+    assert.deepEqual(issues[0]?.blockers, [{ id: "id-OPS-8", status: "Backlog" }]);
   });
 });
 
