@@ -48,4 +48,10 @@ describe("BuildResultParser.parse on a failed Build", () => {
 
     assert.match(failureReport(true, output), /does not match/i);
   });
+
+  it("fails with the Harness output when the Harness did not succeed", () => {
+    const output = `The Harness crashed.\n\n${jsonBlock(PULL_REQUEST_RESULT)}`;
+
+    assert.match(failureReport(false, output), /The Harness crashed\./);
+  });
 });
