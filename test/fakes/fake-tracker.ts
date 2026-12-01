@@ -1,6 +1,8 @@
 import type { Issue, IssueStatus } from "../../src/domain/issue.ts";
+import { RunComment } from "../../src/domain/run-comment.ts";
+import type { IssueRunRecord } from "../../src/domain/run-record.ts";
 import type { PullRequestReference } from "../../src/ports/code-host.ts";
-import type { Tracker } from "../../src/ports/tracker.ts";
+import type { RunRecordQuery, Tracker } from "../../src/ports/tracker.ts";
 
 export interface StatusChange {
   readonly issueId: string;
@@ -51,5 +53,14 @@ export class FakeTracker implements Tracker {
   linkPullRequest(issueId: string, pullRequest: PullRequestReference): Promise<void> {
     this.pullRequestLinks.push({ issueId, pullRequest });
     return Promise.resolve();
+  }
+
+  listRunRecords(query: RunRecordQuery): Promise<IssueRunRecord[]> {
+    const runRecords = this.comments.flatMap((comment) => {
+      const record = RunComment.parse(comment.body);
+      if (record === undefined) return [];
+      return [{ ...record, issueId: comment.issueId }];
+    });
+    return Promise.resolve(runRecords.filter((record) => Date.parse(record.endedAt) >= query.since.getTime()));
   }
 }

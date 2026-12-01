@@ -2,7 +2,7 @@ import { z } from "zod";
 import { BUILD_ORIGINS, RUN_RESULTS, STEP_NAMES, type RunRecord } from "./run-record.ts";
 
 export class RunComment {
-  private static readonly MARKER_PREFIX = "<!-- factory-run ";
+  static readonly MARKER_PREFIX = "<!-- factory-run ";
   private static readonly MARKER_SUFFIX = " -->";
   private static readonly NOT_FOUND = -1;
 

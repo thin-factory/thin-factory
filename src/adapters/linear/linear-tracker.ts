@@ -1,8 +1,20 @@
 import { z } from "zod";
 import type { Issue, IssuePriority, IssueStatus } from "../../domain/issue.ts";
+import { RunComment } from "../../domain/run-comment.ts";
+import type { IssueRunRecord } from "../../domain/run-record.ts";
 import type { PullRequestReference } from "../../ports/code-host.ts";
-import type { Tracker } from "../../ports/tracker.ts";
+import type { RunRecordQuery, Tracker } from "../../ports/tracker.ts";
 import type { LinearGraphQLClient } from "./linear-graphql-client.ts";
+
+interface RunCommentNode {
+  readonly body: string;
+  readonly issue: { readonly id: string } | null;
+}
+
+interface RunCommentPage {
+  readonly nodes: readonly RunCommentNode[];
+  readonly pageInfo: { readonly hasNextPage: boolean; readonly endCursor: string | null };
+}
 
 export class MissingTrackerSetupError extends Error {
   constructor(teamKey: string, status: IssueStatus) {
@@ -25,6 +37,20 @@ export class LinearTracker implements Tracker {
     query FactoryIssues($stateId: ID!) {
       issues(filter: { state: { id: { eq: $stateId } } }, first: ${String(LinearTracker.ISSUE_PAGE_SIZE)}) {
         nodes { id identifier title description priority sortOrder }
+      }
+    }`;
+
+  private static readonly COMMENT_PAGE_SIZE = 250;
+
+  private static readonly RUN_COMMENTS_QUERY = `
+    query FactoryRunComments($teamKey: String!, $since: DateTimeOrDuration!, $marker: String!, $after: String) {
+      comments(
+        filter: { createdAt: { gte: $since }, body: { contains: $marker }, issue: { team: { key: { eq: $teamKey } } } }
+        first: ${String(LinearTracker.COMMENT_PAGE_SIZE)}
+        after: $after
+      ) {
+        nodes { body issue { id } }
+        pageInfo { hasNextPage endCursor }
       }
     }`;
 
@@ -59,6 +85,13 @@ export class LinearTracker implements Tracker {
           sortOrder: z.number(),
         }),
       ),
+    }),
+  });
+
+  private static readonly RUN_COMMENTS_SCHEMA = z.object({
+    comments: z.object({
+      nodes: z.array(z.object({ body: z.string(), issue: z.object({ id: z.string() }).nullable() })),
+      pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }),
     }),
   });
 
@@ -106,6 +139,31 @@ export class LinearTracker implements Tracker {
       { issueId, url: pullRequest.url, title },
       LinearTracker.LINK_PULL_REQUEST_SCHEMA,
     );
+  }
+
+  async listRunRecords(query: RunRecordQuery): Promise<IssueRunRecord[]> {
+    const runRecords: IssueRunRecord[] = [];
+    let after: string | null = null;
+    do {
+      const page = await this.runCommentPage(query.since, after);
+      runRecords.push(...LinearTracker.runRecordsOf(page.nodes));
+      after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+    } while (after !== null);
+    return runRecords;
+  }
+
+  private async runCommentPage(since: Date, after: string | null): Promise<RunCommentPage> {
+    const variables = { teamKey: this.teamKey, since: since.toISOString(), marker: RunComment.MARKER_PREFIX, after };
+    const data = await this.client.request(LinearTracker.RUN_COMMENTS_QUERY, variables, LinearTracker.RUN_COMMENTS_SCHEMA);
+    return data.comments;
+  }
+
+  private static runRecordsOf(nodes: readonly RunCommentNode[]): IssueRunRecord[] {
+    return nodes.flatMap((node) => {
+      const record = RunComment.parse(node.body);
+      if (record === undefined || node.issue === null) return [];
+      return [{ ...record, issueId: node.issue.id }];
+    });
   }
 
   private async stateId(status: IssueStatus): Promise<string> {
