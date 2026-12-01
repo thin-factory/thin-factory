@@ -3,10 +3,12 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { BuildHandoff } from "../src/cli/build-handoff.ts";
 import { DEFAULT_CAPS } from "../src/domain/caps.ts";
 import type { Issue } from "../src/domain/issue.ts";
 import { RunComment } from "../src/domain/run-comment.ts";
 import type { HarnessResult } from "../src/ports/harness.ts";
+import { ProcessRunner } from "../src/process/process-runner.ts";
 import { BuildAgent } from "../src/steps/build-agent.ts";
 import { BuildStep, type BuildFinishOutcome, type BuildStartOutcome } from "../src/steps/build-step.ts";
 import { FakeCodeHost } from "./fakes/fake-code-host.ts";
@@ -50,6 +52,15 @@ class MainLoop {
     const agent = new BuildAgent(harness, { projectDirectory: this.projectDirectory, checkCommands: [] });
     const report = await agent.run(issue, branch);
     return step.finish(startOutcome.startedBuild, report, this.projectDirectory);
+  }
+
+  async buildWithAgentJobHandingOffNothing(): Promise<BuildStartOutcome | BuildFinishOutcome> {
+    const step = this.buildStep();
+    const startOutcome = await step.start();
+    if (startOutcome.kind === "idle") return startOutcome;
+    const emptyHandoffDirectory = path.join(await mkdtemp(path.join(tmpdir(), "factory-main-loop-handoff-")), "handoff");
+    const handoff = new BuildHandoff({ directory: emptyHandoffDirectory, projectDirectory: this.projectDirectory, processRunner: new ProcessRunner() });
+    return step.finish(startOutcome.startedBuild, await handoff.readReport(), handoff.bundlePath);
   }
 
   private buildStep(): BuildStep {
@@ -140,6 +151,39 @@ describe("Main Loop on fakes", () => {
 
     assert.deepEqual(fourthTick, { kind: "idle", reason: "builds-today" });
     assert.equal(loop.codeHost.openedPullRequests.length, 3);
+    assert.equal(loop.tracker.issue("id-FAC-4").status, "Ready");
+  });
+
+  it("returns the Issue to Backlog with needs-owner when the agent job hands off nothing, then builds the next one", async () => {
+    const failing = MainLoop.readyIssue("FAC-1", 1);
+    const next = MainLoop.readyIssue("FAC-2", 2);
+    const loop = await MainLoop.create([failing, next]);
+
+    await loop.buildWithAgentJobHandingOffNothing();
+    const secondTick = await loop.build();
+
+    assert.equal(loop.tracker.issue(failing.id).status, "Backlog");
+    assert.deepEqual(loop.tracker.addedLabels, [{ issueId: failing.id, label: "needs-owner" }]);
+    assert.equal(secondTick.kind, "built");
+    assert.deepEqual(
+      loop.codeHost.openedPullRequests.map((draft) => draft.branch),
+      ["factory/FAC-2"],
+    );
+  });
+
+  it("counts a failed Build toward the Builds of the day", async () => {
+    const issues = ["FAC-1", "FAC-2", "FAC-3", "FAC-4"].map((identifier, index) => MainLoop.readyIssue(identifier, index));
+    const loop = await MainLoop.create(issues);
+
+    await loop.buildWithAgentJobHandingOffNothing();
+    for (const issue of issues.slice(1, 3)) {
+      await loop.build();
+      await loop.tracker.setStatus(issue.id, "Done");
+    }
+    const fourthTick = await loop.build();
+
+    assert.deepEqual(fourthTick, { kind: "idle", reason: "builds-today" });
+    assert.equal(loop.codeHost.openedPullRequests.length, 2);
     assert.equal(loop.tracker.issue("id-FAC-4").status, "Ready");
   });
 });
