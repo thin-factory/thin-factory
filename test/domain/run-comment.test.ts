@@ -47,3 +47,34 @@ describe("RunComment.format", () => {
     assert.match(RunComment.format(BUILD_RECORD), /<!-- factory-run \{.*\} -->$/);
   });
 });
+
+describe("RunComment.parse", () => {
+  it("round-trips a formatted record", () => {
+    assert.deepEqual(RunComment.parse(RunComment.format(BUILD_RECORD, "Opened PR #7.")), BUILD_RECORD);
+  });
+
+  it("round-trips a record without optional fields", () => {
+    const minimalRecord: RunRecord = {
+      step: "build",
+      result: "failed",
+      startedAt: RECORD_WITHOUT_RUN_LINK.startedAt,
+      endedAt: RECORD_WITHOUT_RUN_LINK.endedAt,
+    };
+
+    assert.deepEqual(RunComment.parse(RunComment.format(minimalRecord)), minimalRecord);
+  });
+
+  it("round-trips a run link that contains the marker's closing", () => {
+    const record: RunRecord = { ...BUILD_RECORD, runLink: "https://ci.test/runs/1?note=-->" };
+
+    assert.deepEqual(RunComment.parse(RunComment.format(record)), record);
+  });
+
+  it("returns undefined for a comment without a marker", () => {
+    assert.equal(RunComment.parse("Looks good to me."), undefined);
+  });
+
+  it("returns undefined for a marker that holds no RunRecord", () => {
+    assert.equal(RunComment.parse('<!-- factory-run {"step":"deploy"} -->'), undefined);
+  });
+});
