@@ -134,6 +134,18 @@ describe("FactoryProgram build finish", () => {
     assert.deepEqual(output.written, ["Built FAC-1 into PR #1: https://code-host.test/pull/1\n"]);
   });
 
+  it("returns the Issue of a too-large Build to Backlog and prints it", async () => {
+    const { tracker, codeHost, startedBuildPath, handoffDirectory, root, output, run } = await ProgramScenarios.create([{ ...READY_ISSUE, status: "Building" }]);
+    await StartedBuildFile.write(startedBuildPath, STARTED_BUILD);
+    await root.buildHandoff(handoffDirectory).write({ kind: "too-large", suggestedSplit: "1. Store kudos.\n2. Show kudos." });
+
+    await run(["build", "finish", "--started-build", startedBuildPath, "--handoff", handoffDirectory]);
+
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "Backlog");
+    assert.deepEqual(codeHost.openedPullRequests, []);
+    assert.deepEqual(output.written, ["Returned FAC-1 to Backlog: too-large\n"]);
+  });
+
   it("rejects with the agent's reason for a failed report and opens no PR", async () => {
     const { codeHost, startedBuildPath, handoffDirectory, root, run } = await ProgramScenarios.create([{ ...READY_ISSUE, status: "Building" }]);
     await StartedBuildFile.write(startedBuildPath, STARTED_BUILD);

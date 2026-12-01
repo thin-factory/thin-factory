@@ -93,6 +93,15 @@ describe("BuildHandoff.readReport", () => {
     assert.deepEqual(await handoff.readReport(), failedReport);
   });
 
+  it("reads back a too-large report written without a bundle", async () => {
+    const handoff = await Handoffs.create(tmpdir());
+    const tooLargeReport: AgentBuildReport = { kind: "too-large", suggestedSplit: "1. Store kudos.\n2. Show kudos." };
+    await handoff.write(tooLargeReport);
+
+    assert.deepEqual(await handoff.readReport(), tooLargeReport);
+    await assert.rejects(access(handoff.bundlePath));
+  });
+
   it("rejects a pull-request report with a directory in place of the bundle", async () => {
     const handoff = await Handoffs.create(tmpdir());
     await Handoffs.writeReportOnly(handoff, PULL_REQUEST_REPORT);

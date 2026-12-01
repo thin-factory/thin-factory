@@ -28,6 +28,15 @@ const RUN_LINK = "https://github.com/mohasarc/kudospage/actions/runs/42";
 const STARTED_BUILD: StartedBuild = { issue: READY_ISSUE, branch: "factory/FAC-1", startedAt: STARTED_AT.toISOString() };
 const BUNDLE_PATH = "/handoff/branch.bundle";
 const PULL_REQUEST_REPORT: AgentBuildReport = { kind: "pull-request", branch: "factory/FAC-1", title: PULL_REQUEST_TITLE, decisionBrief: DECISION_BRIEF };
+const SUGGESTED_SPLIT = "1. Store kudos.\n2. Show kudos on the page.";
+const FAILED_RUN_RECORD = {
+  step: "build",
+  result: "failed",
+  startedAt: STARTED_AT.toISOString(),
+  endedAt: ENDED_AT.toISOString(),
+  runLink: RUN_LINK,
+  from: "ready",
+};
 
 class StepScenarios {
   static create(issues: readonly Issue[], now: Date, caps: Caps = DEFAULT_CAPS) {
@@ -156,6 +165,28 @@ describe("BuildStep.finish", () => {
         },
       ],
     );
+  });
+
+  it("returns a too-large Build's Issue to Backlog without opening a PR", async () => {
+    const { tracker, codeHost, step } = StepScenarios.finishing();
+
+    const outcome = await step.finish(STARTED_BUILD, { kind: "too-large", suggestedSplit: SUGGESTED_SPLIT }, BUNDLE_PATH);
+
+    assert.deepEqual(outcome, { kind: "returned", issue: READY_ISSUE, reason: "too-large" });
+    assert.deepEqual(tracker.statusChanges, [{ issueId: READY_ISSUE.id, status: "Backlog" }]);
+    assert.deepEqual(codeHost.openedPullRequests, []);
+  });
+
+  it("posts the suggested split of a too-large Build in a failed run comment", async () => {
+    const { tracker, step } = StepScenarios.finishing();
+
+    await step.finish(STARTED_BUILD, { kind: "too-large", suggestedSplit: SUGGESTED_SPLIT }, BUNDLE_PATH);
+
+    const comment = tracker.comments[0];
+    assert.ok(comment);
+    assert.equal(tracker.comments.length, 1);
+    assert.ok(comment.body.includes(SUGGESTED_SPLIT));
+    assert.deepEqual(RunComment.parse(comment.body), FAILED_RUN_RECORD);
   });
 
   it("rejects with the report when the Build failed", async () => {
