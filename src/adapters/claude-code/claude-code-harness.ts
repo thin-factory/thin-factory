@@ -1,6 +1,11 @@
 import { z } from "zod";
 import type { Harness, HarnessRequest, HarnessResult } from "../../ports/harness.ts";
-import type { ProcessRunner } from "../../process/process-runner.ts";
+import type { ProcessOutcome, ProcessRunner } from "../../process/process-runner.ts";
+
+interface ResultEnvelope {
+  readonly is_error: boolean;
+  readonly result: string;
+}
 
 export class ClaudeCodeHarness implements Harness {
   private static readonly COMMAND = "claude";
@@ -22,8 +27,25 @@ export class ClaudeCodeHarness implements Harness {
       workingDirectory: request.workingDirectory,
       input: request.prompt,
     });
-    const envelope = ClaudeCodeHarness.ENVELOPE_SCHEMA.parse(JSON.parse(outcome.stdout));
+    const envelope = ClaudeCodeHarness.parseEnvelope(outcome.stdout);
+    if (envelope === undefined) return { succeeded: false, output: ClaudeCodeHarness.describeUnreadable(outcome) };
     const succeeded = outcome.exitCode === ClaudeCodeHarness.SUCCESS_EXIT_CODE && !envelope.is_error;
     return { succeeded, output: envelope.result };
+  }
+
+  private static parseEnvelope(stdout: string): ResultEnvelope | undefined {
+    try {
+      return ClaudeCodeHarness.ENVELOPE_SCHEMA.safeParse(JSON.parse(stdout)).data;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private static describeUnreadable(outcome: ProcessOutcome): string {
+    return [
+      `Claude Code ended with exit code ${String(outcome.exitCode)} without a JSON result.`,
+      `stdout:\n${outcome.stdout}`,
+      `stderr:\n${outcome.stderr}`,
+    ].join("\n\n");
   }
 }
