@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import type { Issue } from "../../src/domain/issue.ts";
+import type { HarnessResult } from "../../src/ports/harness.ts";
+import { BuildStep } from "../../src/steps/build-step.ts";
+import { InstructionLibrary } from "../../src/steps/instruction-library.ts";
+import { FakeCodeHost } from "../fakes/fake-code-host.ts";
+import { FakeHarness } from "../fakes/fake-harness.ts";
+import { FakeTracker } from "../fakes/fake-tracker.ts";
+
+const READY_ISSUE: Issue = {
+  id: "issue-1",
+  identifier: "FAC-1",
+  title: "Let visitors leave kudos",
+  description: "Visitors can post a kudos message on a page.",
+  status: "Ready",
+  priority: "high",
+  rank: 1,
+};
+
+const BRIEF_PATH = "decision-brief.md";
+const DECISION_BRIEF = "## Why\n\nVisitors want to say thanks.\n";
+const PULL_REQUEST_TITLE = "Let visitors leave kudos";
+
+function harnessOutput(result: unknown): HarnessResult {
+  return { succeeded: true, output: `Done.\n\n\`\`\`json\n${JSON.stringify(result)}\n\`\`\`\n` };
+}
+
+async function buildScenario(issues: readonly Issue[], harnessResults: readonly HarnessResult[]) {
+  const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-build-step-"));
+  await writeFile(path.join(projectDirectory, BRIEF_PATH), DECISION_BRIEF);
+  const tracker = new FakeTracker(issues);
+  const codeHost = new FakeCodeHost();
+  const harness = new FakeHarness(harnessResults);
+  const step = new BuildStep({ tracker, codeHost, harness }, { projectDirectory });
+  return { projectDirectory, tracker, codeHost, harness, step };
+}
+
+const PULL_REQUEST_RESULT = harnessOutput({
+  kind: "pull-request",
+  branch: "factory/FAC-1",
+  title: PULL_REQUEST_TITLE,
+  briefPath: BRIEF_PATH,
+});
+
+describe("BuildStep.run with a Ready Issue", () => {
+  it("moves the Issue from Ready through Building to In Review", async () => {
+    const { tracker, step } = await buildScenario([READY_ISSUE], [PULL_REQUEST_RESULT]);
+
+    await step.run();
+
+    assert.deepEqual(
+      tracker.statusChanges.map((change) => change.status),
+      ["Building", "In Review"],
+    );
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "In Review");
+  });
+
+  it("opens a PR on the Factory branch with the Decision Brief as its body", async () => {
+    const { projectDirectory, codeHost, step } = await buildScenario([READY_ISSUE], [PULL_REQUEST_RESULT]);
+
+    await step.run();
+
+    assert.deepEqual(codeHost.openedPullRequests, [
+      { branch: "factory/FAC-1", title: PULL_REQUEST_TITLE, body: DECISION_BRIEF, workingDirectory: projectDirectory },
+    ]);
+  });
+
+  it("links the PR to the Issue and returns it", async () => {
+    const { tracker, step } = await buildScenario([READY_ISSUE], [PULL_REQUEST_RESULT]);
+
+    const outcome = await step.run();
+
+    const pullRequest = { number: 1, url: "https://code-host.test/pull/1" };
+    assert.deepEqual(tracker.pullRequestLinks, [{ issueId: READY_ISSUE.id, pullRequest }]);
+    assert.deepEqual(outcome, { kind: "built", issue: READY_ISSUE, pullRequest });
+  });
+
+  it("builds the highest-ranked Ready Issue", async () => {
+    const lowerIssue: Issue = { ...READY_ISSUE, id: "issue-2", identifier: "FAC-2", priority: "low" };
+    const { tracker, step } = await buildScenario([lowerIssue, READY_ISSUE], [PULL_REQUEST_RESULT]);
+
+    await step.run();
+
+    assert.equal(tracker.issue(lowerIssue.id).status, "Ready");
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "In Review");
+  });
+
+  it("runs the Build instruction on the Issue in the project directory", async () => {
+    const { projectDirectory, harness, step } = await buildScenario([READY_ISSUE], [PULL_REQUEST_RESULT]);
+    const buildInstruction = await InstructionLibrary.read("build");
+
+    await step.run();
+
+    const request = harness.requests[0];
+    assert.ok(request);
+    assert.equal(request.workingDirectory, projectDirectory);
+    assert.ok(request.prompt.includes(buildInstruction));
+    assert.ok(request.prompt.includes(READY_ISSUE.identifier));
+    assert.ok(request.prompt.includes(READY_ISSUE.title));
+    assert.ok(request.prompt.includes(READY_ISSUE.description));
+    assert.ok(request.prompt.includes("factory/FAC-1"));
+  });
+
+  it("rejects with the report when the Build fails", async () => {
+    const failedResult = harnessOutput({ kind: "failed", report: "The schema is missing." });
+    const { codeHost, step } = await buildScenario([READY_ISSUE], [failedResult]);
+
+    await assert.rejects(step.run(), /The schema is missing\./);
+    assert.deepEqual(codeHost.openedPullRequests, []);
+  });
+
+  it("rejects naming both branches when the agent reports another branch", async () => {
+    const otherBranchResult = harnessOutput({
+      kind: "pull-request",
+      branch: "agent/fac-1-part-01",
+      title: PULL_REQUEST_TITLE,
+      briefPath: BRIEF_PATH,
+    });
+    const { codeHost, step } = await buildScenario([READY_ISSUE], [otherBranchResult]);
+
+    await assert.rejects(step.run(), /agent\/fac-1-part-01.*factory\/FAC-1/s);
+    assert.deepEqual(codeHost.openedPullRequests, []);
+  });
+});
