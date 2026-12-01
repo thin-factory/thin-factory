@@ -126,3 +126,15 @@ describe("BuildStep.run with a Ready Issue", () => {
     assert.deepEqual(codeHost.openedPullRequests, []);
   });
 });
+
+describe("BuildStep.run without a Ready Issue", () => {
+  it("idles without calling the Harness", async () => {
+    const backlogIssue: Issue = { ...READY_ISSUE, status: "Backlog" };
+    const { harness, step } = await buildScenario([backlogIssue], []);
+
+    const outcome = await step.run();
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "no-ready-issue" });
+    assert.deepEqual(harness.requests, []);
+  });
+});
