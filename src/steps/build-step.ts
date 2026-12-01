@@ -61,6 +61,9 @@ export class BuildStep {
     const { issue, startedAt } = startedBuild;
     if (agentReport.kind === "failed") return this.returnFailed(startedBuild, agentReport.report);
     if (agentReport.kind === "too-large") return this.returnTooLarge(startedBuild, agentReport.suggestedSplit);
+    if (agentReport.branch !== startedBuild.branch) {
+      return this.returnFailed(startedBuild, `The Build reported branch ${agentReport.branch} instead of ${startedBuild.branch}.`);
+    }
     const pullRequest = await this.openPullRequest(startedBuild, agentReport, branchSource);
     await this.ports.tracker.linkPullRequest(issue.id, pullRequest);
     await this.ports.tracker.setStatus(issue.id, "In Review");
@@ -95,12 +98,8 @@ export class BuildStep {
   }
 
   private async openPullRequest(startedBuild: StartedBuild, pullRequestReport: PullRequestReport, branchSource: string): Promise<PullRequestReference> {
-    const { issue, branch } = startedBuild;
-    if (pullRequestReport.branch !== branch) {
-      throw new Error(`The Build of ${issue.identifier} reported branch ${pullRequestReport.branch} instead of ${branch}`);
-    }
     return this.ports.codeHost.openPullRequest({
-      branch,
+      branch: startedBuild.branch,
       title: pullRequestReport.title,
       body: pullRequestReport.decisionBrief,
       branchSource,
