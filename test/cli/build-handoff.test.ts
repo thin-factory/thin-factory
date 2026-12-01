@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { access, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -20,6 +20,11 @@ class Handoffs {
   static async create(projectDirectory: string): Promise<BuildHandoff> {
     const directory = path.join(await mkdtemp(path.join(tmpdir(), "factory-build-handoff-")), "handoff");
     return new BuildHandoff({ directory, projectDirectory, processRunner: new ProcessRunner() });
+  }
+
+  static async writeReportOnly(handoff: BuildHandoff, report: AgentBuildReport): Promise<void> {
+    await mkdir(path.dirname(handoff.reportPath), { recursive: true });
+    await writeFile(handoff.reportPath, JSON.stringify(report));
   }
 
   static async writtenReport(handoff: BuildHandoff): Promise<unknown> {
@@ -78,5 +83,30 @@ describe("BuildHandoff.readReport", () => {
       assert.match(error.message, /title|decisionBrief/);
       return true;
     });
+  });
+
+  it("reads a failed report without a bundle", async () => {
+    const handoff = await Handoffs.create(tmpdir());
+    const failedReport: AgentBuildReport = { kind: "failed", report: "The schema is missing." };
+    await handoff.write(failedReport);
+
+    assert.deepEqual(await handoff.readReport(), failedReport);
+  });
+
+  it("rejects a pull-request report with a directory in place of the bundle", async () => {
+    const handoff = await Handoffs.create(tmpdir());
+    await Handoffs.writeReportOnly(handoff, PULL_REQUEST_REPORT);
+    await mkdir(handoff.bundlePath);
+
+    await assert.rejects(handoff.readReport(), /branch\.bundle is not a regular file/);
+  });
+
+  it("rejects a pull-request report with a symbolic link in place of the bundle", async () => {
+    const { workingDirectory } = await GitRepositories.withFactoryBranch();
+    const handoff = await Handoffs.create(tmpdir());
+    await Handoffs.writeReportOnly(handoff, PULL_REQUEST_REPORT);
+    await symlink(path.join(workingDirectory, ".git"), handoff.bundlePath);
+
+    await assert.rejects(handoff.readReport(), /branch\.bundle is not a regular file/);
   });
 });
