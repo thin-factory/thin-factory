@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { Issue, IssuePriority } from "../../src/domain/issue.ts";
+import { NextIssueSelector } from "../../src/domain/next-issue-selector.ts";
+
+function readyIssue(identifier: string, priority: IssuePriority, rank: number): Issue {
+  return {
+    id: `id-${identifier}`,
+    identifier,
+    title: `Title of ${identifier}`,
+    description: `Description of ${identifier}`,
+    status: "Ready",
+    priority,
+    rank,
+  };
+}
+
+describe("NextIssueSelector.select", () => {
+  it("returns undefined when there are no Issues", () => {
+    assert.equal(NextIssueSelector.select([]), undefined);
+  });
+
+  it("picks the higher priority", () => {
+    const issues = [
+      readyIssue("FAC-1", "low", 1),
+      readyIssue("FAC-2", "medium", 2),
+      readyIssue("FAC-3", "urgent", 3),
+      readyIssue("FAC-4", "high", 4),
+    ];
+
+    assert.equal(NextIssueSelector.select(issues)?.identifier, "FAC-3");
+  });
+
+  it("falls back to the lower rank on equal priority", () => {
+    const issues = [readyIssue("FAC-1", "high", 7), readyIssue("FAC-2", "high", 2)];
+
+    assert.equal(NextIssueSelector.select(issues)?.identifier, "FAC-2");
+  });
+
+  it("sorts no priority after low", () => {
+    const issues = [readyIssue("FAC-1", "none", 1), readyIssue("FAC-2", "low", 9)];
+
+    assert.equal(NextIssueSelector.select(issues)?.identifier, "FAC-2");
+  });
+});
