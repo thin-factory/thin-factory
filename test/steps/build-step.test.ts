@@ -214,11 +214,15 @@ describe("BuildStep.finish", () => {
     assert.deepEqual(RunComment.parse(comment.body), FAILED_RUN_RECORD);
   });
 
-  it("rejects naming both branches when the report names another branch than the started Build", async () => {
-    const { codeHost, step } = StepScenarios.finishing();
+  it("returns a Build that reported another branch than the started Build as failed, naming both", async () => {
+    const { tracker, codeHost, step } = StepScenarios.finishing();
     const otherBranchReport = { ...PULL_REQUEST_REPORT, branch: "main" };
 
-    await assert.rejects(step.finish(STARTED_BUILD, otherBranchReport, BUNDLE_PATH), /main.*factory\/FAC-1/s);
+    const outcome = await step.finish(STARTED_BUILD, otherBranchReport, BUNDLE_PATH);
+
+    assert.deepEqual(outcome, { kind: "returned", issue: READY_ISSUE, reason: "failed" });
+    assert.deepEqual(tracker.addedLabels, [{ issueId: READY_ISSUE.id, label: "needs-owner" }]);
+    assert.match(tracker.comments[0]?.body ?? "", /main.*factory\/FAC-1/s);
     assert.deepEqual(codeHost.openedPullRequests, []);
   });
 });
