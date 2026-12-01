@@ -1,3 +1,5 @@
+import { BuildCapacity, type CapacityVerdict } from "../domain/build-capacity.ts";
+import type { Caps } from "../domain/caps.ts";
 import type { Issue } from "../domain/issue.ts";
 import { NextIssueSelector } from "../domain/next-issue-selector.ts";
 import { RunComment } from "../domain/run-comment.ts";
@@ -9,6 +11,7 @@ import type { AgentBuildReport } from "./build-agent.ts";
 export interface StepEnvironment {
   readonly runLink?: string;
   readonly now: () => Date;
+  readonly caps: Caps;
 }
 
 export interface BuildStepPorts {
@@ -22,8 +25,10 @@ export interface StartedBuild {
   readonly startedAt: string;
 }
 
+type CapReason = Extract<CapacityVerdict, { allowed: false }>["reason"];
+
 export type BuildStartOutcome =
-  | { readonly kind: "idle"; readonly reason: "no-ready-issue" }
+  | { readonly kind: "idle"; readonly reason: "no-ready-issue" | CapReason }
   | { readonly kind: "started"; readonly startedBuild: StartedBuild };
 
 export interface BuildFinishOutcome {
@@ -46,6 +51,8 @@ export class BuildStep {
 
   async start(): Promise<BuildStartOutcome> {
     const startedAt = this.environment.now();
+    const capacity = await this.checkCapacity(startedAt);
+    if (!capacity.allowed) return { kind: "idle", reason: capacity.reason };
     const issue = NextIssueSelector.select(await this.ports.tracker.listIssues("Ready"));
     if (issue === undefined) return { kind: "idle", reason: "no-ready-issue" };
     await this.ports.tracker.setStatus(issue.id, "Building");
@@ -60,6 +67,17 @@ export class BuildStep {
     await this.ports.tracker.setStatus(issue.id, "In Review");
     await this.postRunComment(issue, startedAt, pullRequest);
     return { kind: "built", issue, pullRequest };
+  }
+
+  private async checkCapacity(now: Date): Promise<CapacityVerdict> {
+    const tracker = this.ports.tracker;
+    const [buildingIssues, inReviewIssues, runRecords] = await Promise.all([
+      tracker.listIssues("Building"),
+      tracker.listIssues("In Review"),
+      tracker.listRunRecords({ since: BuildCapacity.dayStart(now) }),
+    ]);
+    const snapshot = { buildingCount: buildingIssues.length, inReviewCount: inReviewIssues.length, runRecords, now };
+    return BuildCapacity.check(snapshot, this.environment.caps);
   }
 
   private async openPullRequest(startedBuild: StartedBuild, pullRequestReport: PullRequestReport, branchSource: string): Promise<PullRequestReference> {
