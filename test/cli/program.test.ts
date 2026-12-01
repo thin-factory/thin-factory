@@ -130,4 +130,13 @@ describe("FactoryProgram build finish", () => {
     assert.equal(tracker.issue(READY_ISSUE.id).status, "In Review");
     assert.deepEqual(output.written, ["Built FAC-1 into PR #1: https://code-host.test/pull/1\n"]);
   });
+
+  it("rejects with the agent's reason for a failed report and opens no PR", async () => {
+    const { codeHost, startedBuildPath, handoffDirectory, root, run } = await ProgramScenarios.create([{ ...READY_ISSUE, status: "Building" }]);
+    await StartedBuildFile.write(startedBuildPath, STARTED_BUILD);
+    await root.buildHandoff(handoffDirectory).write({ kind: "failed", report: "The schema is missing." });
+
+    await assert.rejects(run(["build", "finish", "--started-build", startedBuildPath, "--handoff", handoffDirectory]), /The schema is missing\./);
+    assert.deepEqual(codeHost.openedPullRequests, []);
+  });
 });
