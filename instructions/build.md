@@ -8,7 +8,8 @@ You are running the Build step of the Factory: turn one Ready Issue into one PR.
 2. Run the `work-to-prs` skill with the Issue below as its work description. Tell it:
    - to use the branch below as its only part branch, instead of its own branch naming;
    - to keep that branch name exactly as given when the part closes, with no slug rename;
-   - to keep every phase in that one part: treat each grouping decision as `STACK` and close the single part only after the final phase, never with `CUT_AT` or a further part.
+   - to keep every phase in that one part: treat each grouping decision as `STACK` and close the single part only after the final phase, never with `CUT_AT` or a further part;
+   - to use the commands under "Check commands" below as its verification commands, so they pass on the final head.
 3. Before reporting, confirm the branch below points at the final reviewed head, for example by comparing `git rev-parse <branch>` with the head `work-to-prs` reported. If the work did not end on that one branch, report a failed Build that says so.
 4. Never push, publish, or open a PR yourself, and never run `work-to-prs publish`. The Factory pushes the branch and opens the PR from your result.
 5. Write the Decision Brief to a Markdown file at a path the repository's git ignores. Check the path with `git check-ignore` before writing. The Decision Brief becomes the PR description and lets the Owner decide without reading code. Cover, briefly:

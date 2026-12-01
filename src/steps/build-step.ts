@@ -14,6 +14,7 @@ export interface StepEnvironment {
   readonly projectDirectory: string;
   readonly runLink?: string;
   readonly now: () => Date;
+  readonly checkCommands: readonly string[];
 }
 
 export interface BuildStepPorts {
@@ -31,6 +32,7 @@ type PullRequestBuildResult = Extract<BuildResult, { kind: "pull-request" }>;
 export class BuildStep {
   private static readonly BRANCH_PREFIX = "factory/";
   private static readonly PARENT_DIRECTORY = "..";
+  private static readonly NO_CHECK_COMMANDS = "None.";
   private readonly ports: BuildStepPorts;
   private readonly environment: StepEnvironment;
 
@@ -112,7 +114,15 @@ export class BuildStep {
       issue.description,
       "## Branch",
       BuildStep.branchFor(issue),
+      "## Check commands",
+      this.checkCommandList(),
     ].join("\n\n");
+  }
+
+  private checkCommandList(): string {
+    const checkCommands = this.environment.checkCommands;
+    if (checkCommands.length === 0) return BuildStep.NO_CHECK_COMMANDS;
+    return checkCommands.map((checkCommand) => `- \`${checkCommand}\``).join("\n");
   }
 
   private static branchFor(issue: Issue): string {
