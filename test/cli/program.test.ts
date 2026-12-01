@@ -32,6 +32,19 @@ class BuildScenarios {
     const step = new BuildStep({ tracker, codeHost: new FakeCodeHost(), harness }, { projectDirectory, now: () => new Date() });
     return { tracker, step };
   }
+
+  static withoutReadyIssue(): BuildStep {
+    const environment = { projectDirectory: tmpdir(), now: () => new Date() };
+    return new BuildStep({ tracker: new FakeTracker([]), codeHost: new FakeCodeHost(), harness: new FakeHarness([]) }, environment);
+  }
+}
+
+class OutputCapture {
+  readonly written: string[] = [];
+
+  readonly writeOut = (text: string): void => {
+    this.written.push(text);
+  };
 }
 
 describe("FactoryProgram", () => {
@@ -49,5 +62,25 @@ describe("FactoryProgram", () => {
     await FactoryProgram.create({ buildStep: () => Promise.resolve(step) }).parseAsync(["build"], { from: "user" });
 
     assert.equal(tracker.issue(READY_ISSUE.id).status, "In Review");
+  });
+
+  it("prints the opened PR after a Build", async () => {
+    const { step } = await BuildScenarios.withReadyIssue();
+    const output = new OutputCapture();
+    const program = FactoryProgram.create({ buildStep: () => Promise.resolve(step) }).configureOutput(output);
+
+    await program.parseAsync(["build"], { from: "user" });
+
+    assert.deepEqual(output.written, ["Built FAC-1 into PR #1: https://code-host.test/pull/1\n"]);
+  });
+
+  it("prints why the Build idled", async () => {
+    const output = new OutputCapture();
+    const step = BuildScenarios.withoutReadyIssue();
+    const program = FactoryProgram.create({ buildStep: () => Promise.resolve(step) }).configureOutput(output);
+
+    await program.parseAsync(["build"], { from: "user" });
+
+    assert.deepEqual(output.written, ["Build idle: no-ready-issue\n"]);
   });
 });
