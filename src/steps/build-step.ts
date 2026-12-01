@@ -1,4 +1,4 @@
-import { readFile, realpath } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import type { Issue } from "../domain/issue.ts";
 import { NextIssueSelector } from "../domain/next-issue-selector.ts";
@@ -82,6 +82,8 @@ export class BuildStep {
     const leavesProject = relativeBriefPath.split(path.sep)[0] === BuildStep.PARENT_DIRECTORY;
     const isOutsideProject = leavesProject || path.isAbsolute(relativeBriefPath);
     if (isOutsideProject) throw new Error(`The Decision Brief ${briefPath} is outside the project directory`);
+    const briefStats = await stat(briefRealPath);
+    if (!briefStats.isFile()) throw new Error(`The Decision Brief ${briefPath} is not a regular file`);
     return readFile(briefRealPath, "utf8");
   }
 
