@@ -31,7 +31,13 @@ type IdleOutcome = { readonly kind: "idle"; readonly reason: "no-ready-issue" };
 
 export type BuildStartOutcome = IdleOutcome | { readonly kind: "started"; readonly startedBuild: StartedBuild };
 
-export type BuildStepOutcome = IdleOutcome | { readonly kind: "built"; readonly issue: Issue; readonly pullRequest: PullRequestReference };
+export interface BuildFinishOutcome {
+  readonly kind: "built";
+  readonly issue: Issue;
+  readonly pullRequest: PullRequestReference;
+}
+
+export type BuildStepOutcome = IdleOutcome | BuildFinishOutcome;
 
 type PullRequestReport = Extract<AgentBuildReport, { kind: "pull-request" }>;
 
@@ -58,18 +64,23 @@ export class BuildStep {
   async run(): Promise<BuildStepOutcome> {
     const startOutcome = await this.start();
     if (startOutcome.kind === "idle") return startOutcome;
-    const { issue, branch, startedAt } = startOutcome.startedBuild;
-    const agentReport = await this.agent.run(issue, branch);
+    const { startedBuild } = startOutcome;
+    const agentReport = await this.agent.run(startedBuild.issue, startedBuild.branch);
+    return this.finish(startedBuild, agentReport, this.environment.projectDirectory);
+  }
+
+  async finish(startedBuild: StartedBuild, agentReport: AgentBuildReport, branchSource: string): Promise<BuildFinishOutcome> {
+    const { issue, startedAt } = startedBuild;
     if (agentReport.kind === "failed") throw new Error(`The Build of ${issue.identifier} failed: ${agentReport.report}`);
-    const pullRequest = await this.openPullRequest(issue, agentReport);
+    const pullRequest = await this.openPullRequest(startedBuild, agentReport, branchSource);
     await this.ports.tracker.linkPullRequest(issue.id, pullRequest);
     await this.ports.tracker.setStatus(issue.id, "In Review");
     await this.postRunComment(issue, startedAt, pullRequest);
     return { kind: "built", issue, pullRequest };
   }
 
-  private async openPullRequest(issue: Issue, pullRequestReport: PullRequestReport): Promise<PullRequestReference> {
-    const branch = BuildStep.branchFor(issue);
+  private async openPullRequest(startedBuild: StartedBuild, pullRequestReport: PullRequestReport, branchSource: string): Promise<PullRequestReference> {
+    const { issue, branch } = startedBuild;
     if (pullRequestReport.branch !== branch) {
       throw new Error(`The Build of ${issue.identifier} reported branch ${pullRequestReport.branch} instead of ${branch}`);
     }
@@ -77,7 +88,7 @@ export class BuildStep {
       branch,
       title: pullRequestReport.title,
       body: pullRequestReport.decisionBrief,
-      branchSource: this.environment.projectDirectory,
+      branchSource,
     });
   }
 
