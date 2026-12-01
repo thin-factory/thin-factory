@@ -7,6 +7,11 @@ export interface StatusChange {
   readonly status: IssueStatus;
 }
 
+export interface RecordedComment {
+  readonly issueId: string;
+  readonly body: string;
+}
+
 export interface PullRequestLink {
   readonly issueId: string;
   readonly pullRequest: PullRequestReference;
@@ -14,6 +19,7 @@ export interface PullRequestLink {
 
 export class FakeTracker implements Tracker {
   readonly statusChanges: StatusChange[] = [];
+  readonly comments: RecordedComment[] = [];
   readonly pullRequestLinks: PullRequestLink[] = [];
   private readonly issues: Map<string, Issue>;
 
@@ -34,6 +40,11 @@ export class FakeTracker implements Tracker {
   setStatus(issueId: string, status: IssueStatus): Promise<void> {
     this.issues.set(issueId, { ...this.issue(issueId), status });
     this.statusChanges.push({ issueId, status });
+    return Promise.resolve();
+  }
+
+  comment(issueId: string, body: string): Promise<void> {
+    this.comments.push({ issueId, body });
     return Promise.resolve();
   }
 
