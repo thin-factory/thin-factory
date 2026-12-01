@@ -11,6 +11,7 @@ export interface ProjectConfig {
 
 export interface LoadedProjectConfig {
   readonly config: ProjectConfig;
+  readonly guidance?: string;
 }
 
 export class ProjectConfigLoader {
@@ -25,6 +26,8 @@ export class ProjectConfigLoader {
     })
     .strict();
 
+  static readonly GUIDANCE_PATH = ".factory/guidance.md";
+
   private static readonly MISSING_FILE_CODE = "ENOENT";
 
   static async load(projectDirectory: string): Promise<LoadedProjectConfig> {
@@ -32,7 +35,9 @@ export class ProjectConfigLoader {
     const configText = await ProjectConfigLoader.readConfigText(configPath);
     const validation = ProjectConfigLoader.SCHEMA.safeParse(JSON.parse(configText));
     if (!validation.success) throw new Error(`Invalid Project Config at ${configPath}:\n${z.prettifyError(validation.error)}`);
-    return { config: validation.data };
+    const guidance = await ProjectConfigLoader.readOptionalFile(path.join(projectDirectory, ProjectConfigLoader.GUIDANCE_PATH));
+    if (guidance === undefined) return { config: validation.data };
+    return { config: validation.data, guidance };
   }
 
   private static async readConfigText(configPath: string): Promise<string> {
