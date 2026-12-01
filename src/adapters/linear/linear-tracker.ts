@@ -7,6 +7,17 @@ import type { PullRequestReference } from "../../ports/code-host.ts";
 import type { RunRecordQuery, Tracker } from "../../ports/tracker.ts";
 import type { LinearGraphQLClient } from "./linear-graphql-client.ts";
 
+interface IssueNode {
+  readonly id: string;
+  readonly identifier: string;
+  readonly title: string;
+  readonly description: string | null;
+  readonly priority: number;
+  readonly sortOrder: number;
+  readonly labels: { readonly nodes: readonly { readonly name: string }[] };
+  readonly inverseRelations: { readonly nodes: readonly InverseRelationNode[] };
+}
+
 interface InverseRelationNode {
   readonly type: string;
   readonly issue: { readonly id: string; readonly state: { readonly name: string } };
@@ -45,10 +56,13 @@ export class LinearTracker implements Tracker {
       workflowStates(filter: { team: { key: { eq: $teamKey } } }) { nodes { id name } }
     }`;
 
+  private static readonly ISSUE_FIELDS =
+    "id identifier title description priority sortOrder labels { nodes { name } } inverseRelations { nodes { type issue { id state { name } } } }";
+
   private static readonly ISSUES_QUERY = `
     query FactoryIssues($stateId: ID!) {
       issues(filter: { state: { id: { eq: $stateId } } }, first: ${String(LinearTracker.ISSUE_PAGE_SIZE)}) {
-        nodes { id identifier title description priority sortOrder labels { nodes { name } } inverseRelations { nodes { type issue { id state { name } } } } }
+        nodes { ${LinearTracker.ISSUE_FIELDS} }
       }
     }`;
 
@@ -95,24 +109,20 @@ export class LinearTracker implements Tracker {
     workflowStates: z.object({ nodes: z.array(z.object({ id: z.string(), name: z.string() })) }),
   });
 
-  private static readonly ISSUES_SCHEMA = z.object({
-    issues: z.object({
-      nodes: z.array(
-        z.object({
-          id: z.string(),
-          identifier: z.string(),
-          title: z.string(),
-          description: z.string().nullable(),
-          priority: z.number().int(),
-          sortOrder: z.number(),
-          labels: z.object({ nodes: z.array(z.object({ name: z.string() })) }),
-          inverseRelations: z.object({
-            nodes: z.array(z.object({ type: z.string(), issue: z.object({ id: z.string(), state: z.object({ name: z.string() }) }) })),
-          }),
-        }),
-      ),
+  private static readonly ISSUE_NODE_SCHEMA = z.object({
+    id: z.string(),
+    identifier: z.string(),
+    title: z.string(),
+    description: z.string().nullable(),
+    priority: z.number().int(),
+    sortOrder: z.number(),
+    labels: z.object({ nodes: z.array(z.object({ name: z.string() })) }),
+    inverseRelations: z.object({
+      nodes: z.array(z.object({ type: z.string(), issue: z.object({ id: z.string(), state: z.object({ name: z.string() }) }) })),
     }),
   });
+
+  private static readonly ISSUES_SCHEMA = z.object({ issues: z.object({ nodes: z.array(LinearTracker.ISSUE_NODE_SCHEMA) }) });
 
   private static readonly RUN_COMMENTS_SCHEMA = z.object({
     comments: z.object({
@@ -142,17 +152,7 @@ export class LinearTracker implements Tracker {
   async listIssues(status: IssueStatus): Promise<Issue[]> {
     const stateId = await this.stateId(status);
     const data = await this.client.request(LinearTracker.ISSUES_QUERY, { stateId }, LinearTracker.ISSUES_SCHEMA);
-    return data.issues.nodes.map((node) => ({
-      id: node.id,
-      identifier: node.identifier,
-      title: node.title,
-      description: node.description ?? "",
-      status,
-      priority: LinearTracker.priorityOf(node.priority),
-      rank: node.sortOrder,
-      held: node.labels.nodes.some((label) => label.name === LinearTracker.HELD_LABEL),
-      blockers: LinearTracker.blockersOf(node.inverseRelations.nodes),
-    }));
+    return data.issues.nodes.map((node) => LinearTracker.issueOf(node, status));
   }
 
   async setStatus(issueId: string, status: IssueStatus): Promise<void> {
@@ -219,6 +219,20 @@ export class LinearTracker implements Tracker {
     const teamLabel = data.issueLabels.nodes[0];
     if (teamLabel === undefined) throw new MissingTrackerSetupError(this.teamKey, `label named ${label}`);
     return teamLabel.id;
+  }
+
+  private static issueOf(node: IssueNode, status: IssueStatus): Issue {
+    return {
+      id: node.id,
+      identifier: node.identifier,
+      title: node.title,
+      description: node.description ?? "",
+      status,
+      priority: LinearTracker.priorityOf(node.priority),
+      rank: node.sortOrder,
+      held: node.labels.nodes.some((label) => label.name === LinearTracker.HELD_LABEL),
+      blockers: LinearTracker.blockersOf(node.inverseRelations.nodes),
+    };
   }
 
   private static blockersOf(inverseRelations: readonly InverseRelationNode[]): IssueBlocker[] {
