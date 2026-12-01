@@ -1,0 +1,119 @@
+# Factory
+
+A software factory that advances a **Project** with minimal human involvement: work enters as **Ideas** and **Issues**, agents build it, and the **Owner** steers and approves.
+
+## Language
+
+### Parties
+
+**Factory**:
+The reusable core of processes and rules that runs inside a **Project**. Opinionated about how work flows; neutral about what the Project is.
+_Avoid_: Engine, platform
+
+**Project**:
+A codebase the **Factory** is installed into, greenfield or existing.
+_Avoid_: Species, app, host
+
+**Project Config**:
+Everything specific to one **Project** that the **Factory** reads: its rules, checks, priorities and sources. Owned by the Project; never changed by a Factory upgrade.
+_Avoid_: Settings, overrides
+
+**Owner**:
+A person who steers a **Project** through the **Factory**: writes or promotes **Issues**, overrides **Triage**, and makes the **Owner Decision**.
+_Avoid_: User, human, admin
+
+**Harness**:
+The agent runtime that executes a **Factory** step, e.g. Claude Code, Codex, Cursor.
+_Avoid_: Agent, model
+
+**Provider**:
+An external tool a **Project** uses for a **Factory** concern, e.g. Linear as tracker. The Factory reaches each one through an adapter that translates Factory terms into the Provider's.
+_Avoid_: Integration, backend
+
+### Intake
+
+**Idea**:
+Raw input not yet fit for **Triage**, from research, simulated users or an **Owner**.
+_Avoid_: Ticket, suggestion
+
+**Idea Pool**:
+The collection of **Ideas** awaiting promotion to **Issues**.
+_Avoid_: Inbox, container, ideation box
+
+**Issue**:
+A unit of work in the **Backlog**, either awaiting **Triage** or already a **Ready Issue**.
+_Avoid_: Ticket, task
+
+**Backlog**:
+The set of **Issues** the **Factory** may build.
+_Avoid_: Queue, list
+
+**Sub-Issue**:
+An **Issue** split from a larger one along a logical seam, deployable to production on its own without regressions. The parent is done when all its Sub-Issues are.
+_Avoid_: Subtask, chunk
+
+**Blocker**:
+An **Issue** that must be done before another **Issue** may enter **Build**.
+_Avoid_: Dependency, prerequisite
+
+**Held Issue**:
+An **Issue** an **Owner** has marked as not for the **Factory** to build. **Triage** may tidy and rank it but never makes it a **Ready Issue**.
+_Avoid_: Manual issue, assigned issue
+
+**Ready Issue**:
+An **Issue** that meets the Ready bar: specified and prioritised enough to build without asking anyone.
+_Avoid_: Triaged issue, groomed issue
+
+**Triage**:
+The scheduled step that cleans, tags, completes and ranks **Issues** in the **Backlog**. **Owner**-set fields are outside its reach.
+_Avoid_: Grooming, prioritisation
+
+### Loops
+
+**Main Loop**:
+The cycle Triage → Build → Gate → Owner Decision → Merge that turns **Ready Issues** into merged changes.
+
+**Discovery Loop**:
+A scheduled loop that looks outside the **Project** (web, competitors, simulated users) and produces **Ideas**.
+_Avoid_: Producer loop, research loop, ideation agent
+
+**Self-Healing Loop**:
+A scheduled loop that looks at **Factory** outcomes and produces **Issues** that strengthen the **Project**'s own guardrails.
+_Avoid_: Hardening, maintenance
+
+### Main Loop steps
+
+**Build**:
+The step that turns one **Ready Issue** into one PR.
+_Avoid_: Implementation run, mutation
+
+**Gate**:
+The automated checks a PR must pass before an **Owner Decision**: the **Project**'s checks plus the **Reviewability Check**. Failure sends it back to **Build**.
+_Avoid_: CI, review
+
+**Decision Brief**:
+The PR description a **Build** produces: self-contained and brief, stating why the change exists, what changed in product terms, and its before/after (video preferred, else visuals or example behaviours), so an **Owner** can decide without reading code.
+_Avoid_: PR description, summary
+
+**Reviewability Check**:
+The **Gate** judgement of whether an **Owner** can decide on a PR from its description and evidence alone, without reading code.
+_Avoid_: PR review, code review
+
+**Done**:
+The state of an **Issue** whose PR is merged. Deployment belongs to the **Project**, not the **Factory**.
+
+**Owner Decision**:
+An **Owner**'s verdict on a PR: approve, reimplement, or reject.
+_Avoid_: Human review, approval
+
+**Owner PR**:
+A PR an **Owner** writes outside the **Main Loop**. It may link an **Issue** but needs none, and skips **Build** and the **Reviewability Check**.
+_Avoid_: Manual PR, human PR
+
+**Reimplement**:
+An **Owner Decision** that discards the PR and returns the **Issue** to **Ready** with the Owner's note attached.
+_Avoid_: Retry, redo
+
+**Reject**:
+An **Owner Decision** that cancels the **Issue** and records why.
+_Avoid_: Close, decline
