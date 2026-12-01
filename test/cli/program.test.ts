@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { access, mkdtemp, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -155,6 +155,22 @@ describe("FactoryProgram build finish", () => {
 
     assert.equal(tracker.issue(READY_ISSUE.id).status, "Backlog");
     assert.ok(tracker.comments[0]?.body.includes("The schema is missing."));
+    assert.deepEqual(codeHost.openedPullRequests, []);
+    assert.deepEqual(output.written, ["Returned FAC-1 to Backlog: failed\n"]);
+  });
+
+  it("returns the Issue to Backlog instead of pushing when a directory stands in for the bundle", async () => {
+    const { tracker, codeHost, startedBuildPath, handoffDirectory, root, output, run } = await ProgramScenarios.create([{ ...READY_ISSUE, status: "Building" }]);
+    await StartedBuildFile.write(startedBuildPath, STARTED_BUILD);
+    const handoff = root.buildHandoff(handoffDirectory);
+    await handoff.write({ kind: "pull-request", branch: BRANCH, title: READY_ISSUE.title, decisionBrief: DECISION_BRIEF });
+    await rm(handoff.bundlePath);
+    await mkdir(handoff.bundlePath);
+
+    await run(["build", "finish", "--started-build", startedBuildPath, "--handoff", handoffDirectory]);
+
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "Backlog");
+    assert.ok(tracker.comments[0]?.body.includes("is not a regular file"));
     assert.deepEqual(codeHost.openedPullRequests, []);
     assert.deepEqual(output.written, ["Returned FAC-1 to Backlog: failed\n"]);
   });

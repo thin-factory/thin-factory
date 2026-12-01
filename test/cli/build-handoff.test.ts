@@ -22,9 +22,9 @@ class Handoffs {
     return new BuildHandoff({ directory, projectDirectory, processRunner: new ProcessRunner() });
   }
 
-  static async writeReportOnly(handoff: BuildHandoff, report: AgentBuildReport): Promise<void> {
+  static async writeReportText(handoff: BuildHandoff, reportText: string): Promise<void> {
     await mkdir(path.dirname(handoff.reportPath), { recursive: true });
-    await writeFile(handoff.reportPath, JSON.stringify(report));
+    await writeFile(handoff.reportPath, reportText);
   }
 
   static async writtenReport(handoff: BuildHandoff): Promise<unknown> {
@@ -81,17 +81,24 @@ describe("BuildHandoff.readReport", () => {
     assert.match(report.report, /handed off no report/);
   });
 
-  it("rejects a report that does not match the schema, naming the file", async () => {
+  it("reads a failed report carrying the validation error when the report does not match the schema", async () => {
     const handoff = await Handoffs.create(tmpdir());
-    await mkdir(path.dirname(handoff.reportPath), { recursive: true });
-    await writeFile(handoff.reportPath, JSON.stringify({ kind: "pull-request", branch: BRANCH, title: "" }));
+    await Handoffs.writeReportText(handoff, JSON.stringify({ kind: "pull-request", branch: BRANCH, title: "" }));
 
-    await assert.rejects(handoff.readReport(), (error: unknown) => {
-      assert.ok(error instanceof Error);
-      assert.ok(error.message.includes(handoff.reportPath));
-      assert.match(error.message, /title|decisionBrief/);
-      return true;
-    });
+    const report = await handoff.readReport();
+
+    assert.equal(report.kind, "failed");
+    assert.match(report.report, /title|decisionBrief/);
+  });
+
+  it("reads a failed report when the report is not valid JSON", async () => {
+    const handoff = await Handoffs.create(tmpdir());
+    await Handoffs.writeReportText(handoff, "{ not json");
+
+    const report = await handoff.readReport();
+
+    assert.equal(report.kind, "failed");
+    assert.match(report.report, /not valid JSON/);
   });
 
   it("reads a failed report without a bundle", async () => {
@@ -111,20 +118,36 @@ describe("BuildHandoff.readReport", () => {
     await assert.rejects(access(handoff.bundlePath));
   });
 
-  it("rejects a pull-request report with a directory in place of the bundle", async () => {
+  it("reads a failed report for a pull-request report without a bundle", async () => {
     const handoff = await Handoffs.create(tmpdir());
-    await Handoffs.writeReportOnly(handoff, PULL_REQUEST_REPORT);
-    await mkdir(handoff.bundlePath);
+    await Handoffs.writeReportText(handoff, JSON.stringify(PULL_REQUEST_REPORT));
 
-    await assert.rejects(handoff.readReport(), /branch\.bundle is not a regular file/);
+    const report = await handoff.readReport();
+
+    assert.equal(report.kind, "failed");
+    assert.match(report.report, /branch\.bundle/);
   });
 
-  it("rejects a pull-request report with a symbolic link in place of the bundle", async () => {
+  it("reads a failed report for a pull-request report with a directory in place of the bundle", async () => {
+    const handoff = await Handoffs.create(tmpdir());
+    await Handoffs.writeReportText(handoff, JSON.stringify(PULL_REQUEST_REPORT));
+    await mkdir(handoff.bundlePath);
+
+    const report = await handoff.readReport();
+
+    assert.equal(report.kind, "failed");
+    assert.match(report.report, /branch\.bundle is not a regular file/);
+  });
+
+  it("reads a failed report for a pull-request report with a symbolic link in place of the bundle", async () => {
     const { workingDirectory } = await GitRepositories.withFactoryBranch();
     const handoff = await Handoffs.create(tmpdir());
-    await Handoffs.writeReportOnly(handoff, PULL_REQUEST_REPORT);
+    await Handoffs.writeReportText(handoff, JSON.stringify(PULL_REQUEST_REPORT));
     await symlink(path.join(workingDirectory, ".git"), handoff.bundlePath);
 
-    await assert.rejects(handoff.readReport(), /branch\.bundle is not a regular file/);
+    const report = await handoff.readReport();
+
+    assert.equal(report.kind, "failed");
+    assert.match(report.report, /branch\.bundle is not a regular file/);
   });
 });
