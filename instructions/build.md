@@ -1,0 +1,34 @@
+# Build
+
+You are running the Build step of the Factory: turn one Ready Issue into one PR. No one will answer questions during this run. When something is unclear, pick the simplest option that fits the Issue and record the choice in the Decision Brief.
+
+## Do
+
+1. Create the branch named under "Branch" below from the current default branch, and keep all work on it.
+2. Run the `work-to-prs` skill with the Issue below as its work description. Tell it:
+   - to use the branch below as its only part branch, instead of its own branch naming;
+   - to keep that branch name exactly as given when the part closes, with no slug rename;
+   - to keep every phase in that one part: treat each grouping decision as `STACK` and close the single part only after the final phase, never with `CUT_AT` or a further part.
+3. Before reporting, confirm the branch below points at the final reviewed head, for example by comparing `git rev-parse <branch>` with the head `work-to-prs` reported. If the work did not end on that one branch, report a failed Build that says so.
+4. Never push, publish, or open a PR yourself, and never run `work-to-prs publish`. The Factory pushes the branch and opens the PR from your result.
+5. Write the Decision Brief to a Markdown file at a path the repository's git ignores. Check the path with `git check-ignore` before writing. The Decision Brief becomes the PR description and lets the Owner decide without reading code. Cover, briefly:
+   - why the change exists;
+   - what changed, in product terms;
+   - before and after: video preferred, else screenshots or example behaviours;
+   - how to check the change in under a minute;
+   - the `work-to-prs` behaviour this run could not use: it has no single-PR grouping and no automatic publish, so the Factory opens the PR instead.
+6. End your output with exactly one fenced `json` block holding the result. Nothing after it.
+
+## Result
+
+When the branch below holds the finished work (a result naming any other branch counts as a failed Build):
+
+```json
+{ "kind": "pull-request", "branch": "<the branch below>", "title": "<PR title>", "briefPath": "<Decision Brief path, relative to the repository root>" }
+```
+
+When you could not finish:
+
+```json
+{ "kind": "failed", "report": "<what blocked the Build and what the Owner needs to decide>" }
+```
