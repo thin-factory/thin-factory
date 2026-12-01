@@ -1,4 +1,6 @@
-import { devNull } from "node:os";
+import { mkdtemp, rm } from "node:fs/promises";
+import { devNull, tmpdir } from "node:os";
+import path from "node:path";
 import type { Octokit } from "@octokit/rest";
 import type { CodeHost, PullRequestDraft, PullRequestReference } from "../../ports/code-host.ts";
 import type { ProcessRunner } from "../../process/process-runner.ts";
@@ -20,6 +22,8 @@ export class GitHubCodeHost implements CodeHost {
   private static readonly TOKEN_USER = "x-access-token";
 
   private static readonly SUCCESS_EXIT_CODE = 0;
+
+  private static readonly TRANSFER_DIRECTORY_PREFIX = "factory-push-";
 
   private readonly octokit: Octokit;
   private readonly coordinates: RepositoryCoordinates;
@@ -49,14 +53,33 @@ export class GitHubCodeHost implements CodeHost {
   }
 
   private async push(draft: PullRequestDraft): Promise<void> {
+    const branchReference = `refs/heads/${draft.branch}`;
+    const transferDirectory = await mkdtemp(path.join(tmpdir(), GitHubCodeHost.TRANSFER_DIRECTORY_PREFIX));
+    try {
+      await this.git(draft.branch, transferDirectory, ["init", "--bare", "--quiet"]);
+      await this.git(draft.branch, transferDirectory, ["fetch", "--quiet", "--no-tags", draft.workingDirectory, `${branchReference}:${branchReference}`]);
+      await this.git(draft.branch, transferDirectory, [
+        "-c",
+        `core.hooksPath=${devNull}`,
+        "push",
+        "--no-verify",
+        this.pushUrl,
+        `${branchReference}:${branchReference}`,
+      ]);
+    } finally {
+      await rm(transferDirectory, { recursive: true, force: true });
+    }
+  }
+
+  private async git(branch: string, transferDirectory: string, args: readonly string[]): Promise<void> {
     const outcome = await this.processRunner.run({
       command: "git",
-      args: ["push", this.pushUrl, `refs/heads/${draft.branch}:refs/heads/${draft.branch}`],
-      workingDirectory: draft.workingDirectory,
+      args,
+      workingDirectory: transferDirectory,
       environment: this.pushEnvironment,
     });
     if (outcome.exitCode !== GitHubCodeHost.SUCCESS_EXIT_CODE) {
-      throw new Error(`Pushing ${draft.branch} failed:\n${outcome.stderr}`);
+      throw new Error(`Pushing ${branch} failed:\n${outcome.stderr}`);
     }
   }
 
