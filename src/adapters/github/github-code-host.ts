@@ -19,6 +19,8 @@ interface RepositoryCoordinates {
 export class GitHubCodeHost implements CodeHost {
   private static readonly TOKEN_USER = "x-access-token";
 
+  private static readonly SUCCESS_EXIT_CODE = 0;
+
   private readonly octokit: Octokit;
   private readonly coordinates: RepositoryCoordinates;
   private readonly pushUrl: string;
@@ -47,12 +49,15 @@ export class GitHubCodeHost implements CodeHost {
   }
 
   private async push(draft: PullRequestDraft): Promise<void> {
-    await this.processRunner.run({
+    const outcome = await this.processRunner.run({
       command: "git",
       args: ["push", this.pushUrl, `refs/heads/${draft.branch}:refs/heads/${draft.branch}`],
       workingDirectory: draft.workingDirectory,
       environment: this.pushEnvironment,
     });
+    if (outcome.exitCode !== GitHubCodeHost.SUCCESS_EXIT_CODE) {
+      throw new Error(`Pushing ${draft.branch} failed:\n${outcome.stderr}`);
+    }
   }
 
   private static pushEnvironmentFor(token: string): NodeJS.ProcessEnv {
