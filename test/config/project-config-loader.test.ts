@@ -53,4 +53,14 @@ describe("ProjectConfigLoader.load", () => {
       return true;
     });
   });
+
+  it("loads .factory/guidance.md verbatim when present", async () => {
+    const projectDirectory = await ProjectDirectories.withConfig(VALID_CONFIG);
+    const guidance = "# Guidance\n\n  Keep pages under 50 KB.\n\n";
+    await writeFile(path.join(projectDirectory, ProjectConfigLoader.GUIDANCE_PATH), guidance);
+
+    const loaded = await ProjectConfigLoader.load(projectDirectory);
+
+    assert.deepEqual(loaded, { config: VALID_CONFIG, guidance });
+  });
 });
