@@ -99,6 +99,22 @@ describe("Main Loop on fakes", () => {
     );
   });
 
+  it("never builds a Blocked Ready Issue across ticks", async () => {
+    const eligible = MainLoop.readyIssue("FAC-2", 2);
+    const blocked: Issue = { ...MainLoop.readyIssue("FAC-1", 1), blockers: [{ id: "id-FAC-9", status: "Backlog" }] };
+    const loop = await MainLoop.create([eligible, blocked]);
+
+    await loop.build();
+    const secondTick = await loop.build();
+
+    assert.deepEqual(secondTick, { kind: "idle", reason: "no-ready-issue" });
+    assert.equal(loop.tracker.issue(blocked.id).status, "Ready");
+    assert.deepEqual(
+      loop.codeHost.openedPullRequests.map((draft) => draft.branch),
+      ["factory/FAC-2"],
+    );
+  });
+
   it("does not start a second Ready Issue while the first is Building", async () => {
     const first = MainLoop.readyIssue("FAC-1", 1);
     const second = MainLoop.readyIssue("FAC-2", 2);

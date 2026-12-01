@@ -74,6 +74,13 @@ describe("BuildStep.start", () => {
 
     await StepScenarios.assertIdles(tracker, step, "no-ready-issue");
   });
+
+  it("idles when every Ready Issue is Blocked", async () => {
+    const blockedIssue: Issue = { ...READY_ISSUE, blockers: [{ id: "issue-0", status: "In Review" }] };
+    const { tracker, step } = StepScenarios.create([blockedIssue], STARTED_AT);
+
+    await StepScenarios.assertIdles(tracker, step, "no-ready-issue");
+  });
 });
 
 describe("BuildStep.start at a cap", () => {

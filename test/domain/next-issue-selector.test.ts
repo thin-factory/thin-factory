@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { Issue, IssuePriority } from "../../src/domain/issue.ts";
+import type { Issue, IssuePriority, IssueStatus } from "../../src/domain/issue.ts";
 import { NextIssueSelector } from "../../src/domain/next-issue-selector.ts";
 
 function readyIssue(identifier: string, priority: IssuePriority, rank: number): Issue {
@@ -15,6 +15,13 @@ function readyIssue(identifier: string, priority: IssuePriority, rank: number): 
     held: false,
     blockers: [],
   };
+}
+
+const OPEN_BLOCKER_STATUSES: readonly IssueStatus[] = ["Backlog", "Ready", "Building", "In Review"];
+
+function blockedReadyIssue(identifier: string, blockerStatuses: readonly IssueStatus[]): Issue {
+  const blockers = blockerStatuses.map((status, index) => ({ id: `blocker-${String(index)}`, status }));
+  return { ...readyIssue(identifier, "urgent", 1), blockers };
 }
 
 describe("NextIssueSelector.select", () => {
@@ -53,6 +60,26 @@ describe("NextIssueSelector.select", () => {
 
   it("picks the next Issue when the top one is Held", () => {
     const issues = [{ ...readyIssue("FAC-1", "urgent", 1), held: true }, readyIssue("FAC-2", "low", 2)];
+
+    assert.equal(NextIssueSelector.select(issues)?.identifier, "FAC-2");
+  });
+
+  for (const blockerStatus of OPEN_BLOCKER_STATUSES) {
+    it(`skips an Issue with a Blocker in ${blockerStatus}`, () => {
+      const blockedIssue = blockedReadyIssue("FAC-1", [blockerStatus]);
+
+      assert.equal(NextIssueSelector.select([blockedIssue]), undefined);
+    });
+  }
+
+  it("picks an Issue whose Blockers are all Done or Canceled", () => {
+    const unblockedIssue = blockedReadyIssue("FAC-1", ["Done", "Canceled"]);
+
+    assert.equal(NextIssueSelector.select([unblockedIssue])?.identifier, "FAC-1");
+  });
+
+  it("picks the next Issue when the top one is Blocked", () => {
+    const issues = [blockedReadyIssue("FAC-1", ["Done", "Building"]), readyIssue("FAC-2", "low", 2)];
 
     assert.equal(NextIssueSelector.select(issues)?.identifier, "FAC-2");
   });
