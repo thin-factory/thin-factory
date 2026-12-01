@@ -46,4 +46,28 @@ describe("ProcessRunner.run", () => {
 
     await assert.rejects(new ProcessRunner().run(invocation), /factory-missing-command/);
   });
+
+  it("writes the input to the process's stdin", async () => {
+    const outcome = await new ProcessRunner().run({
+      command: process.execPath,
+      args: ["-e", "process.stdin.pipe(process.stdout);"],
+      workingDirectory: tmpdir(),
+      input: "Build FAC-1.",
+    });
+
+    assert.equal(outcome.stdout, "Build FAC-1.");
+  });
+
+  it("reports the exit code when the process exits without reading its input", async () => {
+    const unreadInputLength = 4_000_000;
+
+    const outcome = await new ProcessRunner().run({
+      command: process.execPath,
+      args: ["-e", `process.exit(${String(FAILING_EXIT_CODE)});`],
+      workingDirectory: tmpdir(),
+      input: "x".repeat(unreadInputLength),
+    });
+
+    assert.equal(outcome.exitCode, FAILING_EXIT_CODE);
+  });
 });
