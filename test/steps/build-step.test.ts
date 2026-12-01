@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { DEFAULT_CAPS, type Caps } from "../../src/domain/caps.ts";
 import type { Issue } from "../../src/domain/issue.ts";
 import { RunComment } from "../../src/domain/run-comment.ts";
 import type { AgentBuildReport } from "../../src/steps/build-agent.ts";
@@ -27,11 +28,18 @@ const BUNDLE_PATH = "/handoff/branch.bundle";
 const PULL_REQUEST_REPORT: AgentBuildReport = { kind: "pull-request", branch: "factory/FAC-1", title: PULL_REQUEST_TITLE, decisionBrief: DECISION_BRIEF };
 
 class StepScenarios {
-  static create(issues: readonly Issue[], now: Date) {
+  static create(issues: readonly Issue[], now: Date, caps: Caps = DEFAULT_CAPS) {
     const tracker = new FakeTracker(issues);
     const codeHost = new FakeCodeHost();
-    const step = new BuildStep({ tracker, codeHost }, { runLink: RUN_LINK, now: () => now });
+    const step = new BuildStep({ tracker, codeHost }, { runLink: RUN_LINK, now: () => now, caps });
     return { tracker, codeHost, step };
+  }
+
+  static async assertIdles(tracker: FakeTracker, step: BuildStep, reason: string): Promise<void> {
+    const outcome = await step.start();
+
+    assert.deepEqual(outcome, { kind: "idle", reason });
+    assert.deepEqual(tracker.statusChanges, []);
   }
 
   static finishing() {
@@ -57,6 +65,39 @@ describe("BuildStep.start", () => {
 
     assert.deepEqual(outcome, { kind: "idle", reason: "no-ready-issue" });
     assert.deepEqual(tracker.statusChanges, []);
+  });
+});
+
+describe("BuildStep.start at a cap", () => {
+  const buildingIssue: Issue = { ...READY_ISSUE, id: "issue-2", identifier: "FAC-2", status: "Building" };
+  const inReviewIssues: Issue[] = ["FAC-3", "FAC-4", "FAC-5"].map((identifier) => ({ ...READY_ISSUE, id: identifier, identifier, status: "In Review" }));
+
+  it("idles while Building is at its cap", async () => {
+    const { tracker, step } = StepScenarios.create([READY_ISSUE, buildingIssue], STARTED_AT);
+
+    await StepScenarios.assertIdles(tracker, step, "building");
+  });
+
+  it("idles while In Review is at its cap", async () => {
+    const { tracker, step } = StepScenarios.create([READY_ISSUE, ...inReviewIssues], STARTED_AT);
+
+    await StepScenarios.assertIdles(tracker, step, "in-review");
+  });
+
+  it("idles once the Builds started since UTC midnight reach the daily cap", async () => {
+    const { tracker, step } = StepScenarios.create([READY_ISSUE, ...inReviewIssues.slice(0, 1)], STARTED_AT);
+    const buildToday = { step: "build", result: "succeeded", startedAt: "2026-12-02T01:00:00.000Z", endedAt: "2026-12-02T01:30:00.000Z" } as const;
+    await Promise.all([1, 2, 3].map(() => tracker.comment("FAC-3", RunComment.format(buildToday))));
+
+    await StepScenarios.assertIdles(tracker, step, "builds-today");
+  });
+
+  it("follows the configured caps", async () => {
+    const { step } = StepScenarios.create([READY_ISSUE, buildingIssue], STARTED_AT, { ...DEFAULT_CAPS, maxBuilding: 2 });
+
+    const outcome = await step.start();
+
+    assert.equal(outcome.kind, "started");
   });
 });
 
