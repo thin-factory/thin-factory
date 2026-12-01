@@ -30,8 +30,12 @@ export class BuildAgent {
   async run(issue: Issue, branch: string): Promise<AgentBuildReport> {
     const buildResult = await this.runHarness(issue, branch);
     if (buildResult.kind !== "pull-request") return buildResult;
-    const decisionBrief = await this.readDecisionBrief(buildResult.briefPath);
-    return { kind: "pull-request", branch: buildResult.branch, title: buildResult.title, decisionBrief };
+    try {
+      const decisionBrief = await this.readDecisionBrief(buildResult.briefPath);
+      return { kind: "pull-request", branch: buildResult.branch, title: buildResult.title, decisionBrief };
+    } catch (error) {
+      return { kind: "failed", report: `The Decision Brief could not be read: ${BuildAgent.messageOf(error)}` };
+    }
   }
 
   private async runHarness(issue: Issue, branch: string): Promise<BuildResult> {
