@@ -27,3 +27,25 @@ describe("BuildResultParser.parse", () => {
     assert.deepEqual(BuildResultParser.parse({ succeeded: true, output }), PULL_REQUEST_RESULT);
   });
 });
+
+describe("BuildResultParser.parse on a failed Build", () => {
+  function failureReport(succeeded: boolean, output: string): string {
+    const result = BuildResultParser.parse({ succeeded, output });
+    assert.equal(result.kind, "failed");
+    return result.report;
+  }
+
+  it("fails when there is no json block", () => {
+    assert.match(failureReport(true, "No result here."), /no json block/i);
+  });
+
+  it("fails when the json block is not valid JSON", () => {
+    assert.match(failureReport(true, "```json\n{ not json\n```"), /not valid JSON/i);
+  });
+
+  it("fails when the result does not match the schema", () => {
+    const output = jsonBlock({ kind: "pull-request", branch: "factory/FAC-1" });
+
+    assert.match(failureReport(true, output), /does not match/i);
+  });
+});
