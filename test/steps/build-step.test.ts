@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -139,6 +139,15 @@ describe("BuildStep.run with a Ready Issue", () => {
     await symlink(outsideFile, path.join(projectDirectory, "linked.md"));
 
     await assert.rejects(step.run(), /Decision Brief linked\.md is outside the project directory/);
+    assert.deepEqual(codeHost.openedPullRequests, []);
+  });
+
+  it("rejects a Decision Brief that is not a regular file", async () => {
+    const directoryResult = harnessOutput({ kind: "pull-request", branch: "factory/FAC-1", title: PULL_REQUEST_TITLE, briefPath: "notes" });
+    const { projectDirectory, codeHost, step } = await buildScenario([READY_ISSUE], [directoryResult]);
+    await mkdir(path.join(projectDirectory, "notes"));
+
+    await assert.rejects(step.run(), /Decision Brief notes is not a regular file/);
     assert.deepEqual(codeHost.openedPullRequests, []);
   });
 
