@@ -134,3 +134,15 @@ describe("LinearTracker.comment", () => {
     assert.deepEqual(linear.request(0).variables, { issueId: "id-FAC-1", body: "Factory build succeeded." });
   });
 });
+
+describe("LinearTracker.linkPullRequest", () => {
+  it("attaches the PR to the Issue", async () => {
+    const linear = new ScriptedLinear([{ attachmentCreate: { success: true } }]);
+    const url = "https://github.com/mohasarc/kudospage/pull/7";
+
+    await linear.tracker().linkPullRequest("id-FAC-1", { number: 7, url });
+
+    assert.match(linear.request(0).query, /attachmentCreate\(input: \{ issueId: \$issueId, url: \$url, title: \$title \}\)/);
+    assert.deepEqual(linear.request(0).variables, { issueId: "id-FAC-1", url, title: "PR #7" });
+  });
+});
