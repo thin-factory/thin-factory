@@ -93,6 +93,15 @@ describe("templates/workflows/factory-build.yml", () => {
     assert.deepEqual(WorkflowTemplate.downloadedArtifacts(finishJob), ["factory-build-handoff"]);
   });
 
+  it("finishes every started Build, whatever the agent job's result", async () => {
+    const finishJob = await WorkflowTemplate.job("finish");
+
+    assert.match(WorkflowTemplate.settingsOf(finishJob), /\n {4}if: always\(\) && needs\.start\.outputs\.started_build != ''\n/);
+    assert.match(finishJob, /- name: Receive the handoff\n {8}continue-on-error: true\n {8}uses: actions\/download-artifact@v4\n/);
+    assert.ok(finishJob.includes("FACTORY_AGENT_JOB_RESULT: ${{ needs.agent.result }}"));
+    assert.match(finishJob, /factory build finish .* --agent-job-result "\$FACTORY_AGENT_JOB_RESULT"\n/);
+  });
+
   it("uses no Actions cache", async () => {
     const template = await WorkflowTemplate.text();
 
