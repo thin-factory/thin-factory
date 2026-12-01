@@ -16,6 +16,7 @@ const STARTED_BUILD: StartedBuild = {
     priority: "high",
     rank: 1.5,
     held: false,
+    blockers: [{ id: "issue-0", status: "Done" }],
   },
   branch: "factory/FAC-1",
   startedAt: "2026-12-02T09:00:00.000Z",

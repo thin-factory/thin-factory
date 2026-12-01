@@ -17,6 +17,7 @@ const READY_ISSUE: Issue = {
   priority: "high",
   rank: 1,
   held: false,
+  blockers: [],
 };
 
 const DECISION_BRIEF = "## Why\n\nVisitors want to say thanks.\n";
