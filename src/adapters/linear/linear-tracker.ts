@@ -22,8 +22,8 @@ interface RunCommentPage {
 }
 
 export class MissingTrackerSetupError extends Error {
-  constructor(teamKey: string, status: IssueStatus) {
-    super(`The Linear team ${teamKey} has no workflow state named ${status}; run \`factory init\` to create it.`);
+  constructor(teamKey: string, missingSetup: string) {
+    super(`The Linear team ${teamKey} has no ${missingSetup}; run \`factory init\` to create it.`);
     this.name = "MissingTrackerSetupError";
   }
 }
@@ -190,7 +190,7 @@ export class LinearTracker implements Tracker {
       LinearTracker.WORKFLOW_STATES_SCHEMA,
     );
     const state = data.workflowStates.nodes.find((node) => node.name === status);
-    if (state === undefined) throw new MissingTrackerSetupError(this.teamKey, status);
+    if (state === undefined) throw new MissingTrackerSetupError(this.teamKey, `workflow state named ${status}`);
     return state.id;
   }
 
