@@ -21,9 +21,17 @@ export interface BuildStepPorts {
   readonly harness: Harness;
 }
 
-export type BuildStepOutcome =
-  | { readonly kind: "idle"; readonly reason: "no-ready-issue" }
-  | { readonly kind: "built"; readonly issue: Issue; readonly pullRequest: PullRequestReference };
+export interface StartedBuild {
+  readonly issue: Issue;
+  readonly branch: string;
+  readonly startedAt: string;
+}
+
+type IdleOutcome = { readonly kind: "idle"; readonly reason: "no-ready-issue" };
+
+export type BuildStartOutcome = IdleOutcome | { readonly kind: "started"; readonly startedBuild: StartedBuild };
+
+export type BuildStepOutcome = IdleOutcome | { readonly kind: "built"; readonly issue: Issue; readonly pullRequest: PullRequestReference };
 
 type PullRequestReport = Extract<AgentBuildReport, { kind: "pull-request" }>;
 
@@ -39,12 +47,19 @@ export class BuildStep {
     this.agent = new BuildAgent(ports.harness, environment);
   }
 
-  async run(): Promise<BuildStepOutcome> {
+  async start(): Promise<BuildStartOutcome> {
     const startedAt = this.environment.now();
     const issue = NextIssueSelector.select(await this.ports.tracker.listIssues("Ready"));
     if (issue === undefined) return { kind: "idle", reason: "no-ready-issue" };
     await this.ports.tracker.setStatus(issue.id, "Building");
-    const agentReport = await this.agent.run(issue, BuildStep.branchFor(issue));
+    return { kind: "started", startedBuild: { issue, branch: BuildStep.branchFor(issue), startedAt: startedAt.toISOString() } };
+  }
+
+  async run(): Promise<BuildStepOutcome> {
+    const startOutcome = await this.start();
+    if (startOutcome.kind === "idle") return startOutcome;
+    const { issue, branch, startedAt } = startOutcome.startedBuild;
+    const agentReport = await this.agent.run(issue, branch);
     if (agentReport.kind === "failed") throw new Error(`The Build of ${issue.identifier} failed: ${agentReport.report}`);
     const pullRequest = await this.openPullRequest(issue, agentReport);
     await this.ports.tracker.linkPullRequest(issue.id, pullRequest);
@@ -66,12 +81,12 @@ export class BuildStep {
     });
   }
 
-  private async postRunComment(issue: Issue, startedAt: Date, pullRequest: PullRequestReference): Promise<void> {
+  private async postRunComment(issue: Issue, startedAt: string, pullRequest: PullRequestReference): Promise<void> {
     const runLink = this.environment.runLink;
     const record: RunRecord = {
       step: "build",
       result: "succeeded",
-      startedAt: startedAt.toISOString(),
+      startedAt,
       endedAt: this.environment.now().toISOString(),
       ...(runLink === undefined ? {} : { runLink }),
       from: "ready",
