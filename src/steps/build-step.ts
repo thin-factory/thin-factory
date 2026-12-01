@@ -1,24 +1,12 @@
 import { BuildCapacity, type CapacityVerdict } from "../domain/build-capacity.ts";
-import type { Caps } from "../domain/caps.ts";
 import { FactoryBranch } from "../domain/factory-branch.ts";
 import type { Issue } from "../domain/issue.ts";
 import { NextIssueSelector } from "../domain/next-issue-selector.ts";
 import { RunComment } from "../domain/run-comment.ts";
 import type { RunRecord, RunResult } from "../domain/run-record.ts";
-import type { CodeHost, PullRequestReference } from "../ports/code-host.ts";
-import type { Tracker } from "../ports/tracker.ts";
+import type { PullRequestReference } from "../ports/code-host.ts";
 import type { AgentBuildReport } from "./build-agent.ts";
-
-export interface StepEnvironment {
-  readonly runLink?: string;
-  readonly now: () => Date;
-  readonly caps: Caps;
-}
-
-export interface StepPorts {
-  readonly tracker: Tracker;
-  readonly codeHost: CodeHost;
-}
+import type { StepEnvironment, StepPorts } from "./step.ts";
 
 export interface StartedBuild {
   readonly issue: Issue;
