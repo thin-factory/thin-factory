@@ -36,6 +36,7 @@ function harnessOutput(result: unknown): HarnessResult {
 
 interface ScenarioOptions {
   readonly checkCommands?: readonly string[];
+  readonly guidance?: string;
 }
 
 async function buildScenario(issues: readonly Issue[], harnessResults: readonly HarnessResult[], options: ScenarioOptions = {}) {
@@ -47,7 +48,10 @@ async function buildScenario(issues: readonly Issue[], harnessResults: readonly 
   const clockReadings = [STARTED_AT, ENDED_AT];
   const now = () => clockReadings.shift() ?? ENDED_AT;
   const checkCommands = options.checkCommands ?? CHECK_COMMANDS;
-  const step = new BuildStep({ tracker, codeHost, harness }, { projectDirectory, runLink: RUN_LINK, now, checkCommands });
+  const environment = { projectDirectory, runLink: RUN_LINK, now, checkCommands };
+  const guidance = options.guidance;
+  const environmentWithGuidance = guidance === undefined ? environment : { ...environment, guidance };
+  const step = new BuildStep({ tracker, codeHost, harness }, environmentWithGuidance);
   return { projectDirectory, tracker, codeHost, harness, step };
 }
 
@@ -171,6 +175,23 @@ describe("BuildStep.run with a Ready Issue", () => {
     await step.run();
 
     assert.ok(harness.requests[0]?.prompt.includes("## Check commands\n\nNone."));
+  });
+
+  it("adds the Project guidance to the prompt", async () => {
+    const guidance = "Keep pages under 50 KB.";
+    const { harness, step } = await buildScenario([READY_ISSUE], [PULL_REQUEST_RESULT], { guidance });
+
+    await step.run();
+
+    assert.ok(harness.requests[0]?.prompt.includes(`## Project guidance\n\n${guidance}`));
+  });
+
+  it("leaves the Project guidance out when there is none", async () => {
+    const { harness, step } = await buildScenario([READY_ISSUE], [PULL_REQUEST_RESULT]);
+
+    await step.run();
+
+    assert.ok(!harness.requests[0]?.prompt.includes("## Project guidance"));
   });
 
   it("rejects with the report when the Build fails", async () => {
