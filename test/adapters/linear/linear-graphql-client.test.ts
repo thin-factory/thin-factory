@@ -38,4 +38,11 @@ describe("LinearGraphQLClient.request", () => {
     assert.deepEqual(recordedRequest.headers, { Authorization: API_KEY, "Content-Type": "application/json" });
     assert.deepEqual(recordedRequest.body, { query: QUERY, variables: { first: 1 } });
   });
+
+  it("rejects with the GraphQL error messages", async () => {
+    const errorResponse = { errors: [{ message: "Authentication required" }, { message: "Rate limited" }] };
+    const client = new LinearGraphQLClient(API_KEY, respondingFetch(errorResponse, []));
+
+    await assert.rejects(client.request(QUERY, {}, VIEWER_SCHEMA), /Authentication required.*Rate limited/s);
+  });
 });
