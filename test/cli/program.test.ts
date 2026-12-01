@@ -127,7 +127,7 @@ describe("FactoryProgram build finish", () => {
     const handoff = root.buildHandoff(handoffDirectory);
     await handoff.write({ kind: "pull-request", branch: BRANCH, title: READY_ISSUE.title, decisionBrief: DECISION_BRIEF });
 
-    await run(["build", "finish", "--started-build", startedBuildPath, "--handoff", handoffDirectory]);
+    await run(["build", "finish", "--started-build", startedBuildPath, "--handoff", handoffDirectory, "--agent-job-result", "success"]);
 
     assert.deepEqual(codeHost.openedPullRequests, [{ branch: BRANCH, title: READY_ISSUE.title, body: DECISION_BRIEF, branchSource: handoff.bundlePath }]);
     assert.equal(tracker.issue(READY_ISSUE.id).status, "In Review");
@@ -139,7 +139,7 @@ describe("FactoryProgram build finish", () => {
     await StartedBuildFile.write(startedBuildPath, STARTED_BUILD);
     await root.buildHandoff(handoffDirectory).write({ kind: "too-large", suggestedSplit: "1. Store kudos.\n2. Show kudos." });
 
-    await run(["build", "finish", "--started-build", startedBuildPath, "--handoff", handoffDirectory]);
+    await run(["build", "finish", "--started-build", startedBuildPath, "--handoff", handoffDirectory, "--agent-job-result", "success"]);
 
     assert.equal(tracker.issue(READY_ISSUE.id).status, "Backlog");
     assert.deepEqual(codeHost.openedPullRequests, []);
@@ -151,7 +151,7 @@ describe("FactoryProgram build finish", () => {
     await StartedBuildFile.write(startedBuildPath, STARTED_BUILD);
     await root.buildHandoff(handoffDirectory).write({ kind: "failed", report: "The schema is missing." });
 
-    await run(["build", "finish", "--started-build", startedBuildPath, "--handoff", handoffDirectory]);
+    await run(["build", "finish", "--started-build", startedBuildPath, "--handoff", handoffDirectory, "--agent-job-result", "success"]);
 
     assert.equal(tracker.issue(READY_ISSUE.id).status, "Backlog");
     assert.ok(tracker.comments[0]?.body.includes("The schema is missing."));
@@ -167,11 +167,27 @@ describe("FactoryProgram build finish", () => {
     await rm(handoff.bundlePath);
     await mkdir(handoff.bundlePath);
 
-    await run(["build", "finish", "--started-build", startedBuildPath, "--handoff", handoffDirectory]);
+    await run(["build", "finish", "--started-build", startedBuildPath, "--handoff", handoffDirectory, "--agent-job-result", "success"]);
 
     assert.equal(tracker.issue(READY_ISSUE.id).status, "Backlog");
     assert.ok(tracker.comments[0]?.body.includes("is not a regular file"));
     assert.deepEqual(codeHost.openedPullRequests, []);
     assert.deepEqual(output.written, ["Returned FAC-1 to Backlog: failed\n"]);
   });
+
+  for (const agentJobResult of ["failure", "cancelled"]) {
+    it(`returns the Issue to Backlog with needs-owner without reading the handoff after an agent job ${agentJobResult}`, async () => {
+      const { tracker, codeHost, startedBuildPath, handoffDirectory, root, output, run } = await ProgramScenarios.create([{ ...READY_ISSUE, status: "Building" }]);
+      await StartedBuildFile.write(startedBuildPath, STARTED_BUILD);
+      await root.buildHandoff(handoffDirectory).write({ kind: "pull-request", branch: BRANCH, title: READY_ISSUE.title, decisionBrief: DECISION_BRIEF });
+
+      await run(["build", "finish", "--started-build", startedBuildPath, "--handoff", handoffDirectory, "--agent-job-result", agentJobResult]);
+
+      assert.equal(tracker.issue(READY_ISSUE.id).status, "Backlog");
+      assert.deepEqual(tracker.addedLabels, [{ issueId: READY_ISSUE.id, label: "needs-owner" }]);
+      assert.ok(tracker.comments[0]?.body.includes(`The agent job ended with result ${agentJobResult}`));
+      assert.deepEqual(codeHost.openedPullRequests, []);
+      assert.deepEqual(output.written, ["Returned FAC-1 to Backlog: failed\n"]);
+    });
+  }
 });
