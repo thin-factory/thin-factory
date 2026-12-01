@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { CompositionRoot } from "../../src/cli/composition-root.ts";
+import { ProjectConfigLoader } from "../../src/config/project-config.ts";
+import { BuildStep } from "../../src/steps/build-step.ts";
+
+const SECRETS = { LINEAR_API_KEY: "lin_api_test", FACTORY_GITHUB_TOKEN: "ghp_test" };
+const ACTIONS_VARIABLES = { GITHUB_SERVER_URL: "https://github.com", GITHUB_REPOSITORY: "mohasarc/kudospage", GITHUB_RUN_ID: "42" };
+
+const VALID_CONFIG = {
+  tracker: { provider: "linear", teamKey: "KUD" },
+  codeHost: { provider: "github", repository: "mohasarc/kudospage" },
+  harness: { provider: "claude-code" },
+  checkCommands: ["pnpm test"],
+};
+
+class ProjectDirectories {
+  static async empty(): Promise<string> {
+    return mkdtemp(path.join(tmpdir(), "factory-composition-root-"));
+  }
+
+  static async withValidConfig(): Promise<string> {
+    const projectDirectory = await ProjectDirectories.empty();
+    await mkdir(path.join(projectDirectory, ".factory"));
+    await writeFile(path.join(projectDirectory, ProjectConfigLoader.CONFIG_PATH), JSON.stringify(VALID_CONFIG));
+    return projectDirectory;
+  }
+}
+
+describe("CompositionRoot.buildStep", () => {
+  it("builds a BuildStep from the Project Config and the secrets", async () => {
+    const projectDirectory = await ProjectDirectories.withValidConfig();
+
+    const step = await new CompositionRoot(SECRETS, projectDirectory).buildStep();
+
+    assert.ok(step instanceof BuildStep);
+  });
+
+  it("rejects naming the missing Project Config", async () => {
+    const projectDirectory = await ProjectDirectories.empty();
+
+    await assert.rejects(new CompositionRoot(SECRETS, projectDirectory).buildStep(), /No Project Config/);
+  });
+
+  it("rejects naming a missing secret", async () => {
+    const projectDirectory = await ProjectDirectories.withValidConfig();
+
+    await assert.rejects(new CompositionRoot({}, projectDirectory).buildStep(), /LINEAR_API_KEY/);
+  });
+});
+
+describe("CompositionRoot.stepEnvironment", () => {
+  it("gives the BuildStep the project directory and the Actions run link", () => {
+    const environment = new CompositionRoot({ ...SECRETS, ...ACTIONS_VARIABLES }, "/work/kudospage").stepEnvironment();
+
+    assert.equal(environment.projectDirectory, "/work/kudospage");
+    assert.equal(environment.runLink, "https://github.com/mohasarc/kudospage/actions/runs/42");
+    assert.ok(environment.now() instanceof Date);
+  });
+
+  it("leaves the run link out outside GitHub Actions", () => {
+    const environment = new CompositionRoot(SECRETS, "/work/kudospage").stepEnvironment();
+
+    assert.equal(environment.runLink, undefined);
+  });
+});
