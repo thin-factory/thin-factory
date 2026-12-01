@@ -1,3 +1,4 @@
+import type { FactoryLabel } from "../../src/domain/factory-label.ts";
 import type { Issue, IssueStatus } from "../../src/domain/issue.ts";
 import { RunComment } from "../../src/domain/run-comment.ts";
 import type { IssueRunRecord } from "../../src/domain/run-record.ts";
@@ -14,6 +15,11 @@ export interface RecordedComment {
   readonly body: string;
 }
 
+export interface AddedLabel {
+  readonly issueId: string;
+  readonly label: FactoryLabel;
+}
+
 export interface PullRequestLink {
   readonly issueId: string;
   readonly pullRequest: PullRequestReference;
@@ -21,6 +27,7 @@ export interface PullRequestLink {
 
 export class FakeTracker implements Tracker {
   readonly statusChanges: StatusChange[] = [];
+  readonly addedLabels: AddedLabel[] = [];
   readonly comments: RecordedComment[] = [];
   readonly pullRequestLinks: PullRequestLink[] = [];
   private readonly issues: Map<string, Issue>;
@@ -42,6 +49,11 @@ export class FakeTracker implements Tracker {
   setStatus(issueId: string, status: IssueStatus): Promise<void> {
     this.issues.set(issueId, { ...this.issue(issueId), status });
     this.statusChanges.push({ issueId, status });
+    return Promise.resolve();
+  }
+
+  addLabel(issueId: string, label: FactoryLabel): Promise<void> {
+    this.addedLabels.push({ issueId, label });
     return Promise.resolve();
   }
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { FactoryLabel } from "../../domain/factory-label.ts";
 import { ISSUE_STATUSES, type Issue, type IssueBlocker, type IssuePriority, type IssueStatus } from "../../domain/issue.ts";
 import { RunComment } from "../../domain/run-comment.ts";
 import type { IssueRunRecord } from "../../domain/run-record.ts";
@@ -31,7 +32,7 @@ export class MissingTrackerSetupError extends Error {
 export class LinearTracker implements Tracker {
   private static readonly ISSUE_PAGE_SIZE = 250;
 
-  private static readonly HELD_LABEL = "owner-held";
+  private static readonly HELD_LABEL: FactoryLabel = "owner-held";
 
   private static readonly BLOCKS_RELATION_TYPE = "blocks";
 
@@ -68,6 +69,16 @@ export class LinearTracker implements Tracker {
   private static readonly SET_STATUS_MUTATION = `
     mutation FactorySetStatus($issueId: String!, $stateId: String!) {
       issueUpdate(id: $issueId, input: { stateId: $stateId }) { success }
+    }`;
+
+  private static readonly TEAM_LABELS_QUERY = `
+    query FactoryTeamLabels($teamKey: String!, $name: String!) {
+      issueLabels(filter: { name: { eq: $name }, team: { key: { eq: $teamKey } } }) { nodes { id } }
+    }`;
+
+  private static readonly ADD_LABEL_MUTATION = `
+    mutation FactoryAddLabel($issueId: String!, $labelId: String!) {
+      issueAddLabel(id: $issueId, labelId: $labelId) { success }
     }`;
 
   private static readonly COMMENT_MUTATION = `
@@ -112,6 +123,10 @@ export class LinearTracker implements Tracker {
 
   private static readonly SET_STATUS_SCHEMA = z.object({ issueUpdate: z.object({ success: z.literal(true) }) });
 
+  private static readonly TEAM_LABELS_SCHEMA = z.object({ issueLabels: z.object({ nodes: z.array(z.object({ id: z.string() })) }) });
+
+  private static readonly ADD_LABEL_SCHEMA = z.object({ issueAddLabel: z.object({ success: z.literal(true) }) });
+
   private static readonly COMMENT_SCHEMA = z.object({ commentCreate: z.object({ success: z.literal(true) }) });
 
   private static readonly LINK_PULL_REQUEST_SCHEMA = z.object({ attachmentCreate: z.object({ success: z.literal(true) }) });
@@ -143,6 +158,11 @@ export class LinearTracker implements Tracker {
   async setStatus(issueId: string, status: IssueStatus): Promise<void> {
     const stateId = await this.stateId(status);
     await this.client.request(LinearTracker.SET_STATUS_MUTATION, { issueId, stateId }, LinearTracker.SET_STATUS_SCHEMA);
+  }
+
+  async addLabel(issueId: string, label: FactoryLabel): Promise<void> {
+    const labelId = await this.labelId(label);
+    await this.client.request(LinearTracker.ADD_LABEL_MUTATION, { issueId, labelId }, LinearTracker.ADD_LABEL_SCHEMA);
   }
 
   async comment(issueId: string, body: string): Promise<void> {
@@ -192,6 +212,13 @@ export class LinearTracker implements Tracker {
     const state = data.workflowStates.nodes.find((node) => node.name === status);
     if (state === undefined) throw new MissingTrackerSetupError(this.teamKey, `workflow state named ${status}`);
     return state.id;
+  }
+
+  private async labelId(label: FactoryLabel): Promise<string> {
+    const data = await this.client.request(LinearTracker.TEAM_LABELS_QUERY, { teamKey: this.teamKey, name: label }, LinearTracker.TEAM_LABELS_SCHEMA);
+    const teamLabel = data.issueLabels.nodes[0];
+    if (teamLabel === undefined) throw new MissingTrackerSetupError(this.teamKey, `label named ${label}`);
+    return teamLabel.id;
   }
 
   private static blockersOf(inverseRelations: readonly InverseRelationNode[]): IssueBlocker[] {

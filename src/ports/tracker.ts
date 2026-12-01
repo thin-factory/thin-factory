@@ -1,3 +1,4 @@
+import type { FactoryLabel } from "../domain/factory-label.ts";
 import type { Issue, IssueStatus } from "../domain/issue.ts";
 import type { IssueRunRecord } from "../domain/run-record.ts";
 import type { PullRequestReference } from "./code-host.ts";
@@ -9,6 +10,7 @@ export interface RunRecordQuery {
 export interface Tracker {
   listIssues(status: IssueStatus): Promise<Issue[]>;
   setStatus(issueId: string, status: IssueStatus): Promise<void>;
+  addLabel(issueId: string, label: FactoryLabel): Promise<void>;
   comment(issueId: string, body: string): Promise<void>;
   linkPullRequest(issueId: string, pullRequest: PullRequestReference): Promise<void>;
   listRunRecords(query: RunRecordQuery): Promise<IssueRunRecord[]>;
