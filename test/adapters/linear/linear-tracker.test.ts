@@ -48,7 +48,11 @@ class ScriptedLinear {
 }
 
 function linearIssue(fields: { readonly identifier: string; readonly priority: number; readonly sortOrder: number }) {
-  return { id: `id-${fields.identifier}`, title: `Title ${fields.identifier}`, description: "Details.", ...fields };
+  return { id: `id-${fields.identifier}`, title: `Title ${fields.identifier}`, description: "Details.", labels: { nodes: [] }, ...fields };
+}
+
+function labeledLinearIssue(identifier: string, labelNames: readonly string[]) {
+  return { ...linearIssue({ identifier, priority: 0, sortOrder: 0 }), labels: { nodes: labelNames.map((name) => ({ name })) } };
 }
 
 describe("LinearTracker.listIssues", () => {
@@ -71,8 +75,24 @@ describe("LinearTracker.listIssues", () => {
         status: "Ready",
         priority: "high",
         rank: -3.5,
+        held: false,
       },
     ]);
+  });
+
+  it("reads the owner-held label as held", async () => {
+    const linear = new ScriptedLinear([
+      WORKFLOW_STATES,
+      { issues: { nodes: [labeledLinearIssue("FAC-1", ["frontend", "owner-held"]), labeledLinearIssue("FAC-2", ["frontend"])] } },
+    ]);
+
+    const issues = await linear.tracker().listIssues("Ready");
+
+    assert.match(linear.request(1).query, /labels \{ nodes \{ name \} \}/);
+    assert.deepEqual(
+      issues.map((issue) => issue.held),
+      [true, false],
+    );
   });
 
   it("maps Linear priorities 0 to 4 to none, urgent, high, medium and low", async () => {
