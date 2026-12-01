@@ -1,0 +1,79 @@
+import { z } from "zod";
+import type { Issue, IssuePriority, IssueStatus } from "../../domain/issue.ts";
+import type { LinearGraphQLClient } from "./linear-graphql-client.ts";
+
+export class LinearTracker {
+  private static readonly ISSUE_PAGE_SIZE = 250;
+
+  private static readonly PRIORITIES_BY_LINEAR_PRIORITY: readonly IssuePriority[] = ["none", "urgent", "high", "medium", "low"];
+
+  private static readonly WORKFLOW_STATES_QUERY = `
+    query FactoryWorkflowStates($teamKey: String!) {
+      workflowStates(filter: { team: { key: { eq: $teamKey } } }) { nodes { id name } }
+    }`;
+
+  private static readonly ISSUES_QUERY = `
+    query FactoryIssues($stateId: ID!) {
+      issues(filter: { state: { id: { eq: $stateId } } }, first: ${String(LinearTracker.ISSUE_PAGE_SIZE)}) {
+        nodes { id identifier title description priority sortOrder }
+      }
+    }`;
+
+  private static readonly WORKFLOW_STATES_SCHEMA = z.object({
+    workflowStates: z.object({ nodes: z.array(z.object({ id: z.string(), name: z.string() })) }),
+  });
+
+  private static readonly ISSUES_SCHEMA = z.object({
+    issues: z.object({
+      nodes: z.array(
+        z.object({
+          id: z.string(),
+          identifier: z.string(),
+          title: z.string(),
+          description: z.string().nullable(),
+          priority: z.number().int(),
+          sortOrder: z.number(),
+        }),
+      ),
+    }),
+  });
+
+  private readonly client: LinearGraphQLClient;
+  private readonly teamKey: string;
+
+  constructor(client: LinearGraphQLClient, teamKey: string) {
+    this.client = client;
+    this.teamKey = teamKey;
+  }
+
+  async listIssues(status: IssueStatus): Promise<Issue[]> {
+    const stateId = await this.stateId(status);
+    const data = await this.client.request(LinearTracker.ISSUES_QUERY, { stateId }, LinearTracker.ISSUES_SCHEMA);
+    return data.issues.nodes.map((node) => ({
+      id: node.id,
+      identifier: node.identifier,
+      title: node.title,
+      description: node.description ?? "",
+      status,
+      priority: LinearTracker.priorityOf(node.priority),
+      rank: node.sortOrder,
+    }));
+  }
+
+  private async stateId(status: IssueStatus): Promise<string> {
+    const data = await this.client.request(
+      LinearTracker.WORKFLOW_STATES_QUERY,
+      { teamKey: this.teamKey },
+      LinearTracker.WORKFLOW_STATES_SCHEMA,
+    );
+    const state = data.workflowStates.nodes.find((node) => node.name === status);
+    if (state === undefined) throw new Error(`The Linear team ${this.teamKey} has no workflow state named ${status}`);
+    return state.id;
+  }
+
+  private static priorityOf(linearPriority: number): IssuePriority {
+    const priority = LinearTracker.PRIORITIES_BY_LINEAR_PRIORITY[linearPriority];
+    if (priority === undefined) throw new Error(`Linear priority ${String(linearPriority)} has no Factory priority`);
+    return priority;
+  }
+}
