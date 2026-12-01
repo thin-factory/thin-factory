@@ -1,0 +1,140 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import type { Issue } from "../../src/domain/issue.ts";
+import type { HarnessResult } from "../../src/ports/harness.ts";
+import { BuildAgent } from "../../src/steps/build-agent.ts";
+import { InstructionLibrary } from "../../src/steps/instruction-library.ts";
+import { FakeHarness } from "../fakes/fake-harness.ts";
+
+const BUILDING_ISSUE: Issue = {
+  id: "issue-1",
+  identifier: "FAC-1",
+  title: "Let visitors leave kudos",
+  description: "Visitors can post a kudos message on a page.",
+  status: "Building",
+  priority: "high",
+  rank: 1,
+};
+
+const BRANCH = "factory/FAC-1";
+const BRIEF_PATH = "decision-brief.md";
+const DECISION_BRIEF = "## Why\n\nVisitors want to say thanks.\n";
+const PULL_REQUEST_TITLE = "Let visitors leave kudos";
+const CHECK_COMMANDS = ["pnpm typecheck", "pnpm test"];
+
+interface AgentScenarioOptions {
+  readonly checkCommands?: readonly string[];
+  readonly guidance?: string;
+}
+
+class AgentScenarios {
+  static harnessOutput(result: unknown): HarnessResult {
+    return { succeeded: true, output: `Done.\n\n\`\`\`json\n${JSON.stringify(result)}\n\`\`\`\n` };
+  }
+
+  static async create(harnessResult: HarnessResult, options: AgentScenarioOptions = {}) {
+    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-build-agent-"));
+    await writeFile(path.join(projectDirectory, BRIEF_PATH), DECISION_BRIEF);
+    const harness = new FakeHarness([harnessResult]);
+    const environment = { projectDirectory, checkCommands: options.checkCommands ?? CHECK_COMMANDS };
+    const guidance = options.guidance;
+    const agent = new BuildAgent(harness, guidance === undefined ? environment : { ...environment, guidance });
+    return { projectDirectory, harness, agent };
+  }
+}
+
+const PULL_REQUEST_RESULT = AgentScenarios.harnessOutput({
+  kind: "pull-request",
+  branch: BRANCH,
+  title: PULL_REQUEST_TITLE,
+  briefPath: BRIEF_PATH,
+});
+
+describe("BuildAgent.run", () => {
+  it("runs the Build instruction on the Issue in the project directory", async () => {
+    const { projectDirectory, harness, agent } = await AgentScenarios.create(PULL_REQUEST_RESULT);
+    const buildInstruction = await InstructionLibrary.read("build");
+
+    await agent.run(BUILDING_ISSUE, BRANCH);
+
+    const request = harness.requests[0];
+    assert.ok(request);
+    assert.equal(request.workingDirectory, projectDirectory);
+    assert.ok(request.prompt.includes(buildInstruction));
+    assert.ok(request.prompt.includes(BUILDING_ISSUE.identifier));
+    assert.ok(request.prompt.includes(BUILDING_ISSUE.title));
+    assert.ok(request.prompt.includes(BUILDING_ISSUE.description));
+    assert.ok(request.prompt.includes(`## Branch\n\n${BRANCH}`));
+  });
+
+  it("reports the branch, the title and the Decision Brief's text", async () => {
+    const { agent } = await AgentScenarios.create(PULL_REQUEST_RESULT);
+
+    const report = await agent.run(BUILDING_ISSUE, BRANCH);
+
+    assert.deepEqual(report, { kind: "pull-request", branch: BRANCH, title: PULL_REQUEST_TITLE, decisionBrief: DECISION_BRIEF });
+  });
+
+  it("reports a failed Build with the agent's report", async () => {
+    const { agent } = await AgentScenarios.create(AgentScenarios.harnessOutput({ kind: "failed", report: "The schema is missing." }));
+
+    const report = await agent.run(BUILDING_ISSUE, BRANCH);
+
+    assert.deepEqual(report, { kind: "failed", report: "The schema is missing." });
+  });
+
+  it("rejects a Decision Brief that links outside the project directory", async () => {
+    const outsideDirectory = await mkdtemp(path.join(tmpdir(), "factory-outside-"));
+    const outsideFile = path.join(outsideDirectory, "secrets.env");
+    await writeFile(outsideFile, "LINEAR_API_KEY=lin_api_secret\n");
+    const linkedResult = AgentScenarios.harnessOutput({ kind: "pull-request", branch: BRANCH, title: PULL_REQUEST_TITLE, briefPath: "linked.md" });
+    const { projectDirectory, agent } = await AgentScenarios.create(linkedResult);
+    await symlink(outsideFile, path.join(projectDirectory, "linked.md"));
+
+    await assert.rejects(agent.run(BUILDING_ISSUE, BRANCH), /Decision Brief linked\.md is outside the project directory/);
+  });
+
+  it("rejects a Decision Brief that is not a regular file", async () => {
+    const directoryResult = AgentScenarios.harnessOutput({ kind: "pull-request", branch: BRANCH, title: PULL_REQUEST_TITLE, briefPath: "notes" });
+    const { projectDirectory, agent } = await AgentScenarios.create(directoryResult);
+    await mkdir(path.join(projectDirectory, "notes"));
+
+    await assert.rejects(agent.run(BUILDING_ISSUE, BRANCH), /Decision Brief notes is not a regular file/);
+  });
+
+  it("lists the check commands in the prompt", async () => {
+    const { harness, agent } = await AgentScenarios.create(PULL_REQUEST_RESULT);
+
+    await agent.run(BUILDING_ISSUE, BRANCH);
+
+    assert.ok(harness.requests[0]?.prompt.includes("## Check commands\n\n- `pnpm typecheck`\n- `pnpm test`"));
+  });
+
+  it("states that there are no check commands when none are configured", async () => {
+    const { harness, agent } = await AgentScenarios.create(PULL_REQUEST_RESULT, { checkCommands: [] });
+
+    await agent.run(BUILDING_ISSUE, BRANCH);
+
+    assert.ok(harness.requests[0]?.prompt.includes("## Check commands\n\nNone."));
+  });
+
+  it("adds the Project guidance to the prompt", async () => {
+    const guidance = "Keep pages under 50 KB.";
+    const { harness, agent } = await AgentScenarios.create(PULL_REQUEST_RESULT, { guidance });
+
+    await agent.run(BUILDING_ISSUE, BRANCH);
+
+    assert.ok(harness.requests[0]?.prompt.includes(`## Project guidance\n\n${guidance}`));
+  });
+
+  it("leaves the Project guidance out when there is none", async () => {
+    const { harness, agent } = await AgentScenarios.create(PULL_REQUEST_RESULT);
+
+    await agent.run(BUILDING_ISSUE, BRANCH);
+
+    assert.ok(!harness.requests[0]?.prompt.includes("## Project guidance"));
+  });
+});
