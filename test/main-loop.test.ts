@@ -20,13 +20,11 @@ class MainLoop {
   readonly tracker: FakeTracker;
   readonly codeHost = new FakeCodeHost();
   private readonly projectDirectory: string;
-  private readonly harness: FakeHarness;
   private readonly clock: Date[] = TICK_TIMES.map((time) => new Date(time));
 
   private constructor(issues: readonly Issue[], projectDirectory: string) {
     this.tracker = new FakeTracker(issues);
     this.projectDirectory = projectDirectory;
-    this.harness = new FakeHarness(issues.map((issue) => MainLoop.pullRequestResult(issue)));
   }
 
   static async create(issues: readonly Issue[]): Promise<MainLoop> {
@@ -47,8 +45,10 @@ class MainLoop {
     const step = this.buildStep();
     const startOutcome = await step.start();
     if (startOutcome.kind === "idle") return startOutcome;
-    const agent = new BuildAgent(this.harness, { projectDirectory: this.projectDirectory, checkCommands: [] });
-    const report = await agent.run(startOutcome.startedBuild.issue, startOutcome.startedBuild.branch);
+    const { issue, branch } = startOutcome.startedBuild;
+    const harness = new FakeHarness([MainLoop.pullRequestResult(issue)]);
+    const agent = new BuildAgent(harness, { projectDirectory: this.projectDirectory, checkCommands: [] });
+    const report = await agent.run(issue, branch);
     return step.finish(startOutcome.startedBuild, report, this.projectDirectory);
   }
 
