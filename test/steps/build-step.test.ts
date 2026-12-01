@@ -148,3 +148,27 @@ describe("BuildStep.run without a Ready Issue", () => {
     assert.deepEqual(harness.requests, []);
   });
 });
+
+describe("BuildStep.start", () => {
+  it("moves the top Ready Issue to Building and returns the started Build", async () => {
+    const lowerIssue: Issue = { ...READY_ISSUE, id: "issue-2", identifier: "FAC-2", priority: "low" };
+    const { tracker, step } = await buildScenario([lowerIssue, READY_ISSUE], []);
+
+    const outcome = await step.start();
+
+    assert.deepEqual(tracker.statusChanges, [{ issueId: READY_ISSUE.id, status: "Building" }]);
+    assert.deepEqual(outcome, {
+      kind: "started",
+      startedBuild: { issue: READY_ISSUE, branch: "factory/FAC-1", startedAt: STARTED_AT.toISOString() },
+    });
+  });
+
+  it("idles without a Ready Issue", async () => {
+    const { tracker, step } = await buildScenario([{ ...READY_ISSUE, status: "Backlog" }], []);
+
+    const outcome = await step.start();
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "no-ready-issue" });
+    assert.deepEqual(tracker.statusChanges, []);
+  });
+});
