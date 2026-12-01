@@ -86,6 +86,26 @@ describe("GitHubCodeHost.openPullRequest", () => {
     ]);
   });
 
+  it("pushes the branch from a git bundle", async () => {
+    const { workingDirectory, remoteDirectory } = await GitRepositories.withFactoryBranch();
+    const bundlePath = path.join(workingDirectory, "..", "branch.bundle");
+    await GitRepositories.git(workingDirectory, ["bundle", "create", "--quiet", bundlePath, `refs/heads/${BRANCH}`]);
+    const codeHost = new GitHubCodeHost({
+      octokit: new ScriptedGitHub(remoteDirectory).octokit(),
+      repository: REPOSITORY,
+      pushUrl: remoteDirectory,
+      token: TOKEN,
+      processRunner: new ProcessRunner(),
+    });
+
+    await codeHost.openPullRequest({ branch: BRANCH, title: "Let visitors leave kudos", body: "", branchSource: bundlePath });
+
+    assert.equal(
+      await GitRepositories.git(remoteDirectory, ["rev-parse", `refs/heads/${BRANCH}`]),
+      await GitRepositories.git(workingDirectory, ["rev-parse", BRANCH]),
+    );
+  });
+
   it("pushes with the token in that invocation's environment and nothing else from the CLI's", async () => {
     const { workingDirectory, remoteDirectory } = await GitRepositories.withFactoryBranch();
     const processRunner = new RecordingProcessRunner();
