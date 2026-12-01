@@ -107,7 +107,7 @@ describe("BuildAgent.run", () => {
     assert.match(report.report, /claude was killed by SIGKILL/);
   });
 
-  it("rejects a Decision Brief that links outside the project directory", async () => {
+  it("reports a failed Build for a Decision Brief that links outside the project directory", async () => {
     const outsideDirectory = await mkdtemp(path.join(tmpdir(), "factory-outside-"));
     const outsideFile = path.join(outsideDirectory, "secrets.env");
     await writeFile(outsideFile, "LINEAR_API_KEY=lin_api_secret\n");
@@ -115,15 +115,31 @@ describe("BuildAgent.run", () => {
     const { projectDirectory, agent } = await AgentScenarios.create(linkedResult);
     await symlink(outsideFile, path.join(projectDirectory, "linked.md"));
 
-    await assert.rejects(agent.run(BUILDING_ISSUE, BRANCH), /Decision Brief linked\.md is outside the project directory/);
+    const report = await agent.run(BUILDING_ISSUE, BRANCH);
+
+    assert.equal(report.kind, "failed");
+    assert.match(report.report, /Decision Brief linked\.md is outside the project directory/);
   });
 
-  it("rejects a Decision Brief that is not a regular file", async () => {
+  it("reports a failed Build for a Decision Brief that does not exist", async () => {
+    const missingResult = AgentScenarios.harnessOutput({ kind: "pull-request", branch: BRANCH, title: PULL_REQUEST_TITLE, briefPath: "missing.md" });
+    const { agent } = await AgentScenarios.create(missingResult);
+
+    const report = await agent.run(BUILDING_ISSUE, BRANCH);
+
+    assert.equal(report.kind, "failed");
+    assert.match(report.report, /missing\.md/);
+  });
+
+  it("reports a failed Build for a Decision Brief that is not a regular file", async () => {
     const directoryResult = AgentScenarios.harnessOutput({ kind: "pull-request", branch: BRANCH, title: PULL_REQUEST_TITLE, briefPath: "notes" });
     const { projectDirectory, agent } = await AgentScenarios.create(directoryResult);
     await mkdir(path.join(projectDirectory, "notes"));
 
-    await assert.rejects(agent.run(BUILDING_ISSUE, BRANCH), /Decision Brief notes is not a regular file/);
+    const report = await agent.run(BUILDING_ISSUE, BRANCH);
+
+    assert.equal(report.kind, "failed");
+    assert.match(report.report, /Decision Brief notes is not a regular file/);
   });
 
   it("lists the check commands in the prompt", async () => {
