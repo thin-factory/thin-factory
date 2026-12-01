@@ -31,6 +31,11 @@ export class LinearTracker {
       issueUpdate(id: $issueId, input: { stateId: $stateId }) { success }
     }`;
 
+  private static readonly COMMENT_MUTATION = `
+    mutation FactoryComment($issueId: String!, $body: String!) {
+      commentCreate(input: { issueId: $issueId, body: $body }) { success }
+    }`;
+
   private static readonly WORKFLOW_STATES_SCHEMA = z.object({
     workflowStates: z.object({ nodes: z.array(z.object({ id: z.string(), name: z.string() })) }),
   });
@@ -51,6 +56,8 @@ export class LinearTracker {
   });
 
   private static readonly SET_STATUS_SCHEMA = z.object({ issueUpdate: z.object({ success: z.literal(true) }) });
+
+  private static readonly COMMENT_SCHEMA = z.object({ commentCreate: z.object({ success: z.literal(true) }) });
 
   private readonly client: LinearGraphQLClient;
   private readonly teamKey: string;
@@ -77,6 +84,10 @@ export class LinearTracker {
   async setStatus(issueId: string, status: IssueStatus): Promise<void> {
     const stateId = await this.stateId(status);
     await this.client.request(LinearTracker.SET_STATUS_MUTATION, { issueId, stateId }, LinearTracker.SET_STATUS_SCHEMA);
+  }
+
+  async comment(issueId: string, body: string): Promise<void> {
+    await this.client.request(LinearTracker.COMMENT_MUTATION, { issueId, body }, LinearTracker.COMMENT_SCHEMA);
   }
 
   private async stateId(status: IssueStatus): Promise<string> {
