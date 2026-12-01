@@ -1,12 +1,9 @@
 import { z } from "zod";
 import type { HarnessResult } from "../ports/harness.ts";
 
-export type BuildResult = {
-  readonly kind: "pull-request";
-  readonly branch: string;
-  readonly title: string;
-  readonly briefPath: string;
-};
+export type BuildResult =
+  | { readonly kind: "pull-request"; readonly branch: string; readonly title: string; readonly briefPath: string }
+  | { readonly kind: "failed"; readonly report: string };
 
 export class BuildResultParser {
   private static readonly JSON_BLOCK_PATTERN = /```json[^\n]*\n([\s\S]*?)```/g;
@@ -20,8 +17,26 @@ export class BuildResultParser {
 
   static parse(harnessResult: HarnessResult): BuildResult {
     const jsonBlock = BuildResultParser.lastJsonBlock(harnessResult.output);
-    if (jsonBlock === undefined) throw new Error("The Build output has no json block");
-    return BuildResultParser.SCHEMA.parse(JSON.parse(jsonBlock));
+    if (jsonBlock === undefined) return BuildResultParser.failed("The Build output has no json block.");
+    const json = BuildResultParser.parseJson(jsonBlock);
+    if (json === undefined) return BuildResultParser.failed(`The Build result is not valid JSON:\n\n${jsonBlock}`);
+    const validation = BuildResultParser.SCHEMA.safeParse(json);
+    if (!validation.success) {
+      return BuildResultParser.failed(`The Build result does not match the schema: ${validation.error.message}`);
+    }
+    return validation.data;
+  }
+
+  private static failed(report: string): BuildResult {
+    return { kind: "failed", report };
+  }
+
+  private static parseJson(text: string): unknown {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return undefined;
+    }
   }
 
   private static lastJsonBlock(output: string): string | undefined {
