@@ -72,6 +72,15 @@ describe("BuildHandoff.readReport", () => {
     assert.deepEqual(await handoff.readReport(), PULL_REQUEST_REPORT);
   });
 
+  it("reads a failed report when the agent job handed off no report", async () => {
+    const handoff = await Handoffs.create(tmpdir());
+
+    const report = await handoff.readReport();
+
+    assert.equal(report.kind, "failed");
+    assert.match(report.report, /handed off no report/);
+  });
+
   it("rejects a report that does not match the schema, naming the file", async () => {
     const handoff = await Handoffs.create(tmpdir());
     await mkdir(path.dirname(handoff.reportPath), { recursive: true });
