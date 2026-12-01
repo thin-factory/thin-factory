@@ -1,0 +1,84 @@
+import { readFile, realpath, stat } from "node:fs/promises";
+import path from "node:path";
+import type { Issue } from "../domain/issue.ts";
+import type { Harness } from "../ports/harness.ts";
+import { BuildResultParser, type BuildResult } from "./build-result.ts";
+import { InstructionLibrary } from "./instruction-library.ts";
+
+export interface BuildAgentEnvironment {
+  readonly projectDirectory: string;
+  readonly checkCommands: readonly string[];
+  readonly guidance?: string;
+}
+
+export type AgentBuildReport =
+  | { readonly kind: "pull-request"; readonly branch: string; readonly title: string; readonly decisionBrief: string }
+  | { readonly kind: "failed"; readonly report: string };
+
+export class BuildAgent {
+  private static readonly PARENT_DIRECTORY = "..";
+  private static readonly NO_CHECK_COMMANDS = "None.";
+  private readonly harness: Harness;
+  private readonly environment: BuildAgentEnvironment;
+
+  constructor(harness: Harness, environment: BuildAgentEnvironment) {
+    this.harness = harness;
+    this.environment = environment;
+  }
+
+  async run(issue: Issue, branch: string): Promise<AgentBuildReport> {
+    const buildResult = await this.runHarness(issue, branch);
+    if (buildResult.kind === "failed") return buildResult;
+    const decisionBrief = await this.readDecisionBrief(buildResult.briefPath);
+    return { kind: "pull-request", branch: buildResult.branch, title: buildResult.title, decisionBrief };
+  }
+
+  private async runHarness(issue: Issue, branch: string): Promise<BuildResult> {
+    const harnessResult = await this.harness.run({
+      prompt: await this.buildPrompt(issue, branch),
+      workingDirectory: this.environment.projectDirectory,
+    });
+    return BuildResultParser.parse(harnessResult);
+  }
+
+  private async readDecisionBrief(briefPath: string): Promise<string> {
+    const projectRealPath = await realpath(this.environment.projectDirectory);
+    const briefRealPath = await realpath(path.resolve(projectRealPath, briefPath));
+    const relativeBriefPath = path.relative(projectRealPath, briefRealPath);
+    const leavesProject = relativeBriefPath.split(path.sep)[0] === BuildAgent.PARENT_DIRECTORY;
+    const isOutsideProject = leavesProject || path.isAbsolute(relativeBriefPath);
+    if (isOutsideProject) throw new Error(`The Decision Brief ${briefPath} is outside the project directory`);
+    const briefStats = await stat(briefRealPath);
+    if (!briefStats.isFile()) throw new Error(`The Decision Brief ${briefPath} is not a regular file`);
+    return readFile(briefRealPath, "utf8");
+  }
+
+  private async buildPrompt(issue: Issue, branch: string): Promise<string> {
+    const instruction = await InstructionLibrary.read("build");
+    return [
+      instruction,
+      "## Issue",
+      `Identifier: ${issue.identifier}`,
+      `Title: ${issue.title}`,
+      "Description:",
+      issue.description,
+      "## Branch",
+      branch,
+      "## Check commands",
+      this.checkCommandList(),
+      ...this.guidanceSection(),
+    ].join("\n\n");
+  }
+
+  private guidanceSection(): string[] {
+    const guidance = this.environment.guidance;
+    if (guidance === undefined) return [];
+    return ["## Project guidance", guidance];
+  }
+
+  private checkCommandList(): string {
+    const checkCommands = this.environment.checkCommands;
+    if (checkCommands.length === 0) return BuildAgent.NO_CHECK_COMMANDS;
+    return checkCommands.map((checkCommand) => `- \`${checkCommand}\``).join("\n");
+  }
+}
