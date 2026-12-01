@@ -1,0 +1,63 @@
+name: Factory Build
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+concurrency: factory-build
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Require a pinned Factory ref
+        env:
+          FACTORY_REF: ${{ vars.FACTORY_REF }}
+        run: |
+          if [ -z "$FACTORY_REF" ]; then
+            echo "::error::Set the FACTORY_REF repository variable to the Factory ref this Project runs."
+            exit 1
+          fi
+      - name: Check out the Project
+        uses: actions/checkout@v4
+        with:
+          path: project
+          fetch-depth: 0
+          persist-credentials: false
+          token: ${{ secrets.FACTORY_GITHUB_TOKEN }}
+      - name: Check out the Factory
+        uses: actions/checkout@v4
+        with:
+          repository: mohasarc/factory
+          ref: ${{ vars.FACTORY_REF }}
+          path: factory-core
+          persist-credentials: false
+          token: ${{ secrets.FACTORY_GITHUB_TOKEN }}
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: factory-core/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install the Factory
+        working-directory: factory-core
+        run: pnpm install --frozen-lockfile --prod
+      - name: Install Claude Code
+        run: npm install --global @anthropic-ai/claude-code@2.1.333
+      - name: Set the commit identity
+        working-directory: project
+        run: |
+          git config user.name "factory[bot]"
+          git config user.email "factory[bot]@users.noreply.github.com"
+      - name: Build
+        working-directory: project
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          FACTORY_GITHUB_TOKEN: ${{ secrets.FACTORY_GITHUB_TOKEN }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: node ../factory-core/bin/factory build
