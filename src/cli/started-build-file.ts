@@ -14,6 +14,7 @@ export class StartedBuildFile {
       priority: z.enum(ISSUE_PRIORITIES),
       rank: z.number(),
       held: z.boolean(),
+      blockers: z.array(z.object({ id: z.string().min(1), status: z.enum(ISSUE_STATUSES) })),
     }),
     branch: z.string().min(1),
     startedAt: z.iso.datetime(),

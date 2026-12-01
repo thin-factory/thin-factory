@@ -4,6 +4,11 @@ export type IssueStatus = (typeof ISSUE_STATUSES)[number];
 export const ISSUE_PRIORITIES = ["urgent", "high", "medium", "low", "none"] as const;
 export type IssuePriority = (typeof ISSUE_PRIORITIES)[number];
 
+export interface IssueBlocker {
+  readonly id: string;
+  readonly status: IssueStatus;
+}
+
 export interface Issue {
   readonly id: string;
   readonly identifier: string;
@@ -13,4 +18,5 @@ export interface Issue {
   readonly priority: IssuePriority;
   readonly rank: number;
   readonly held: boolean;
+  readonly blockers: readonly IssueBlocker[];
 }

@@ -1,10 +1,15 @@
 import { z } from "zod";
-import type { Issue, IssuePriority, IssueStatus } from "../../domain/issue.ts";
+import { ISSUE_STATUSES, type Issue, type IssueBlocker, type IssuePriority, type IssueStatus } from "../../domain/issue.ts";
 import { RunComment } from "../../domain/run-comment.ts";
 import type { IssueRunRecord } from "../../domain/run-record.ts";
 import type { PullRequestReference } from "../../ports/code-host.ts";
 import type { RunRecordQuery, Tracker } from "../../ports/tracker.ts";
 import type { LinearGraphQLClient } from "./linear-graphql-client.ts";
+
+interface InverseRelationNode {
+  readonly type: string;
+  readonly issue: { readonly id: string; readonly state: { readonly name: string } };
+}
 
 interface RunCommentNode {
   readonly body: string;
@@ -28,6 +33,10 @@ export class LinearTracker implements Tracker {
 
   private static readonly HELD_LABEL = "owner-held";
 
+  private static readonly BLOCKS_RELATION_TYPE = "blocks";
+
+  private static readonly UNKNOWN_BLOCKER_STATUS: IssueStatus = "Backlog";
+
   private static readonly PRIORITIES_BY_LINEAR_PRIORITY: readonly IssuePriority[] = ["none", "urgent", "high", "medium", "low"];
 
   private static readonly WORKFLOW_STATES_QUERY = `
@@ -38,7 +47,7 @@ export class LinearTracker implements Tracker {
   private static readonly ISSUES_QUERY = `
     query FactoryIssues($stateId: ID!) {
       issues(filter: { state: { id: { eq: $stateId } } }, first: ${String(LinearTracker.ISSUE_PAGE_SIZE)}) {
-        nodes { id identifier title description priority sortOrder labels { nodes { name } } }
+        nodes { id identifier title description priority sortOrder labels { nodes { name } } inverseRelations { nodes { type issue { id state { name } } } } }
       }
     }`;
 
@@ -86,6 +95,9 @@ export class LinearTracker implements Tracker {
           priority: z.number().int(),
           sortOrder: z.number(),
           labels: z.object({ nodes: z.array(z.object({ name: z.string() })) }),
+          inverseRelations: z.object({
+            nodes: z.array(z.object({ type: z.string(), issue: z.object({ id: z.string(), state: z.object({ name: z.string() }) }) })),
+          }),
         }),
       ),
     }),
@@ -124,6 +136,7 @@ export class LinearTracker implements Tracker {
       priority: LinearTracker.priorityOf(node.priority),
       rank: node.sortOrder,
       held: node.labels.nodes.some((label) => label.name === LinearTracker.HELD_LABEL),
+      blockers: LinearTracker.blockersOf(node.inverseRelations.nodes),
     }));
   }
 
@@ -179,6 +192,16 @@ export class LinearTracker implements Tracker {
     const state = data.workflowStates.nodes.find((node) => node.name === status);
     if (state === undefined) throw new MissingTrackerSetupError(this.teamKey, status);
     return state.id;
+  }
+
+  private static blockersOf(inverseRelations: readonly InverseRelationNode[]): IssueBlocker[] {
+    return inverseRelations
+      .filter((relation) => relation.type === LinearTracker.BLOCKS_RELATION_TYPE)
+      .map((relation) => ({ id: relation.issue.id, status: LinearTracker.blockerStatusOf(relation.issue.state.name) }));
+  }
+
+  private static blockerStatusOf(stateName: string): IssueStatus {
+    return ISSUE_STATUSES.find((status) => status === stateName) ?? LinearTracker.UNKNOWN_BLOCKER_STATUS;
   }
 
   private static priorityOf(linearPriority: number): IssuePriority {
