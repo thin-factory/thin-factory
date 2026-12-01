@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { access, chmod, mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { devNull, tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -159,5 +159,33 @@ describe("GitHubCodeHost.openPullRequest", () => {
 
     await assert.rejects(opening, /Pushing factory\/FAC-1 failed:[\s\S]*does not appear to be a git repository/);
     assert.deepEqual(gitHub.createdPullRequests, []);
+  });
+
+  it("ignores the working copy's hooks and url rewrites when pushing", async () => {
+    const { workingDirectory, remoteDirectory } = await GitRepositories.withFactoryBranch();
+    const decoyDirectory = `${remoteDirectory}-decoy`;
+    await mkdir(decoyDirectory);
+    await GitRepositories.git(decoyDirectory, ["init", "--bare", "--quiet"]);
+    await GitRepositories.git(workingDirectory, ["config", `url.${decoyDirectory}.insteadOf`, remoteDirectory]);
+    const hookMarker = path.join(workingDirectory, "..", "pre-push-ran");
+    const prePushHook = path.join(workingDirectory, ".git", "hooks", "pre-push");
+    await writeFile(prePushHook, `#!/bin/sh\ntouch "${hookMarker}"\n`);
+    await chmod(prePushHook, 0o755);
+    const codeHost = new GitHubCodeHost({
+      octokit: new ScriptedGitHub(remoteDirectory).octokit(),
+      repository: REPOSITORY,
+      pushUrl: remoteDirectory,
+      token: TOKEN,
+      processRunner: new ProcessRunner(),
+    });
+
+    await codeHost.openPullRequest({ branch: BRANCH, title: "Let visitors leave kudos", body: "", workingDirectory });
+
+    await assert.rejects(access(hookMarker));
+    assert.equal(
+      await GitRepositories.git(remoteDirectory, ["rev-parse", `refs/heads/${BRANCH}`]),
+      await GitRepositories.git(workingDirectory, ["rev-parse", BRANCH]),
+    );
+    assert.equal(await GitRepositories.git(decoyDirectory, ["branch", "--list"]), "");
   });
 });
