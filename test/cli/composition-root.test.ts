@@ -7,6 +7,7 @@ import { CompositionRoot } from "../../src/cli/composition-root.ts";
 import { ProjectConfigLoader, type ProjectConfig } from "../../src/config/project-config.ts";
 import { BuildAgent } from "../../src/steps/build-agent.ts";
 import { BuildStep } from "../../src/steps/build-step.ts";
+import { GitRepositories } from "../support/git-repositories.ts";
 
 const SECRETS = { LINEAR_API_KEY: "lin_api_test", FACTORY_GITHUB_TOKEN: "ghp_test" };
 const ACTIONS_VARIABLES = { GITHUB_SERVER_URL: "https://github.com", GITHUB_REPOSITORY: "mohasarc/kudospage", GITHUB_RUN_ID: "42" };
@@ -105,5 +106,18 @@ describe("CompositionRoot.agentEnvironment", () => {
 
     assert.equal(root.agentEnvironment({ config: VALID_CONFIG, guidance: "Keep pages small." }).guidance, "Keep pages small.");
     assert.equal(root.agentEnvironment({ config: VALID_CONFIG }).guidance, undefined);
+  });
+});
+
+describe("CompositionRoot.buildHandoff", () => {
+  it("bundles the reported branch from the project directory into the handoff directory", async () => {
+    const { workingDirectory } = await GitRepositories.withFactoryBranch();
+    const handoffDirectory = path.join(await ProjectDirectories.empty(), "handoff");
+    const handoff = new CompositionRoot({}, workingDirectory).buildHandoff(handoffDirectory);
+
+    await handoff.write({ kind: "pull-request", branch: GitRepositories.FACTORY_BRANCH, title: "Kudos", decisionBrief: "" });
+
+    assert.equal(path.dirname(handoff.bundlePath), handoffDirectory);
+    await GitRepositories.git(workingDirectory, ["bundle", "verify", "--quiet", handoff.bundlePath]);
   });
 });
