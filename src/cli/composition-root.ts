@@ -6,7 +6,7 @@ import { LinearTracker } from "../adapters/linear/linear-tracker.ts";
 import { ProjectConfigLoader, type LoadedProjectConfig, type ProjectConfig } from "../config/project-config.ts";
 import { ProcessRunner } from "../process/process-runner.ts";
 import { BuildAgent, type BuildAgentEnvironment } from "../steps/build-agent.ts";
-import { BuildStep, type BuildStepPorts, type StepEnvironment } from "../steps/build-step.ts";
+import { BuildStep, type StepPorts, type StepEnvironment } from "../steps/build-step.ts";
 import { BuildHandoff } from "./build-handoff.ts";
 import { EnvironmentVariables } from "./environment-variables.ts";
 
@@ -51,7 +51,7 @@ export class CompositionRoot {
     return { ...environment, runLink };
   }
 
-  private ports(config: ProjectConfig): BuildStepPorts {
+  private ports(config: ProjectConfig): StepPorts {
     const secrets = this.variables.providerSecrets();
     const processRunner = new ProcessRunner();
     return {

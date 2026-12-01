@@ -15,7 +15,7 @@ export interface StepEnvironment {
   readonly caps: Caps;
 }
 
-export interface BuildStepPorts {
+export interface StepPorts {
   readonly tracker: Tracker;
   readonly codeHost: CodeHost;
 }
@@ -39,10 +39,10 @@ export type BuildFinishOutcome =
 type PullRequestReport = Extract<AgentBuildReport, { kind: "pull-request" }>;
 
 export class BuildStep {
-  private readonly ports: BuildStepPorts;
+  private readonly ports: StepPorts;
   private readonly environment: StepEnvironment;
 
-  constructor(ports: BuildStepPorts, environment: StepEnvironment) {
+  constructor(ports: StepPorts, environment: StepEnvironment) {
     this.ports = ports;
     this.environment = environment;
   }
