@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { LinearGraphQLClient } from "../../../src/adapters/linear/linear-graphql-client.ts";
 import { LinearTracker, MissingTrackerSetupError } from "../../../src/adapters/linear/linear-tracker.ts";
+import { RunComment } from "../../../src/domain/run-comment.ts";
+import type { RunRecord } from "../../../src/domain/run-record.ts";
 
 const TEAM_KEY = "FAC";
 
@@ -144,5 +146,62 @@ describe("LinearTracker.linkPullRequest", () => {
 
     assert.match(linear.request(0).query, /attachmentCreate\(input: \{ issueId: \$issueId, url: \$url, title: \$title \}\)/);
     assert.deepEqual(linear.request(0).variables, { issueId: "id-FAC-1", url, title: "PR #7" });
+  });
+});
+
+describe("LinearTracker.listRunRecords", () => {
+  const record: RunRecord = {
+    step: "build",
+    result: "succeeded",
+    startedAt: "2026-12-02T09:00:00.000Z",
+    endedAt: "2026-12-02T09:20:00.000Z",
+    from: "ready",
+  };
+  const since = new Date("2026-12-02T00:00:00.000Z");
+  const lastPage = { hasNextPage: false, endCursor: null };
+
+  it("asks for the team's run comments created since the given time", async () => {
+    const linear = new ScriptedLinear([{ comments: { nodes: [], pageInfo: lastPage } }]);
+
+    await linear.tracker().listRunRecords({ since });
+
+    assert.match(linear.request(0).query, /createdAt: \{ gte: \$since \}/);
+    assert.match(linear.request(0).query, /body: \{ contains: \$marker \}/);
+    assert.match(linear.request(0).query, /issue: \{ team: \{ key: \{ eq: \$teamKey \} \} \}/);
+    assert.deepEqual(linear.request(0).variables, { teamKey: TEAM_KEY, since: since.toISOString(), marker: "<!-- factory-run ", after: null });
+  });
+
+  it("parses the run records of marked comments with their Issue and skips the rest", async () => {
+    const linear = new ScriptedLinear([
+      {
+        comments: {
+          nodes: [
+            { body: RunComment.format(record), issue: { id: "id-FAC-1" } },
+            { body: "Quoting <!-- factory-run  without a record.", issue: { id: "id-FAC-1" } },
+            { body: RunComment.format(record), issue: null },
+          ],
+          pageInfo: lastPage,
+        },
+      },
+    ]);
+
+    const runRecords = await linear.tracker().listRunRecords({ since });
+
+    assert.deepEqual(runRecords, [{ ...record, issueId: "id-FAC-1" }]);
+  });
+
+  it("reads every page of comments", async () => {
+    const linear = new ScriptedLinear([
+      { comments: { nodes: [{ body: RunComment.format(record), issue: { id: "id-FAC-1" } }], pageInfo: { hasNextPage: true, endCursor: "cursor-1" } } },
+      { comments: { nodes: [{ body: RunComment.format(record), issue: { id: "id-FAC-2" } }], pageInfo: lastPage } },
+    ]);
+
+    const runRecords = await linear.tracker().listRunRecords({ since });
+
+    assert.deepEqual(linear.request(1).variables, { teamKey: TEAM_KEY, since: since.toISOString(), marker: "<!-- factory-run ", after: "cursor-1" });
+    assert.deepEqual(
+      runRecords.map((runRecord) => runRecord.issueId),
+      ["id-FAC-1", "id-FAC-2"],
+    );
   });
 });
