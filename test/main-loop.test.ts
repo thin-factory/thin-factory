@@ -31,7 +31,7 @@ describe("Main Loop on fakes", () => {
     const codeHost = new FakeCodeHost();
     const harness = new FakeHarness([{ succeeded: true, output: `\`\`\`json\n${JSON.stringify(buildResult)}\n\`\`\`` }]);
 
-    await new BuildStep({ tracker, codeHost, harness }, { projectDirectory, now: () => new Date() }).run();
+    await new BuildStep({ tracker, codeHost, harness }, { projectDirectory, now: () => new Date(), checkCommands: [] }).run();
 
     assert.equal(tracker.issue(READY_ISSUE.id).status, "In Review");
     assert.deepEqual(

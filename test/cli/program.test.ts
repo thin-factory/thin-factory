@@ -29,12 +29,12 @@ class BuildScenarios {
     const buildResult = { kind: "pull-request", branch: "factory/FAC-1", title: READY_ISSUE.title, briefPath: BRIEF_PATH };
     const tracker = new FakeTracker([READY_ISSUE]);
     const harness = new FakeHarness([{ succeeded: true, output: `\`\`\`json\n${JSON.stringify(buildResult)}\n\`\`\`` }]);
-    const step = new BuildStep({ tracker, codeHost: new FakeCodeHost(), harness }, { projectDirectory, now: () => new Date() });
+    const step = new BuildStep({ tracker, codeHost: new FakeCodeHost(), harness }, { projectDirectory, now: () => new Date(), checkCommands: [] });
     return { tracker, step };
   }
 
   static withoutReadyIssue(): BuildStep {
-    const environment = { projectDirectory: tmpdir(), now: () => new Date() };
+    const environment = { projectDirectory: tmpdir(), now: () => new Date(), checkCommands: [] };
     return new BuildStep({ tracker: new FakeTracker([]), codeHost: new FakeCodeHost(), harness: new FakeHarness([]) }, environment);
   }
 }

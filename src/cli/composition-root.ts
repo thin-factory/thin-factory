@@ -3,7 +3,7 @@ import { ClaudeCodeHarness } from "../adapters/claude-code/claude-code-harness.t
 import { GitHubCodeHost } from "../adapters/github/github-code-host.ts";
 import { LinearGraphQLClient } from "../adapters/linear/linear-graphql-client.ts";
 import { LinearTracker } from "../adapters/linear/linear-tracker.ts";
-import { ProjectConfigLoader, type ProjectConfig } from "../config/project-config.ts";
+import { ProjectConfigLoader, type LoadedProjectConfig, type ProjectConfig } from "../config/project-config.ts";
 import { ProcessRunner } from "../process/process-runner.ts";
 import { BuildStep, type BuildStepPorts, type StepEnvironment } from "../steps/build-step.ts";
 import { EnvironmentVariables } from "./environment-variables.ts";
@@ -23,14 +23,14 @@ export class CompositionRoot {
 
   async buildStep(): Promise<BuildStep> {
     const loaded = await ProjectConfigLoader.load(this.projectDirectory);
-    return new BuildStep(this.ports(loaded.config), this.stepEnvironment());
+    return new BuildStep(this.ports(loaded.config), this.stepEnvironment(loaded));
   }
 
-  stepEnvironment(): StepEnvironment {
+  stepEnvironment(loaded: LoadedProjectConfig): StepEnvironment {
     const runLink = this.variables.runLink();
-    const now = () => new Date();
-    if (runLink === undefined) return { projectDirectory: this.projectDirectory, now };
-    return { projectDirectory: this.projectDirectory, runLink, now };
+    const environment = { projectDirectory: this.projectDirectory, now: () => new Date(), checkCommands: loaded.config.checkCommands };
+    if (runLink === undefined) return environment;
+    return { ...environment, runLink };
   }
 
   private ports(config: ProjectConfig): BuildStepPorts {

@@ -4,13 +4,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { CompositionRoot } from "../../src/cli/composition-root.ts";
-import { ProjectConfigLoader } from "../../src/config/project-config.ts";
+import { ProjectConfigLoader, type ProjectConfig } from "../../src/config/project-config.ts";
 import { BuildStep } from "../../src/steps/build-step.ts";
 
 const SECRETS = { LINEAR_API_KEY: "lin_api_test", FACTORY_GITHUB_TOKEN: "ghp_test" };
 const ACTIONS_VARIABLES = { GITHUB_SERVER_URL: "https://github.com", GITHUB_REPOSITORY: "mohasarc/kudospage", GITHUB_RUN_ID: "42" };
 
-const VALID_CONFIG = {
+const VALID_CONFIG: ProjectConfig = {
   tracker: { provider: "linear", teamKey: "KUD" },
   codeHost: { provider: "github", repository: "mohasarc/kudospage" },
   harness: { provider: "claude-code" },
@@ -54,7 +54,7 @@ describe("CompositionRoot.buildStep", () => {
 
 describe("CompositionRoot.stepEnvironment", () => {
   it("gives the BuildStep the project directory and the Actions run link", () => {
-    const environment = new CompositionRoot({ ...SECRETS, ...ACTIONS_VARIABLES }, "/work/kudospage").stepEnvironment();
+    const environment = new CompositionRoot({ ...SECRETS, ...ACTIONS_VARIABLES }, "/work/kudospage").stepEnvironment({ config: VALID_CONFIG });
 
     assert.equal(environment.projectDirectory, "/work/kudospage");
     assert.equal(environment.runLink, "https://github.com/mohasarc/kudospage/actions/runs/42");
@@ -62,8 +62,14 @@ describe("CompositionRoot.stepEnvironment", () => {
   });
 
   it("leaves the run link out outside GitHub Actions", () => {
-    const environment = new CompositionRoot(SECRETS, "/work/kudospage").stepEnvironment();
+    const environment = new CompositionRoot(SECRETS, "/work/kudospage").stepEnvironment({ config: VALID_CONFIG });
 
     assert.equal(environment.runLink, undefined);
+  });
+
+  it("gives the BuildStep the Project Config's check commands", () => {
+    const environment = new CompositionRoot(SECRETS, "/work/kudospage").stepEnvironment({ config: VALID_CONFIG });
+
+    assert.deepEqual(environment.checkCommands, ["pnpm test"]);
   });
 });
