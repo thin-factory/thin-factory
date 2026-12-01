@@ -35,6 +35,12 @@ describe("BuildResultParser.parse on a failed Build", () => {
     return result.report;
   }
 
+  it("passes on the failure report the agent returned", () => {
+    const output = jsonBlock({ kind: "failed", report: "The tests cannot run without a database." });
+
+    assert.equal(failureReport(true, output), "The tests cannot run without a database.");
+  });
+
   it("fails when there is no json block", () => {
     assert.match(failureReport(true, "No result here."), /no json block/i);
   });
