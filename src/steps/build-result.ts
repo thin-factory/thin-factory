@@ -1,3 +1,4 @@
+import path from "node:path";
 import { z } from "zod";
 import type { HarnessResult } from "../ports/harness.ts";
 
@@ -8,12 +9,19 @@ export type BuildResult =
 export class BuildResultParser {
   private static readonly JSON_BLOCK_PATTERN = /```json[^\n]*\n([\s\S]*?)```/g;
 
+  private static readonly PARENT_DIRECTORY = "..";
+
   private static readonly SCHEMA = z.discriminatedUnion("kind", [
     z.object({
       kind: z.literal("pull-request"),
       branch: z.string().min(1),
       title: z.string().min(1),
-      briefPath: z.string().min(1),
+      briefPath: z
+        .string()
+        .min(1)
+        .refine((briefPath) => BuildResultParser.isInsideRepository(briefPath), {
+          error: "briefPath must be a relative path inside the repository",
+        }),
     }),
     z.object({ kind: z.literal("failed"), report: z.string().min(1) }),
   ]);
@@ -29,6 +37,11 @@ export class BuildResultParser {
       return BuildResultParser.failed(`The Build result does not match the schema: ${validation.error.message}`);
     }
     return validation.data;
+  }
+
+  private static isInsideRepository(briefPath: string): boolean {
+    const leavesRepository = path.normalize(briefPath).split(path.sep)[0] === BuildResultParser.PARENT_DIRECTORY;
+    return !path.isAbsolute(briefPath) && !leavesRepository;
   }
 
   private static failed(report: string): BuildResult {
