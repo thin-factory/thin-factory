@@ -29,6 +29,7 @@ const STARTED_BUILD: StartedBuild = { issue: READY_ISSUE, branch: "factory/FAC-1
 const BUNDLE_PATH = "/handoff/branch.bundle";
 const PULL_REQUEST_REPORT: AgentBuildReport = { kind: "pull-request", branch: "factory/FAC-1", title: PULL_REQUEST_TITLE, decisionBrief: DECISION_BRIEF };
 const SUGGESTED_SPLIT = "1. Store kudos.\n2. Show kudos on the page.";
+const FAILED_REPORT = { kind: "failed", report: "The schema is missing." } as const;
 const FAILED_RUN_RECORD = {
   step: "build",
   result: "failed",
@@ -174,6 +175,7 @@ describe("BuildStep.finish", () => {
 
     assert.deepEqual(outcome, { kind: "returned", issue: READY_ISSUE, reason: "too-large" });
     assert.deepEqual(tracker.statusChanges, [{ issueId: READY_ISSUE.id, status: "Backlog" }]);
+    assert.deepEqual(tracker.addedLabels, []);
     assert.deepEqual(codeHost.openedPullRequests, []);
   });
 
@@ -189,11 +191,27 @@ describe("BuildStep.finish", () => {
     assert.deepEqual(RunComment.parse(comment.body), FAILED_RUN_RECORD);
   });
 
-  it("rejects with the report when the Build failed", async () => {
-    const { codeHost, step } = StepScenarios.finishing();
+  it("returns a failed Build's Issue to Backlog with needs-owner without opening a PR", async () => {
+    const { tracker, codeHost, step } = StepScenarios.finishing();
 
-    await assert.rejects(step.finish(STARTED_BUILD, { kind: "failed", report: "The schema is missing." }, BUNDLE_PATH), /The schema is missing\./);
+    const outcome = await step.finish(STARTED_BUILD, FAILED_REPORT, BUNDLE_PATH);
+
+    assert.deepEqual(outcome, { kind: "returned", issue: READY_ISSUE, reason: "failed" });
+    assert.deepEqual(tracker.statusChanges, [{ issueId: READY_ISSUE.id, status: "Backlog" }]);
+    assert.deepEqual(tracker.addedLabels, [{ issueId: READY_ISSUE.id, label: "needs-owner" }]);
     assert.deepEqual(codeHost.openedPullRequests, []);
+  });
+
+  it("posts a failed Build's report in a failed run comment", async () => {
+    const { tracker, step } = StepScenarios.finishing();
+
+    await step.finish(STARTED_BUILD, FAILED_REPORT, BUNDLE_PATH);
+
+    const comment = tracker.comments[0];
+    assert.ok(comment);
+    assert.equal(tracker.comments.length, 1);
+    assert.ok(comment.body.includes(FAILED_REPORT.report));
+    assert.deepEqual(RunComment.parse(comment.body), FAILED_RUN_RECORD);
   });
 
   it("rejects naming both branches when the report names another branch than the started Build", async () => {
