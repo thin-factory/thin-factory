@@ -17,7 +17,7 @@ export class ProcessRunner {
   private static readonly SIGNALLED_EXIT_CODE = -1;
 
   run(invocation: ProcessInvocation): Promise<ProcessOutcome> {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       const child = spawn(invocation.command, invocation.args, {
         cwd: invocation.workingDirectory,
         env: invocation.environment ?? process.env,
@@ -27,6 +27,7 @@ export class ProcessRunner {
       const stderrChunks: Buffer[] = [];
       child.stdout.on("data", (chunk: Buffer) => stdoutChunks.push(chunk));
       child.stderr.on("data", (chunk: Buffer) => stderrChunks.push(chunk));
+      child.on("error", reject);
       child.on("close", (exitCode) => {
         resolve({
           exitCode: exitCode ?? ProcessRunner.SIGNALLED_EXIT_CODE,
