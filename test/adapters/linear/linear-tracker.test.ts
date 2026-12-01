@@ -123,3 +123,14 @@ describe("LinearTracker.setStatus", () => {
     assert.deepEqual(linear.request(1).variables, { issueId: "id-FAC-1", stateId: "state-building" });
   });
 });
+
+describe("LinearTracker.comment", () => {
+  it("creates a comment on the Issue", async () => {
+    const linear = new ScriptedLinear([{ commentCreate: { success: true } }]);
+
+    await linear.tracker().comment("id-FAC-1", "Factory build succeeded.");
+
+    assert.match(linear.request(0).query, /commentCreate\(input: \{ issueId: \$issueId, body: \$body \}\)/);
+    assert.deepEqual(linear.request(0).variables, { issueId: "id-FAC-1", body: "Factory build succeeded." });
+  });
+});
