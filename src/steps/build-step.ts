@@ -18,11 +18,9 @@ export interface BuildStepPorts {
   readonly harness: Harness;
 }
 
-export type BuildStepOutcome = {
-  readonly kind: "built";
-  readonly issue: Issue;
-  readonly pullRequest: PullRequestReference;
-};
+export type BuildStepOutcome =
+  | { readonly kind: "idle"; readonly reason: "no-ready-issue" }
+  | { readonly kind: "built"; readonly issue: Issue; readonly pullRequest: PullRequestReference };
 
 type PullRequestBuildResult = Extract<BuildResult, { kind: "pull-request" }>;
 
@@ -38,7 +36,7 @@ export class BuildStep {
 
   async run(): Promise<BuildStepOutcome> {
     const issue = NextIssueSelector.select(await this.ports.tracker.listIssues("Ready"));
-    if (issue === undefined) throw new Error("There is no Ready Issue to build");
+    if (issue === undefined) return { kind: "idle", reason: "no-ready-issue" };
     await this.ports.tracker.setStatus(issue.id, "Building");
     const buildResult = await this.runHarness(issue);
     if (buildResult.kind === "failed") throw new Error(`The Build of ${issue.identifier} failed: ${buildResult.report}`);
