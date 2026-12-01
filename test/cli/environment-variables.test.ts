@@ -19,3 +19,22 @@ describe("EnvironmentVariables.runLink", () => {
     assert.equal(variables.runLink(), undefined);
   });
 });
+
+describe("EnvironmentVariables.providerSecrets", () => {
+  it("reads the Linear API key and the Factory GitHub token", () => {
+    const variables = new EnvironmentVariables({ LINEAR_API_KEY: "lin_api_test", FACTORY_GITHUB_TOKEN: "ghp_test" });
+
+    assert.deepEqual(variables.providerSecrets(), { linearApiKey: "lin_api_test", githubToken: "ghp_test" });
+  });
+
+  it("names a missing secret", () => {
+    assert.throws(() => new EnvironmentVariables({ FACTORY_GITHUB_TOKEN: "ghp_test" }).providerSecrets(), /LINEAR_API_KEY/);
+    assert.throws(() => new EnvironmentVariables({ LINEAR_API_KEY: "lin_api_test" }).providerSecrets(), /FACTORY_GITHUB_TOKEN/);
+  });
+
+  it("treats an empty secret as missing", () => {
+    const variables = new EnvironmentVariables({ LINEAR_API_KEY: "", FACTORY_GITHUB_TOKEN: "ghp_test" });
+
+    assert.throws(() => variables.providerSecrets(), /LINEAR_API_KEY/);
+  });
+});
