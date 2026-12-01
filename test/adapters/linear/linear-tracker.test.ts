@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { LinearGraphQLClient } from "../../../src/adapters/linear/linear-graphql-client.ts";
-import { LinearTracker } from "../../../src/adapters/linear/linear-tracker.ts";
+import { LinearTracker, MissingTrackerSetupError } from "../../../src/adapters/linear/linear-tracker.ts";
 
 const TEAM_KEY = "FAC";
 
@@ -99,5 +99,16 @@ describe("LinearTracker.listIssues", () => {
     const issues = await linear.tracker().listIssues("Ready");
 
     assert.equal(issues[0]?.description, "");
+  });
+
+  it("asks to run factory init when the team has no workflow state for the Status", async () => {
+    const linear = new ScriptedLinear([WORKFLOW_STATES]);
+
+    await assert.rejects(linear.tracker().listIssues("In Review"), (error: unknown) => {
+      assert.ok(error instanceof MissingTrackerSetupError);
+      assert.match(error.message, /In Review/);
+      assert.match(error.message, /run `factory init`/);
+      return true;
+    });
   });
 });
