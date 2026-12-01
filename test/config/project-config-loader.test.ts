@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { ProjectConfigLoader } from "../../src/config/project-config.ts";
+import { DEFAULT_CAPS } from "../../src/domain/caps.ts";
 
 const VALID_CONFIG = {
   tracker: { provider: "linear", teamKey: "KUD" },
@@ -27,7 +28,7 @@ describe("ProjectConfigLoader.load", () => {
 
     const loaded = await ProjectConfigLoader.load(projectDirectory);
 
-    assert.deepEqual(loaded, { config: VALID_CONFIG });
+    assert.deepEqual(loaded, { config: { ...VALID_CONFIG, caps: DEFAULT_CAPS } });
   });
 
   it("names the path when the Project has no config file", async () => {
@@ -61,6 +62,28 @@ describe("ProjectConfigLoader.load", () => {
 
     const loaded = await ProjectConfigLoader.load(projectDirectory);
 
-    assert.deepEqual(loaded, { config: VALID_CONFIG, guidance });
+    assert.deepEqual(loaded, { config: { ...VALID_CONFIG, caps: DEFAULT_CAPS }, guidance });
+  });
+
+  it("merges partial caps with the defaults", async () => {
+    const projectDirectory = await ProjectDirectories.withConfig({ ...VALID_CONFIG, caps: { maxInReview: 5 } });
+
+    const loaded = await ProjectConfigLoader.load(projectDirectory);
+
+    assert.deepEqual(loaded.config.caps, { maxBuilding: 1, maxInReview: 5, maxBuildsPerDay: 3 });
+  });
+
+  for (const invalidCap of [0, -1, 1.5]) {
+    it(`rejects a cap of ${String(invalidCap)}, naming the field`, async () => {
+      const projectDirectory = await ProjectDirectories.withConfig({ ...VALID_CONFIG, caps: { maxBuildsPerDay: invalidCap } });
+
+      await assert.rejects(ProjectConfigLoader.load(projectDirectory), /caps\.maxBuildsPerDay/);
+    });
+  }
+
+  it("rejects an unknown cap", async () => {
+    const projectDirectory = await ProjectDirectories.withConfig({ ...VALID_CONFIG, caps: { maxParallel: 2 } });
+
+    await assert.rejects(ProjectConfigLoader.load(projectDirectory), /maxParallel/);
   });
 });
