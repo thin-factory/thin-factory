@@ -88,6 +88,15 @@ describe("BuildAgent.run", () => {
     assert.deepEqual(report, { kind: "failed", report: "The schema is missing." });
   });
 
+  it("reports a too-large Build with the agent's suggested split", async () => {
+    const tooLargeResult = { kind: "too-large", suggestedSplit: "1. Store kudos.\n2. Show kudos." };
+    const { agent } = await AgentScenarios.create(AgentScenarios.harnessOutput(tooLargeResult));
+
+    const report = await agent.run(BUILDING_ISSUE, BRANCH);
+
+    assert.deepEqual(report, tooLargeResult);
+  });
+
   it("rejects a Decision Brief that links outside the project directory", async () => {
     const outsideDirectory = await mkdtemp(path.join(tmpdir(), "factory-outside-"));
     const outsideFile = path.join(outsideDirectory, "secrets.env");

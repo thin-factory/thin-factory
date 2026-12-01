@@ -20,6 +20,12 @@ describe("BuildResultParser.parse", () => {
     assert.deepEqual(BuildResultParser.parse({ succeeded: true, output }), PULL_REQUEST_RESULT);
   });
 
+  it("parses a too-large result with its suggested split", () => {
+    const tooLargeResult = { kind: "too-large", suggestedSplit: "1. Store kudos.\n2. Show kudos." };
+
+    assert.deepEqual(BuildResultParser.parse({ succeeded: true, output: jsonBlock(tooLargeResult) }), tooLargeResult);
+  });
+
   it("parses the last json block when there are several", () => {
     const earlierBlock = jsonBlock({ kind: "pull-request", branch: "draft", title: "Draft", briefPath: "draft.md" });
     const output = `${earlierBlock}\n\nThen the result:\n\n${jsonBlock(PULL_REQUEST_RESULT)}`;
