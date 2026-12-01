@@ -2,7 +2,12 @@ import { ISSUE_PRIORITIES, type Issue } from "./issue.ts";
 
 export class NextIssueSelector {
   static select(readyIssues: readonly Issue[]): Issue | undefined {
-    return readyIssues.toSorted((left, right) => NextIssueSelector.compare(left, right))[0];
+    const eligibleIssues = readyIssues.filter((issue) => NextIssueSelector.isEligible(issue));
+    return eligibleIssues.toSorted((left, right) => NextIssueSelector.compare(left, right))[0];
+  }
+
+  private static isEligible(issue: Issue): boolean {
+    return !issue.held;
   }
 
   private static compare(left: Issue, right: Issue): number {
