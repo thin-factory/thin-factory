@@ -57,7 +57,7 @@ export class GitHubCodeHost implements CodeHost {
     const transferDirectory = await mkdtemp(path.join(tmpdir(), GitHubCodeHost.TRANSFER_DIRECTORY_PREFIX));
     try {
       await this.git(draft.branch, transferDirectory, ["init", "--bare", "--quiet"]);
-      await this.git(draft.branch, transferDirectory, ["fetch", "--quiet", "--no-tags", draft.workingDirectory, `${branchReference}:${branchReference}`]);
+      await this.git(draft.branch, transferDirectory, ["fetch", "--quiet", "--no-tags", draft.branchSource, `${branchReference}:${branchReference}`]);
       await this.git(draft.branch, transferDirectory, [
         "-c",
         `core.hooksPath=${devNull}`,

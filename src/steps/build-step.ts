@@ -62,7 +62,7 @@ export class BuildStep {
       branch,
       title: pullRequestReport.title,
       body: pullRequestReport.decisionBrief,
-      workingDirectory: this.environment.projectDirectory,
+      branchSource: this.environment.projectDirectory,
     });
   }
 

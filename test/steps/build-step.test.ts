@@ -72,7 +72,7 @@ describe("BuildStep.run with a Ready Issue", () => {
     await step.run();
 
     assert.deepEqual(codeHost.openedPullRequests, [
-      { branch: "factory/FAC-1", title: PULL_REQUEST_TITLE, body: DECISION_BRIEF, workingDirectory: projectDirectory },
+      { branch: "factory/FAC-1", title: PULL_REQUEST_TITLE, body: DECISION_BRIEF, branchSource: projectDirectory },
     ]);
   });
 

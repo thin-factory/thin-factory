@@ -7,7 +7,7 @@ export interface PullRequestDraft {
   readonly branch: string;
   readonly title: string;
   readonly body: string;
-  readonly workingDirectory: string;
+  readonly branchSource: string;
 }
 
 export interface CodeHost {

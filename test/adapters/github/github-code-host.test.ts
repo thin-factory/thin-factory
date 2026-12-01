@@ -104,7 +104,7 @@ describe("GitHubCodeHost.openPullRequest", () => {
       branch: BRANCH,
       title: "Let visitors leave kudos",
       body: "## Why\n\nVisitors want to say thanks.\n",
-      workingDirectory,
+      branchSource: workingDirectory,
     });
 
     assert.deepEqual(pullRequest, { number: PULL_REQUEST_NUMBER, url: PULL_REQUEST_URL });
@@ -127,7 +127,7 @@ describe("GitHubCodeHost.openPullRequest", () => {
       processRunner,
     });
 
-    await codeHost.openPullRequest({ branch: BRANCH, title: "Let visitors leave kudos", body: "", workingDirectory });
+    await codeHost.openPullRequest({ branch: BRANCH, title: "Let visitors leave kudos", body: "", branchSource: workingDirectory });
 
     const basicCredentials = Buffer.from(`x-access-token:${TOKEN}`).toString("base64");
     assert.deepEqual(
@@ -155,7 +155,7 @@ describe("GitHubCodeHost.openPullRequest", () => {
       processRunner: new ProcessRunner(),
     });
 
-    const opening = codeHost.openPullRequest({ branch: BRANCH, title: "Let visitors leave kudos", body: "", workingDirectory });
+    const opening = codeHost.openPullRequest({ branch: BRANCH, title: "Let visitors leave kudos", body: "", branchSource: workingDirectory });
 
     await assert.rejects(opening, /Pushing factory\/FAC-1 failed:[\s\S]*does not appear to be a git repository/);
     assert.deepEqual(gitHub.createdPullRequests, []);
@@ -179,7 +179,7 @@ describe("GitHubCodeHost.openPullRequest", () => {
       processRunner: new ProcessRunner(),
     });
 
-    await codeHost.openPullRequest({ branch: BRANCH, title: "Let visitors leave kudos", body: "", workingDirectory });
+    await codeHost.openPullRequest({ branch: BRANCH, title: "Let visitors leave kudos", body: "", branchSource: workingDirectory });
 
     await assert.rejects(access(hookMarker));
     assert.equal(
