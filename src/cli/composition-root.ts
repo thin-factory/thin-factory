@@ -5,6 +5,7 @@ import { LinearGraphQLClient } from "../adapters/linear/linear-graphql-client.ts
 import { LinearTracker } from "../adapters/linear/linear-tracker.ts";
 import { ProjectConfigLoader, type LoadedProjectConfig, type ProjectConfig } from "../config/project-config.ts";
 import { ProcessRunner } from "../process/process-runner.ts";
+import { BuildAgent, type BuildAgentEnvironment } from "../steps/build-agent.ts";
 import { BuildStep, type BuildStepPorts, type StepEnvironment } from "../steps/build-step.ts";
 import { EnvironmentVariables } from "./environment-variables.ts";
 
@@ -24,6 +25,18 @@ export class CompositionRoot {
   async buildStep(): Promise<BuildStep> {
     const loaded = await ProjectConfigLoader.load(this.projectDirectory);
     return new BuildStep(this.ports(loaded.config), this.stepEnvironment(loaded));
+  }
+
+  async buildAgent(): Promise<BuildAgent> {
+    const loaded = await ProjectConfigLoader.load(this.projectDirectory);
+    return new BuildAgent(new ClaudeCodeHarness(new ProcessRunner(), this.environment), this.agentEnvironment(loaded));
+  }
+
+  agentEnvironment(loaded: LoadedProjectConfig): BuildAgentEnvironment {
+    const environment = { projectDirectory: this.projectDirectory, checkCommands: loaded.config.checkCommands };
+    const guidance = loaded.guidance;
+    if (guidance === undefined) return environment;
+    return { ...environment, guidance };
   }
 
   stepEnvironment(loaded: LoadedProjectConfig): StepEnvironment {
