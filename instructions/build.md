@@ -29,6 +29,12 @@ When the branch below holds the finished work (a result naming any other branch 
 { "kind": "pull-request", "branch": "<the branch below>", "title": "<PR title>", "briefPath": "<Decision Brief path, relative to the repository root>" }
 ```
 
+When the Issue is too large for one PR, stop without finishing it. Suggest how to split it along logical seams into Sub-Issues that each deploy to production on their own:
+
+```json
+{ "kind": "too-large", "suggestedSplit": "<the Sub-Issues you suggest, one per line, each with what it delivers>" }
+```
+
 When you could not finish:
 
 ```json

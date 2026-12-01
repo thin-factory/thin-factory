@@ -4,6 +4,7 @@ import type { HarnessResult } from "../ports/harness.ts";
 
 export type BuildResult =
   | { readonly kind: "pull-request"; readonly branch: string; readonly title: string; readonly briefPath: string }
+  | { readonly kind: "too-large"; readonly suggestedSplit: string }
   | { readonly kind: "failed"; readonly report: string };
 
 export class BuildResultParser {
@@ -23,6 +24,7 @@ export class BuildResultParser {
           error: "briefPath must be a relative path inside the repository",
         }),
     }),
+    z.object({ kind: z.literal("too-large"), suggestedSplit: z.string().min(1) }),
     z.object({ kind: z.literal("failed"), report: z.string().min(1) }),
   ]);
 
