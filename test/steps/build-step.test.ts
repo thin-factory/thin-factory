@@ -5,6 +5,7 @@ import type { Issue } from "../../src/domain/issue.ts";
 import { RunComment } from "../../src/domain/run-comment.ts";
 import type { AgentBuildReport } from "../../src/steps/build-agent.ts";
 import { BuildStep, type StartedBuild } from "../../src/steps/build-step.ts";
+import type { CodeHost } from "../../src/ports/code-host.ts";
 import { FakeCodeHost } from "../fakes/fake-code-host.ts";
 import { FakeTracker } from "../fakes/fake-tracker.ts";
 
@@ -211,6 +212,23 @@ describe("BuildStep.finish", () => {
     assert.ok(comment);
     assert.equal(tracker.comments.length, 1);
     assert.ok(comment.body.includes(FAILED_REPORT.report));
+    assert.deepEqual(RunComment.parse(comment.body), FAILED_RUN_RECORD);
+  });
+
+  it("returns a Build whose PR the code host refuses as failed, naming the error", async () => {
+    const tracker = new FakeTracker([{ ...READY_ISSUE, status: "Building" }]);
+    const refusingCodeHost: CodeHost = { openPullRequest: () => Promise.reject(new Error("Pushing factory/FAC-1 failed: refusing to allow a token to update workflow")) };
+    const step = new BuildStep({ tracker, codeHost: refusingCodeHost }, { runLink: RUN_LINK, now: () => ENDED_AT, caps: DEFAULT_CAPS });
+
+    const outcome = await step.finish(STARTED_BUILD, PULL_REQUEST_REPORT, BUNDLE_PATH);
+
+    assert.deepEqual(outcome, { kind: "returned", issue: READY_ISSUE, reason: "failed" });
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "Backlog");
+    assert.deepEqual(tracker.addedLabels, [{ issueId: READY_ISSUE.id, label: "needs-owner" }]);
+    assert.deepEqual(tracker.pullRequestLinks, []);
+    const comment = tracker.comments[0];
+    assert.ok(comment);
+    assert.match(comment.body, /refusing to allow a token to update workflow/);
     assert.deepEqual(RunComment.parse(comment.body), FAILED_RUN_RECORD);
   });
 
