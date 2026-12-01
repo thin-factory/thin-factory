@@ -64,7 +64,12 @@ export class BuildStep {
     if (agentReport.branch !== startedBuild.branch) {
       return this.returnFailed(startedBuild, `The Build reported branch ${agentReport.branch} instead of ${startedBuild.branch}.`);
     }
-    const pullRequest = await this.openPullRequest(startedBuild, agentReport, branchSource);
+    let pullRequest: PullRequestReference;
+    try {
+      pullRequest = await this.openPullRequest(startedBuild, agentReport, branchSource);
+    } catch (error) {
+      return this.returnFailed(startedBuild, `Opening the PR failed: ${BuildStep.messageOf(error)}`);
+    }
     await this.ports.tracker.linkPullRequest(issue.id, pullRequest);
     await this.ports.tracker.setStatus(issue.id, "In Review");
     await this.postRunComment(issue, startedAt, "succeeded", `Opened PR #${String(pullRequest.number)}: ${pullRequest.url}`);
@@ -117,6 +122,11 @@ export class BuildStep {
       from: "ready",
     };
     await this.ports.tracker.comment(issue.id, RunComment.format(record, detail));
+  }
+
+  private static messageOf(error: unknown): string {
+    if (error instanceof Error) return error.message;
+    return String(error);
   }
 
   private static branchFor(issue: Issue): string {
