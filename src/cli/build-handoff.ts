@@ -1,5 +1,6 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { z } from "zod";
 import type { ProcessRunner } from "../process/process-runner.ts";
 import type { AgentBuildReport } from "../steps/build-agent.ts";
 
@@ -13,6 +14,11 @@ export class BuildHandoff {
   private static readonly REPORT_FILE = "report.json";
   private static readonly BUNDLE_FILE = "branch.bundle";
   private static readonly SUCCESS_EXIT_CODE = 0;
+
+  private static readonly REPORT_SCHEMA: z.ZodType<AgentBuildReport> = z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("pull-request"), branch: z.string().min(1), title: z.string().min(1), decisionBrief: z.string() }),
+    z.object({ kind: z.literal("failed"), report: z.string().min(1) }),
+  ]);
 
   readonly reportPath: string;
   readonly bundlePath: string;
@@ -32,6 +38,13 @@ export class BuildHandoff {
     await mkdir(this.directory, { recursive: true });
     if (report.kind === "pull-request") await this.bundle(report.branch);
     await writeFile(this.reportPath, JSON.stringify(report));
+  }
+
+  async readReport(): Promise<AgentBuildReport> {
+    const reportText = await readFile(this.reportPath, "utf8");
+    const validation = BuildHandoff.REPORT_SCHEMA.safeParse(JSON.parse(reportText));
+    if (!validation.success) throw new Error(`Invalid Build report at ${this.reportPath}:\n${z.prettifyError(validation.error)}`);
+    return validation.data;
   }
 
   private async bundle(branch: string): Promise<void> {
