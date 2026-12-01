@@ -40,4 +40,17 @@ describe("ProjectConfigLoader.load", () => {
       return true;
     });
   });
+
+  it("names the path and the offending field when the config breaks the schema", async () => {
+    const invalidConfig = { ...VALID_CONFIG, codeHost: { provider: "github", repository: "kudospage" } };
+    const projectDirectory = await ProjectDirectories.withConfig(invalidConfig);
+
+    await assert.rejects(ProjectConfigLoader.load(projectDirectory), (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /^Invalid Project Config at /);
+      assert.ok(error.message.includes(path.join(projectDirectory, ProjectConfigLoader.CONFIG_PATH)));
+      assert.match(error.message, /codeHost\.repository/);
+      return true;
+    });
+  });
 });
