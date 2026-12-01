@@ -7,6 +7,7 @@ import { ProjectConfigLoader, type LoadedProjectConfig, type ProjectConfig } fro
 import { ProcessRunner } from "../process/process-runner.ts";
 import { BuildAgent, type BuildAgentEnvironment } from "../steps/build-agent.ts";
 import { BuildStep, type BuildStepPorts, type StepEnvironment } from "../steps/build-step.ts";
+import { BuildHandoff } from "./build-handoff.ts";
 import { EnvironmentVariables } from "./environment-variables.ts";
 
 export class CompositionRoot {
@@ -30,6 +31,10 @@ export class CompositionRoot {
   async buildAgent(): Promise<BuildAgent> {
     const loaded = await ProjectConfigLoader.load(this.projectDirectory);
     return new BuildAgent(new ClaudeCodeHarness(new ProcessRunner(), this.environment), this.agentEnvironment(loaded));
+  }
+
+  buildHandoff(directory: string): BuildHandoff {
+    return new BuildHandoff({ directory, projectDirectory: this.projectDirectory, processRunner: new ProcessRunner() });
   }
 
   agentEnvironment(loaded: LoadedProjectConfig): BuildAgentEnvironment {
