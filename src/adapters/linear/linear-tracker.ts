@@ -26,6 +26,8 @@ export class MissingTrackerSetupError extends Error {
 export class LinearTracker implements Tracker {
   private static readonly ISSUE_PAGE_SIZE = 250;
 
+  private static readonly HELD_LABEL = "owner-held";
+
   private static readonly PRIORITIES_BY_LINEAR_PRIORITY: readonly IssuePriority[] = ["none", "urgent", "high", "medium", "low"];
 
   private static readonly WORKFLOW_STATES_QUERY = `
@@ -36,7 +38,7 @@ export class LinearTracker implements Tracker {
   private static readonly ISSUES_QUERY = `
     query FactoryIssues($stateId: ID!) {
       issues(filter: { state: { id: { eq: $stateId } } }, first: ${String(LinearTracker.ISSUE_PAGE_SIZE)}) {
-        nodes { id identifier title description priority sortOrder }
+        nodes { id identifier title description priority sortOrder labels { nodes { name } } }
       }
     }`;
 
@@ -83,6 +85,7 @@ export class LinearTracker implements Tracker {
           description: z.string().nullable(),
           priority: z.number().int(),
           sortOrder: z.number(),
+          labels: z.object({ nodes: z.array(z.object({ name: z.string() })) }),
         }),
       ),
     }),
@@ -120,6 +123,7 @@ export class LinearTracker implements Tracker {
       status,
       priority: LinearTracker.priorityOf(node.priority),
       rank: node.sortOrder,
+      held: node.labels.nodes.some((label) => label.name === LinearTracker.HELD_LABEL),
     }));
   }
 

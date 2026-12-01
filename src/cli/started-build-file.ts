@@ -13,6 +13,7 @@ export class StartedBuildFile {
       status: z.enum(ISSUE_STATUSES),
       priority: z.enum(ISSUE_PRIORITIES),
       rank: z.number(),
+      held: z.boolean(),
     }),
     branch: z.string().min(1),
     startedAt: z.iso.datetime(),

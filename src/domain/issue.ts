@@ -12,4 +12,5 @@ export interface Issue {
   readonly status: IssueStatus;
   readonly priority: IssuePriority;
   readonly rank: number;
+  readonly held: boolean;
 }
