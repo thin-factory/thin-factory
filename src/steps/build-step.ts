@@ -3,7 +3,7 @@ import type { Caps } from "../domain/caps.ts";
 import type { Issue } from "../domain/issue.ts";
 import { NextIssueSelector } from "../domain/next-issue-selector.ts";
 import { RunComment } from "../domain/run-comment.ts";
-import type { RunRecord } from "../domain/run-record.ts";
+import type { RunRecord, RunResult } from "../domain/run-record.ts";
 import type { CodeHost, PullRequestReference } from "../ports/code-host.ts";
 import type { Tracker } from "../ports/tracker.ts";
 import type { AgentBuildReport } from "./build-agent.ts";
@@ -65,7 +65,7 @@ export class BuildStep {
     const pullRequest = await this.openPullRequest(startedBuild, agentReport, branchSource);
     await this.ports.tracker.linkPullRequest(issue.id, pullRequest);
     await this.ports.tracker.setStatus(issue.id, "In Review");
-    await this.postRunComment(issue, startedAt, pullRequest);
+    await this.postRunComment(issue, startedAt, "succeeded", `Opened PR #${String(pullRequest.number)}: ${pullRequest.url}`);
     return { kind: "built", issue, pullRequest };
   }
 
@@ -93,17 +93,16 @@ export class BuildStep {
     });
   }
 
-  private async postRunComment(issue: Issue, startedAt: string, pullRequest: PullRequestReference): Promise<void> {
+  private async postRunComment(issue: Issue, startedAt: string, result: RunResult, detail: string): Promise<void> {
     const runLink = this.environment.runLink;
     const record: RunRecord = {
       step: "build",
-      result: "succeeded",
+      result,
       startedAt,
       endedAt: this.environment.now().toISOString(),
       ...(runLink === undefined ? {} : { runLink }),
       from: "ready",
     };
-    const detail = `Opened PR #${String(pullRequest.number)}: ${pullRequest.url}`;
     await this.ports.tracker.comment(issue.id, RunComment.format(record, detail));
   }
 
