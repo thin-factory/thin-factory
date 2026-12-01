@@ -55,6 +55,18 @@ describe("BuildResultParser.parse on a failed Build", () => {
     assert.match(failureReport(true, output), /does not match/i);
   });
 
+  it("fails when briefPath is absolute", () => {
+    const output = jsonBlock({ ...PULL_REQUEST_RESULT, briefPath: "/home/runner/.config/secrets.md" });
+
+    assert.match(failureReport(true, output), /briefPath/);
+  });
+
+  it("fails when briefPath leaves the repository", () => {
+    const output = jsonBlock({ ...PULL_REQUEST_RESULT, briefPath: "notes/../../secrets.md" });
+
+    assert.match(failureReport(true, output), /briefPath/);
+  });
+
   it("fails with the Harness output when the Harness did not succeed", () => {
     const output = `The Harness crashed.\n\n${jsonBlock(PULL_REQUEST_RESULT)}`;
 
