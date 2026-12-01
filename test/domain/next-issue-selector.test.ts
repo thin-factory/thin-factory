@@ -43,4 +43,16 @@ describe("NextIssueSelector.select", () => {
 
     assert.equal(NextIssueSelector.select(issues)?.identifier, "FAC-2");
   });
+
+  it("never picks a Held Issue, even at the top priority", () => {
+    const heldIssue = { ...readyIssue("FAC-1", "urgent", 1), held: true };
+
+    assert.equal(NextIssueSelector.select([heldIssue]), undefined);
+  });
+
+  it("picks the next Issue when the top one is Held", () => {
+    const issues = [{ ...readyIssue("FAC-1", "urgent", 1), held: true }, readyIssue("FAC-2", "low", 2)];
+
+    assert.equal(NextIssueSelector.select(issues)?.identifier, "FAC-2");
+  });
 });

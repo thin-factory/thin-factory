@@ -67,6 +67,12 @@ describe("BuildStep.start", () => {
     assert.deepEqual(outcome, { kind: "idle", reason: "no-ready-issue" });
     assert.deepEqual(tracker.statusChanges, []);
   });
+
+  it("idles when every Ready Issue is Held", async () => {
+    const { tracker, step } = StepScenarios.create([{ ...READY_ISSUE, held: true }], STARTED_AT);
+
+    await StepScenarios.assertIdles(tracker, step, "no-ready-issue");
+  });
 });
 
 describe("BuildStep.start at a cap", () => {

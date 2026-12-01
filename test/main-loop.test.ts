@@ -83,6 +83,22 @@ describe("Main Loop on fakes", () => {
     );
   });
 
+  it("never builds a Held Ready Issue across ticks", async () => {
+    const eligible = MainLoop.readyIssue("FAC-2", 2);
+    const held = { ...MainLoop.readyIssue("FAC-1", 1), held: true };
+    const loop = await MainLoop.create([eligible, held]);
+
+    await loop.build();
+    const secondTick = await loop.build();
+
+    assert.deepEqual(secondTick, { kind: "idle", reason: "no-ready-issue" });
+    assert.equal(loop.tracker.issue(held.id).status, "Ready");
+    assert.deepEqual(
+      loop.codeHost.openedPullRequests.map((draft) => draft.branch),
+      ["factory/FAC-2"],
+    );
+  });
+
   it("does not start a second Ready Issue while the first is Building", async () => {
     const first = MainLoop.readyIssue("FAC-1", 1);
     const second = MainLoop.readyIssue("FAC-2", 2);
