@@ -2,6 +2,13 @@ import { z } from "zod";
 import type { Issue, IssuePriority, IssueStatus } from "../../domain/issue.ts";
 import type { LinearGraphQLClient } from "./linear-graphql-client.ts";
 
+export class MissingTrackerSetupError extends Error {
+  constructor(teamKey: string, status: IssueStatus) {
+    super(`The Linear team ${teamKey} has no workflow state named ${status}; run \`factory init\` to create it.`);
+    this.name = "MissingTrackerSetupError";
+  }
+}
+
 export class LinearTracker {
   private static readonly ISSUE_PAGE_SIZE = 250;
 
@@ -67,7 +74,7 @@ export class LinearTracker {
       LinearTracker.WORKFLOW_STATES_SCHEMA,
     );
     const state = data.workflowStates.nodes.find((node) => node.name === status);
-    if (state === undefined) throw new Error(`The Linear team ${this.teamKey} has no workflow state named ${status}`);
+    if (state === undefined) throw new MissingTrackerSetupError(this.teamKey, status);
     return state.id;
   }
 
