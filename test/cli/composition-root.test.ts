@@ -72,4 +72,11 @@ describe("CompositionRoot.stepEnvironment", () => {
 
     assert.deepEqual(environment.checkCommands, ["pnpm test"]);
   });
+
+  it("gives the BuildStep the Project guidance when there is some", () => {
+    const root = new CompositionRoot(SECRETS, "/work/kudospage");
+
+    assert.equal(root.stepEnvironment({ config: VALID_CONFIG, guidance: "Keep pages small." }).guidance, "Keep pages small.");
+    assert.equal(root.stepEnvironment({ config: VALID_CONFIG }).guidance, undefined);
+  });
 });

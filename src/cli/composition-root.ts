@@ -28,9 +28,11 @@ export class CompositionRoot {
 
   stepEnvironment(loaded: LoadedProjectConfig): StepEnvironment {
     const runLink = this.variables.runLink();
+    const guidance = loaded.guidance;
     const environment = { projectDirectory: this.projectDirectory, now: () => new Date(), checkCommands: loaded.config.checkCommands };
-    if (runLink === undefined) return environment;
-    return { ...environment, runLink };
+    const environmentWithRunLink = runLink === undefined ? environment : { ...environment, runLink };
+    if (guidance === undefined) return environmentWithRunLink;
+    return { ...environmentWithRunLink, guidance };
   }
 
   private ports(config: ProjectConfig): BuildStepPorts {
