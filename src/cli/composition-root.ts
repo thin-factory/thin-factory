@@ -3,6 +3,7 @@ import { ClaudeCodeHarness } from "../adapters/claude-code/claude-code-harness.t
 import { GitHubCodeHost } from "../adapters/github/github-code-host.ts";
 import { LinearGraphQLClient } from "../adapters/linear/linear-graphql-client.ts";
 import { LinearTracker } from "../adapters/linear/linear-tracker.ts";
+import { DEFAULT_CAPS } from "../domain/caps.ts";
 import { ProjectConfigLoader, type LoadedProjectConfig, type ProjectConfig } from "../config/project-config.ts";
 import { ProcessRunner } from "../process/process-runner.ts";
 import { BuildAgent, type BuildAgentEnvironment } from "../steps/build-agent.ts";
@@ -46,7 +47,7 @@ export class CompositionRoot {
 
   stepEnvironment(): StepEnvironment {
     const runLink = this.variables.runLink();
-    const environment = { now: () => new Date() };
+    const environment = { now: () => new Date(), caps: DEFAULT_CAPS };
     if (runLink === undefined) return environment;
     return { ...environment, runLink };
   }

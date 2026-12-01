@@ -3,6 +3,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { DEFAULT_CAPS } from "../src/domain/caps.ts";
 import type { Issue } from "../src/domain/issue.ts";
 import { RunComment } from "../src/domain/run-comment.ts";
 import { BuildAgent } from "../src/steps/build-agent.ts";
@@ -31,7 +32,7 @@ describe("Main Loop on fakes", () => {
     const tracker = new FakeTracker([READY_ISSUE]);
     const codeHost = new FakeCodeHost();
     const harness = new FakeHarness([{ succeeded: true, output: `\`\`\`json\n${JSON.stringify(buildResult)}\n\`\`\`` }]);
-    const step = new BuildStep({ tracker, codeHost }, { now: () => new Date() });
+    const step = new BuildStep({ tracker, codeHost }, { now: () => new Date(), caps: DEFAULT_CAPS });
     const agent = new BuildAgent(harness, { projectDirectory, checkCommands: [] });
 
     const startOutcome = await step.start();

@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import { BuildHandoff } from "../../src/cli/build-handoff.ts";
 import { StartedBuildFile } from "../../src/cli/started-build-file.ts";
 import { FactoryProgram } from "../../src/cli/program.ts";
+import { DEFAULT_CAPS } from "../../src/domain/caps.ts";
 import type { Issue } from "../../src/domain/issue.ts";
 import { ProcessRunner } from "../../src/process/process-runner.ts";
 import { BuildAgent } from "../../src/steps/build-agent.ts";
@@ -50,7 +51,7 @@ class ProgramScenarios {
     const buildResult = { kind: "pull-request", branch: BRANCH, title: READY_ISSUE.title, briefPath: BRIEF_PATH };
     const harness = new FakeHarness([{ succeeded: true, output: `\`\`\`json\n${JSON.stringify(buildResult)}\n\`\`\`` }]);
     const root = {
-      buildStep: () => Promise.resolve(new BuildStep({ tracker, codeHost }, { now: () => new Date() })),
+      buildStep: () => Promise.resolve(new BuildStep({ tracker, codeHost }, { now: () => new Date(), caps: DEFAULT_CAPS })),
       buildAgent: () => Promise.resolve(new BuildAgent(harness, { projectDirectory: workingDirectory, checkCommands: [] })),
       buildHandoff: (directory: string) => new BuildHandoff({ directory, projectDirectory: workingDirectory, processRunner: new ProcessRunner() }),
     };
