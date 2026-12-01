@@ -28,6 +28,7 @@ High-level shape agreed in the first design session. Deferred details live in `T
 
 ## Architecture
 - Code orchestrates, agents execute steps (ADR 0001): TypeScript CLI run by GitHub Actions; Harness invoked headless once per step.
+- Agent jobs hold no Provider secrets (ADR 0003): a step that runs a Harness splits into Provider jobs (Linear and GitHub writes via the CLI) and an agent job with only the Harness credential, handing over the branch as a git bundle and the agent's report as an artifact. Provider secrets live in a default-branch-only GitHub Environment, the GitHub token cannot write workflows, and Provider jobs use no Actions cache.
 - Harness-agnostic; start with Claude Code on subscription OAuth (GitHub secret).
 - Factory vocabulary canonical; Providers behind adapters (ADR 0002). Start: Linear = Tracker (team per Project), GitHub = Code Host (PRs, Actions, scheduling).
   - Tracker verbs: list by status, read/write fields, set status, label, comment, relate (blocker, sub-issue), link PR.
