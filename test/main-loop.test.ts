@@ -6,49 +6,108 @@ import { describe, it } from "node:test";
 import { DEFAULT_CAPS } from "../src/domain/caps.ts";
 import type { Issue } from "../src/domain/issue.ts";
 import { RunComment } from "../src/domain/run-comment.ts";
+import type { HarnessResult } from "../src/ports/harness.ts";
 import { BuildAgent } from "../src/steps/build-agent.ts";
-import { BuildStep } from "../src/steps/build-step.ts";
+import { BuildStep, type BuildFinishOutcome, type BuildStartOutcome } from "../src/steps/build-step.ts";
 import { FakeCodeHost } from "./fakes/fake-code-host.ts";
 import { FakeHarness } from "./fakes/fake-harness.ts";
 import { FakeTracker } from "./fakes/fake-tracker.ts";
 
-const READY_ISSUE: Issue = {
-  id: "issue-1",
-  identifier: "FAC-1",
-  title: "Let visitors leave kudos",
-  description: "Visitors can post a kudos message on a page.",
-  status: "Ready",
-  priority: "medium",
-  rank: 1,
-};
-
 const BRIEF_PATH = "decision-brief.md";
+const TICK_TIMES = ["2026-12-02T08:00:00.000Z", "2026-12-02T09:00:00.000Z", "2026-12-02T10:00:00.000Z", "2026-12-02T11:00:00.000Z"];
+
+class MainLoop {
+  readonly tracker: FakeTracker;
+  readonly codeHost = new FakeCodeHost();
+  private readonly projectDirectory: string;
+  private readonly harness: FakeHarness;
+  private readonly clock: Date[] = TICK_TIMES.map((time) => new Date(time));
+
+  private constructor(issues: readonly Issue[], projectDirectory: string) {
+    this.tracker = new FakeTracker(issues);
+    this.projectDirectory = projectDirectory;
+    this.harness = new FakeHarness(issues.map((issue) => MainLoop.pullRequestResult(issue)));
+  }
+
+  static async create(issues: readonly Issue[]): Promise<MainLoop> {
+    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-main-loop-"));
+    await writeFile(path.join(projectDirectory, BRIEF_PATH), "## Why\n\nVisitors want to say thanks.\n");
+    return new MainLoop(issues, projectDirectory);
+  }
+
+  static readyIssue(identifier: string, rank: number): Issue {
+    return { id: `id-${identifier}`, identifier, title: `Title of ${identifier}`, description: "Details.", status: "Ready", priority: "medium", rank };
+  }
+
+  async startBuild(): Promise<BuildStartOutcome> {
+    return this.buildStep().start();
+  }
+
+  async build(): Promise<BuildStartOutcome | BuildFinishOutcome> {
+    const step = this.buildStep();
+    const startOutcome = await step.start();
+    if (startOutcome.kind === "idle") return startOutcome;
+    const agent = new BuildAgent(this.harness, { projectDirectory: this.projectDirectory, checkCommands: [] });
+    const report = await agent.run(startOutcome.startedBuild.issue, startOutcome.startedBuild.branch);
+    return step.finish(startOutcome.startedBuild, report, this.projectDirectory);
+  }
+
+  private buildStep(): BuildStep {
+    const now = this.clock.shift();
+    if (now === undefined) throw new Error("MainLoop has no tick time left");
+    return new BuildStep({ tracker: this.tracker, codeHost: this.codeHost }, { now: () => now, caps: DEFAULT_CAPS });
+  }
+
+  private static pullRequestResult(issue: Issue): HarnessResult {
+    const buildResult = { kind: "pull-request", branch: `factory/${issue.identifier}`, title: issue.title, briefPath: BRIEF_PATH };
+    return { succeeded: true, output: `\`\`\`json\n${JSON.stringify(buildResult)}\n\`\`\`` };
+  }
+}
 
 describe("Main Loop on fakes", () => {
   it("builds a Ready Issue into an open PR with a run comment", async () => {
-    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-main-loop-"));
-    await writeFile(path.join(projectDirectory, BRIEF_PATH), "## Why\n\nVisitors want to say thanks.\n");
-    const buildResult = { kind: "pull-request", branch: "factory/FAC-1", title: READY_ISSUE.title, briefPath: BRIEF_PATH };
-    const tracker = new FakeTracker([READY_ISSUE]);
-    const codeHost = new FakeCodeHost();
-    const harness = new FakeHarness([{ succeeded: true, output: `\`\`\`json\n${JSON.stringify(buildResult)}\n\`\`\`` }]);
-    const step = new BuildStep({ tracker, codeHost }, { now: () => new Date(), caps: DEFAULT_CAPS });
-    const agent = new BuildAgent(harness, { projectDirectory, checkCommands: [] });
+    const issue = MainLoop.readyIssue("FAC-1", 1);
+    const loop = await MainLoop.create([issue]);
 
-    const startOutcome = await step.start();
-    assert.equal(startOutcome.kind, "started");
-    const report = await agent.run(startOutcome.startedBuild.issue, startOutcome.startedBuild.branch);
-    await step.finish(startOutcome.startedBuild, report, projectDirectory);
+    await loop.build();
 
-    assert.equal(tracker.issue(READY_ISSUE.id).status, "In Review");
+    assert.equal(loop.tracker.issue(issue.id).status, "In Review");
     assert.deepEqual(
-      codeHost.openedPullRequests.map((draft) => draft.branch),
+      loop.codeHost.openedPullRequests.map((draft) => draft.branch),
       ["factory/FAC-1"],
     );
-    assert.equal(tracker.pullRequestLinks.length, 1);
+    assert.equal(loop.tracker.pullRequestLinks.length, 1);
     assert.deepEqual(
-      tracker.comments.map((comment) => RunComment.parse(comment.body)?.step),
+      loop.tracker.comments.map((comment) => RunComment.parse(comment.body)?.step),
       ["build"],
     );
+  });
+
+  it("does not start a second Ready Issue while the first is Building", async () => {
+    const first = MainLoop.readyIssue("FAC-1", 1);
+    const second = MainLoop.readyIssue("FAC-2", 2);
+    const loop = await MainLoop.create([first, second]);
+
+    await loop.startBuild();
+    const secondTick = await loop.startBuild();
+
+    assert.deepEqual(secondTick, { kind: "idle", reason: "building" });
+    assert.equal(loop.tracker.issue(first.id).status, "Building");
+    assert.equal(loop.tracker.issue(second.id).status, "Ready");
+  });
+
+  it("idles the fourth Build of a day", async () => {
+    const issues = ["FAC-1", "FAC-2", "FAC-3", "FAC-4"].map((identifier, index) => MainLoop.readyIssue(identifier, index));
+    const loop = await MainLoop.create(issues);
+
+    for (const issue of issues.slice(0, 3)) {
+      await loop.build();
+      await loop.tracker.setStatus(issue.id, "Done");
+    }
+    const fourthTick = await loop.build();
+
+    assert.deepEqual(fourthTick, { kind: "idle", reason: "builds-today" });
+    assert.equal(loop.codeHost.openedPullRequests.length, 3);
+    assert.equal(loop.tracker.issue("id-FAC-4").status, "Ready");
   });
 });
