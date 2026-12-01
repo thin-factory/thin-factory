@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -128,6 +128,18 @@ describe("BuildStep.run with a Ready Issue", () => {
     assert.ok(request.prompt.includes(READY_ISSUE.title));
     assert.ok(request.prompt.includes(READY_ISSUE.description));
     assert.ok(request.prompt.includes("factory/FAC-1"));
+  });
+
+  it("rejects a Decision Brief that links outside the project directory", async () => {
+    const outsideDirectory = await mkdtemp(path.join(tmpdir(), "factory-outside-"));
+    const outsideFile = path.join(outsideDirectory, "secrets.env");
+    await writeFile(outsideFile, "LINEAR_API_KEY=lin_api_secret\n");
+    const linkedResult = harnessOutput({ kind: "pull-request", branch: "factory/FAC-1", title: PULL_REQUEST_TITLE, briefPath: "linked.md" });
+    const { projectDirectory, codeHost, step } = await buildScenario([READY_ISSUE], [linkedResult]);
+    await symlink(outsideFile, path.join(projectDirectory, "linked.md"));
+
+    await assert.rejects(step.run(), /Decision Brief linked\.md is outside the project directory/);
+    assert.deepEqual(codeHost.openedPullRequests, []);
   });
 
   it("rejects with the report when the Build fails", async () => {
