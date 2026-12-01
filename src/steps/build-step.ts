@@ -1,5 +1,6 @@
 import { BuildCapacity, type CapacityVerdict } from "../domain/build-capacity.ts";
 import type { Caps } from "../domain/caps.ts";
+import { FactoryBranch } from "../domain/factory-branch.ts";
 import type { Issue } from "../domain/issue.ts";
 import { NextIssueSelector } from "../domain/next-issue-selector.ts";
 import { RunComment } from "../domain/run-comment.ts";
@@ -38,7 +39,6 @@ export type BuildFinishOutcome =
 type PullRequestReport = Extract<AgentBuildReport, { kind: "pull-request" }>;
 
 export class BuildStep {
-  private static readonly BRANCH_PREFIX = "factory/";
   private readonly ports: BuildStepPorts;
   private readonly environment: StepEnvironment;
 
@@ -54,7 +54,7 @@ export class BuildStep {
     const issue = NextIssueSelector.select(await this.ports.tracker.listIssues("Ready"));
     if (issue === undefined) return { kind: "idle", reason: "no-ready-issue" };
     await this.ports.tracker.setStatus(issue.id, "Building");
-    return { kind: "started", startedBuild: { issue, branch: BuildStep.branchFor(issue), startedAt: startedAt.toISOString() } };
+    return { kind: "started", startedBuild: { issue, branch: FactoryBranch.forIssue(issue.identifier), startedAt: startedAt.toISOString() } };
   }
 
   async finish(startedBuild: StartedBuild, agentReport: AgentBuildReport, branchSource: string): Promise<BuildFinishOutcome> {
@@ -127,9 +127,5 @@ export class BuildStep {
   private static messageOf(error: unknown): string {
     if (error instanceof Error) return error.message;
     return String(error);
-  }
-
-  private static branchFor(issue: Issue): string {
-    return `${BuildStep.BRANCH_PREFIX}${issue.identifier}`;
   }
 }
