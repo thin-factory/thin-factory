@@ -28,8 +28,11 @@ export class ProjectConfigLoader {
   private static readonly MISSING_FILE_CODE = "ENOENT";
 
   static async load(projectDirectory: string): Promise<LoadedProjectConfig> {
-    const configText = await ProjectConfigLoader.readConfigText(path.join(projectDirectory, ProjectConfigLoader.CONFIG_PATH));
-    return { config: ProjectConfigLoader.SCHEMA.parse(JSON.parse(configText)) };
+    const configPath = path.join(projectDirectory, ProjectConfigLoader.CONFIG_PATH);
+    const configText = await ProjectConfigLoader.readConfigText(configPath);
+    const validation = ProjectConfigLoader.SCHEMA.safeParse(JSON.parse(configText));
+    if (!validation.success) throw new Error(`Invalid Project Config at ${configPath}:\n${z.prettifyError(validation.error)}`);
+    return { config: validation.data };
   }
 
   private static async readConfigText(configPath: string): Promise<string> {
