@@ -1,6 +1,12 @@
 import type { RunRecord } from "./run-record.ts";
 
+export const MAX_GATE_ROUNDS = 3;
+
 export class GateRounds {
+  static exhausted(records: readonly RunRecord[]): boolean {
+    return GateRounds.failedRounds(records).length >= MAX_GATE_ROUNDS;
+  }
+
   static failedRounds(records: readonly RunRecord[]): RunRecord[] {
     const chronological = records.toSorted((left, right) => GateRounds.endTime(left) - GateRounds.endTime(right));
     const latestFreshBuildIndex = chronological.findLastIndex((record) => record.step === "build" && record.from === "ready");
