@@ -70,7 +70,9 @@ export class FactoryProgram {
   private static addOwnerDecisionCommand(program: Command, compositionRoot: OwnerDecisionCompositionRoot): void {
     program
       .command("owner-decision")
-      .description("Merge a Factory PR an Owner approved once the Gate passed its head, and set its Issue to Done. Needs the Provider secrets.")
+      .description(
+        "Act on the Owner Decision on a Factory PR: merge it on an approval of a head the Gate passed and set its Issue to Done, or close it on /reimplement and return its Issue to Ready. Needs the Provider secrets.",
+      )
       .requiredOption("--pull-request <number>", "number of the PR to decide on", (value: string) => FactoryProgram.pullRequestNumber(value))
       .action(async (options: OwnerDecisionOptions) => {
         const outcome = await (await compositionRoot.ownerDecisionStep()).run(options.pullRequest);
