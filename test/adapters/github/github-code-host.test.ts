@@ -334,6 +334,16 @@ describe("GitHubCodeHost.updatePullRequestFromMain", () => {
     assert.equal(await GitRepositories.git(remoteDirectory, ["show", `${remoteBranch}:kudos.md`]), "Thanks, in the guestbook");
   });
 
+  it("returns conflicts and leaves the branch as it was when the PR conflicts with the default branch", async () => {
+    const { workingDirectory, remoteDirectory, pullRequest } = await withMainMovedPastPullRequest();
+    await commitOnMain(workingDirectory, remoteDirectory, { file: "kudos.md", content: "Kudos live in the guestbook now\n", message: "Move kudos into the guestbook" });
+
+    const outcome = await codeHostPushingTo(remoteDirectory).updatePullRequestFromMain(pullRequest);
+
+    assert.equal(outcome, "conflicts");
+    assert.equal(await GitRepositories.git(remoteDirectory, ["rev-parse", `refs/heads/${BRANCH}`]), pullRequest.headSha);
+  });
+
   it("rejects with git's error and leaves the branch when it moved since the PR was read", async () => {
     const { workingDirectory, remoteDirectory, pullRequest } = await withMainMovedPastPullRequest();
     await GitRepositories.git(workingDirectory, ["checkout", "--quiet", BRANCH]);
