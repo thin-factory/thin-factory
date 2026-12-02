@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { LinearGraphQLClient } from "../../../src/adapters/linear/linear-graphql-client.ts";
 import { LinearTracker, MissingTrackerSetupError } from "../../../src/adapters/linear/linear-tracker.ts";
+import { ISSUE_STATUSES } from "../../../src/domain/issue.ts";
 import { RunComment } from "../../../src/domain/run-comment.ts";
 import type { RunRecord } from "../../../src/domain/run-record.ts";
 
@@ -53,6 +54,18 @@ function linearIssue(fields: { readonly identifier: string; readonly priority: n
 
 function inverseRelation(type: string, issueId: string, stateName: string) {
   return { type, issue: { id: issueId, state: { name: stateName } } };
+}
+
+interface StateCreationInput {
+  readonly teamId: string;
+  readonly name: string;
+  readonly type: string;
+}
+
+class StateCreation {
+  static inputsOf(requests: readonly GraphQLRequest[]): StateCreationInput[] {
+    return requests.map((request) => (request.variables as { readonly input: StateCreationInput }).input);
+  }
 }
 
 function labeledLinearIssue(identifier: string, labelNames: readonly string[]) {
@@ -384,6 +397,65 @@ describe("LinearTracker.addLabels", () => {
     assert.deepEqual(missingLabels, ["invented"]);
     assert.equal(linear.requests.length, 3);
     assert.deepEqual(linear.request(2).variables, { issueId: "id-FAC-1", labelId: "label-frontend" });
+  });
+});
+
+describe("LinearTracker.ensureStatuses", () => {
+  it("creates only the workflow states the team lacks, in the team found by its key", async () => {
+    const linear = new ScriptedLinear([
+      WORKFLOW_STATES,
+      { teams: { nodes: [{ id: "team-fac" }] } },
+      ...[1, 2, 3, 4].map(() => ({ workflowStateCreate: { success: true } })),
+    ]);
+
+    const outcome = await linear.tracker().ensureStatuses();
+
+    assert.deepEqual(outcome.created, ["Idea", "In Review", "Done", "Canceled"]);
+    assert.match(linear.request(1).query, /teams\(filter: \{ key: \{ eq: \$teamKey \} \}\)/);
+    assert.deepEqual(linear.request(1).variables, { teamKey: TEAM_KEY });
+    assert.match(linear.request(2).query, /workflowStateCreate\(input: \$input\)/);
+    assert.deepEqual(
+      StateCreation.inputsOf(linear.requests.slice(2)).map(({ teamId, name }) => ({ teamId, name })),
+      ["Idea", "In Review", "Done", "Canceled"].map((name) => ({ teamId: "team-fac", name })),
+    );
+  });
+
+  it("creates each Status as a workflow state of Linear's type for it", async () => {
+    const linear = new ScriptedLinear([
+      { workflowStates: { nodes: [] } },
+      { teams: { nodes: [{ id: "team-fac" }] } },
+      ...ISSUE_STATUSES.map(() => ({ workflowStateCreate: { success: true } })),
+    ]);
+
+    await linear.tracker().ensureStatuses();
+
+    assert.deepEqual(
+      StateCreation.inputsOf(linear.requests.slice(2)).map(({ name, type }) => ({ name, type })),
+      [
+        { name: "Idea", type: "backlog" },
+        { name: "Backlog", type: "backlog" },
+        { name: "Ready", type: "unstarted" },
+        { name: "Building", type: "started" },
+        { name: "In Review", type: "started" },
+        { name: "Done", type: "completed" },
+        { name: "Canceled", type: "canceled" },
+      ],
+    );
+  });
+
+  it("creates nothing when the team has every Status", async () => {
+    const linear = new ScriptedLinear([{ workflowStates: { nodes: ISSUE_STATUSES.map((status) => ({ id: `state-${status}`, name: status })) } }]);
+
+    const outcome = await linear.tracker().ensureStatuses();
+
+    assert.deepEqual(outcome.created, []);
+    assert.equal(linear.requests.length, 1);
+  });
+
+  it("names the team key when no team has it", async () => {
+    const linear = new ScriptedLinear([{ workflowStates: { nodes: [] } }, { teams: { nodes: [] } }]);
+
+    await assert.rejects(linear.tracker().ensureStatuses(), /No Linear team has the key FAC/);
   });
 });
 
