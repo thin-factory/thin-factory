@@ -28,6 +28,7 @@ A connected Linear MCP server may be used instead, when the Harness has one. The
 
 - **Change fields or status**: `issueUpdate(id: "KUD-42", input: { title, description, priority, stateId, labelIds, sortOrder })`. `labelIds` replaces every label, so send the labels the Issue keeps too. To add a single label, use `issueAddLabel(id: "KUD-42", labelId: "<id>")` instead.
 - **Move an Issue between two others**: set its `sortOrder` halfway between theirs. Linear's values are absolute, so never set small numbers like 1, 2, 3.
+- **Create an Issue**: `issueCreate(input: { teamId, title, description, stateId, priority, labelIds })`.
 - **Create a Sub-Issue**: `issueCreate(input: { teamId, title, description, parentId, stateId, priority })`.
 - **Add a Blocker**: `issueRelationCreate(input: { issueId: "<Blocker id>", relatedIssueId: "<blocked id>", type: blocks })`.
 - **Create a status**: `workflowStateCreate(input: { teamId, name, type, color })`. `type` is the state type `providers/linear/mapping.md` lists, and `color` a hex color such as `"#95a2b3"`.
