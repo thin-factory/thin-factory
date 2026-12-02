@@ -53,11 +53,12 @@ export class TriageStep {
 
   async finish(startedTriage: StartedTriage, result: TriageResult): Promise<TriageFinishOutcome> {
     if (result.kind === "failed") return { triaged: [] };
-    const backlogIssues = new Map((await this.ports.tracker.listIssues("Backlog")).map((issue) => [issue.id, issue]));
+    const triageableIssues = await this.triageableIssues(startedTriage);
     const triaged: Issue[] = [];
     for (const proposal of result.proposals) {
-      const issue = backlogIssues.get(proposal.issueId);
+      const issue = triageableIssues.get(proposal.issueId);
       if (issue === undefined) continue;
+      triageableIssues.delete(proposal.issueId);
       const changes = TriagePolicy.apply(issue, proposal);
       if (!TriageStep.touches(changes)) continue;
       const missingLabels = await this.applyChanges(issue, changes);
@@ -65,6 +66,12 @@ export class TriageStep {
       triaged.push(issue);
     }
     return { triaged };
+  }
+
+  private async triageableIssues(startedTriage: StartedTriage): Promise<Map<string, Issue>> {
+    const startedIssueIds = new Set(startedTriage.issueIds);
+    const backlogIssues = await this.ports.tracker.listIssues("Backlog");
+    return new Map(backlogIssues.filter((issue) => startedIssueIds.has(issue.id)).map((issue) => [issue.id, issue]));
   }
 
   private static touches(changes: TriageChanges): boolean {
