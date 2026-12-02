@@ -1,7 +1,16 @@
 import { appendFile, readFile } from "node:fs/promises";
 import { z } from "zod";
 import type { ProjectConfig } from "../project-config/project-config.ts";
-import { STEP_NAMES, type DispatchEvent, type FactoryEvent, type ScheduleEvent, type StepName } from "../routing/factory-event.ts";
+import {
+  STEP_NAMES,
+  type DispatchEvent,
+  type FactoryEvent,
+  type PullRequestClosedEvent,
+  type PullRequestMergedEvent,
+  type PullRequestOpenedEvent,
+  type ScheduleEvent,
+  type StepName,
+} from "../routing/factory-event.ts";
 
 export interface GithubNativeEvent {
   readonly name: string;
@@ -31,6 +40,16 @@ export class GithubActionsEntry {
 
   private static readonly WORKFLOW_DISPATCH_PAYLOAD_SCHEMA = z.object({
     inputs: z.object({ step: z.enum(STEP_NAMES), issue: z.string().optional() }),
+  });
+
+  private static readonly OPENING_PULL_REQUEST_ACTIONS: readonly string[] = ["opened", "reopened", "synchronize"];
+
+  private static readonly SENDER_SCHEMA = z.object({ login: z.string() });
+
+  private static readonly PULL_REQUEST_PAYLOAD_SCHEMA = z.object({
+    action: z.string(),
+    pull_request: z.object({ head: z.object({ ref: z.string() }), user: z.object({ login: z.string() }), merged: z.boolean().nullable() }),
+    sender: GithubActionsEntry.SENDER_SCHEMA,
   });
 
   private readonly config: ProjectConfig;
@@ -70,6 +89,8 @@ export class GithubActionsEntry {
         return this.scheduleEventOf(nativeEvent.payload);
       case "workflow_dispatch":
         return GithubActionsEntry.dispatchEventOf(nativeEvent.payload);
+      case "pull_request":
+        return GithubActionsEntry.pullRequestEventOf(nativeEvent.payload);
       default:
         return undefined;
     }
@@ -91,5 +112,17 @@ export class GithubActionsEntry {
     const hasIssue = issue !== undefined && issue.length > 0;
     if (!hasIssue) return { kind: "dispatch", step };
     return { kind: "dispatch", step, issue };
+  }
+
+  private static pullRequestEventOf(payload: unknown): PullRequestOpenedEvent | PullRequestClosedEvent | PullRequestMergedEvent | undefined {
+    const parsed = GithubActionsEntry.PULL_REQUEST_PAYLOAD_SCHEMA.safeParse(payload);
+    if (!parsed.success) return undefined;
+    const { action, pull_request: pullRequest, sender } = parsed.data;
+    const branch = pullRequest.head.ref;
+    const author = pullRequest.user.login;
+    if (GithubActionsEntry.OPENING_PULL_REQUEST_ACTIONS.includes(action)) return { kind: "pr.opened", pullRequest: { branch, author }, actor: sender.login };
+    if (action !== "closed") return undefined;
+    if (pullRequest.merged === true) return { kind: "pr.merged", pullRequest: { branch, author } };
+    return { kind: "pr.closed", pullRequest: { branch }, actor: sender.login };
   }
 }
