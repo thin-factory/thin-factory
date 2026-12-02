@@ -44,8 +44,6 @@ export class FactoryCommandLine {
 
   private static readonly HARNESS_NOT_FOUND_EXIT_CODE = 1;
 
-  private static readonly RUNNABLE_STEPS: readonly StepName[] = ["triage", "build", "gate"];
-
   private static readonly LINEAR_API_KEY_VARIABLE = "LINEAR_API_KEY";
 
   private static readonly GITHUB_TOKEN_VARIABLE = "GH_TOKEN";
@@ -91,7 +89,7 @@ export class FactoryCommandLine {
     program
       .command("run")
       .description("dispatch a Step and run the Steps it selects in the Project in the current directory")
-      .addArgument(new Argument("<step>", "the Step to dispatch").choices(FactoryCommandLine.RUNNABLE_STEPS))
+      .addArgument(new Argument("<step>", "the Step to dispatch").choices(STEP_NAMES))
       .option("--issue <identifier>", "the Issue the Step should work on, e.g. KUD-42")
       .option("--pr <number>", "the PR the Step should work on, e.g. 57", (value) => FactoryCommandLine.pullRequestNumberOf(value))
       .action(async (step: StepName, options: RunOptions, command: Command) => {
@@ -102,7 +100,7 @@ export class FactoryCommandLine {
       .description("convert an environment's native event and print which Steps it selects")
       .command("github")
       .description("route the GitHub Actions event of this run and write the selected Steps to GITHUB_OUTPUT")
-      .addOption(new Option("--run <step>", "run this Step instead, if the event selects it").choices(FactoryCommandLine.RUNNABLE_STEPS))
+      .addOption(new Option("--run <step>", "run this Step instead, if the event selects it").choices(STEP_NAMES))
       .action(async (options: GithubEntryOptions, command: Command) => {
         const run = FactoryCommandLine.githubActionsRun(command);
         const config = await FactoryCommandLine.projectConfig(command);

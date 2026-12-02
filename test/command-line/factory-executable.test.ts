@@ -444,20 +444,6 @@ describe("bin/factory run", () => {
     assert.equal(outcome.exitCode, 0, outcome.stderr);
   });
 
-  it("rejects a Step it cannot run yet, naming it, without calling an agent", async () => {
-    const harnessStub = await HarnessStub.install(0);
-    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));
-
-    const outcome = await FactoryExecutable.run(["run", "owner-decision"], {
-      workingDirectory: projectDirectory,
-      environment: { PATH: harnessStub.searchPath() },
-    });
-
-    assert.notEqual(outcome.exitCode, 0);
-    assert.match(outcome.stderr, /owner-decision/);
-    assert.equal(outcome.stdout, "");
-  });
-
   it("runs the Build pick call and logs why the Build idles when the agent picks nothing", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: [] });
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
