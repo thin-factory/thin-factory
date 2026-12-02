@@ -41,4 +41,15 @@ describe("bin/factory", () => {
     assert.notEqual(outcome.exitCode, 0);
     assert.match(outcome.stderr, /--pull-request.*7abc/);
   });
+
+  it("rejects an init repository that is not an owner/name pair before reading any secret", async () => {
+    const outcome = await new ProcessRunner().run({
+      command: process.execPath,
+      args: ["bin/factory", "init", "--team", "KUD", "--repository", "kudospage; rm -rf ~"],
+      workingDirectory: PACKAGE_DIRECTORY,
+    });
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /--repository.*kudospage; rm -rf ~/);
+  });
 });
