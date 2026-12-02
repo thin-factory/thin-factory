@@ -61,3 +61,22 @@ describe("TriageAgent.run", () => {
     assert.ok(!prompt.includes("## Project guidance"));
   });
 });
+
+describe("TriageAgent.run failures", () => {
+  it("gives a failed result when the Harness does not succeed", async () => {
+    const { agent } = TriageAgentScenarios.create({ succeeded: false, output: "Rate limited." });
+
+    const result = await agent.run(INPUT);
+
+    assert.ok(result.kind === "failed");
+    assert.match(result.report, /Rate limited\./);
+  });
+
+  it("gives a failed result when the Harness throws", async () => {
+    const agent = new TriageAgent(new FakeHarness([]), PROJECT_DIRECTORY);
+
+    const result = await agent.run(INPUT);
+
+    assert.deepEqual(result, { kind: "failed", report: "The Harness threw: FakeHarness has no scripted result left" });
+  });
+});
