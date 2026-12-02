@@ -4,10 +4,13 @@ import type { BuildFinishOutcome, BuildStartOutcome } from "../steps/build-step.
 import type { GateFinishOutcome, GateStartOutcome, StartedGate } from "../steps/gate-step.ts";
 import type { OwnerDecisionStepOutcome } from "../steps/owner-decision-step.ts";
 import type { ReviewabilityResult } from "../steps/reviewability-result.ts";
+import type { TriageStartOutcome } from "../steps/triage-step.ts";
 import type { BuildHandoff } from "./build-handoff.ts";
 import type { GateHandoff } from "./gate-handoff.ts";
 import { StartedBuildFile } from "./started-build-file.ts";
 import { StartedGateFile } from "./started-gate-file.ts";
+import { StartedTriageFile } from "./started-triage-file.ts";
+import { TriageInputFile } from "./triage-input-file.ts";
 import type { CompositionRoot } from "./composition-root.ts";
 
 interface StartedBuildOptions {
@@ -45,10 +48,19 @@ interface GateFinishOptions extends GateHandoffOptions {
   readonly agentJobResult: AgentJobResult;
 }
 
+interface StartedTriageOptions {
+  readonly startedTriage: string;
+}
+
+interface TriageStartOptions extends StartedTriageOptions {
+  readonly input: string;
+}
+
 interface OwnerDecisionOptions {
   readonly pullRequest: number;
 }
 
+type TriageCompositionRoot = Pick<CompositionRoot, "triageStep">;
 type BuildCompositionRoot = Pick<CompositionRoot, "buildStep" | "buildAgent" | "buildHandoff">;
 type GateCompositionRoot = Pick<CompositionRoot, "gateStep" | "reviewabilityAgent" | "gateHandoff">;
 type OwnerDecisionCompositionRoot = Pick<CompositionRoot, "ownerDecisionStep">;
@@ -57,14 +69,44 @@ export class FactoryProgram {
   private static readonly STARTED_BUILD_OPTION = "--started-build <path>";
   private static readonly HANDOFF_OPTION = "--handoff <directory>";
   private static readonly STARTED_GATE_OPTION = "--started-gate <path>";
+  private static readonly STARTED_TRIAGE_OPTION = "--started-triage <path>";
+  private static readonly TRIAGE_INPUT_OPTION = "--input <path>";
   private static readonly PULL_REQUEST_NUMBER_PATTERN = /^[1-9]\d*$/;
 
-  static create(compositionRoot: BuildCompositionRoot & GateCompositionRoot & OwnerDecisionCompositionRoot): Command {
+  static create(compositionRoot: TriageCompositionRoot & BuildCompositionRoot & GateCompositionRoot & OwnerDecisionCompositionRoot): Command {
     const program = new Command("factory").description("Run the Factory's Main Loop steps for this Project.");
+    FactoryProgram.addTriageCommand(program, compositionRoot);
     FactoryProgram.addBuildCommand(program, compositionRoot);
     FactoryProgram.addGateCommand(program, compositionRoot);
     FactoryProgram.addOwnerDecisionCommand(program, compositionRoot);
     return program;
+  }
+
+  private static addTriageCommand(program: Command, compositionRoot: TriageCompositionRoot): void {
+    const triage = program.command("triage").description("Triage the Backlog Issues and ready the ones that meet the Ready bar, in three jobs.");
+    triage
+      .command("start")
+      .description("Record the started Triage of the Backlog Issues and the input for the Triage agent. Needs the Provider secrets.")
+      .requiredOption(FactoryProgram.STARTED_TRIAGE_OPTION, "file to record the started Triage in")
+      .requiredOption(FactoryProgram.TRIAGE_INPUT_OPTION, "file to write the Triage input to")
+      .action(async (options: TriageStartOptions) => {
+        const outcome = await (await compositionRoot.triageStep()).start();
+        if (outcome.kind === "started") {
+          await StartedTriageFile.write(options.startedTriage, outcome.startedTriage);
+          await TriageInputFile.write(options.input, outcome.input);
+        }
+        FactoryProgram.write(program, FactoryProgram.describeTriageStart(outcome));
+      });
+  }
+
+  private static describeTriageStart(outcome: TriageStartOutcome): string {
+    if (outcome.kind === "idle") return `Triage idle: ${outcome.reason}`;
+    return `Started the Triage of ${FactoryProgram.backlogIssueCount(outcome.startedTriage.issueIds.length)}`;
+  }
+
+  private static backlogIssueCount(count: number): string {
+    if (count === 1) return "1 Backlog Issue";
+    return `${String(count)} Backlog Issues`;
   }
 
   private static addOwnerDecisionCommand(program: Command, compositionRoot: OwnerDecisionCompositionRoot): void {
