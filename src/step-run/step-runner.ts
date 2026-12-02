@@ -1,6 +1,6 @@
 import type { AgentRunner, AgentRunOutcome } from "../agent-run/agent-runner.ts";
-import type { HarnessSelection } from "../agent-run/harness-invocation.ts";
 import { KitPrompt } from "../agent-run/kit-prompt.ts";
+import type { ProjectConfig } from "../project-config/project-config.ts";
 import type { FactoryEvent, StepName } from "../routing/factory-event.ts";
 
 export interface StepRunContext {
@@ -8,16 +8,11 @@ export interface StepRunContext {
   readonly projectDirectory: string;
   readonly factoryDirectory: string;
   readonly environment: NodeJS.ProcessEnv;
+  readonly config: ProjectConfig;
 }
 
 export class StepRunner {
   private static readonly TRACKER_PROVIDER = "linear";
-
-  private static readonly DEFAULT_HARNESS: HarnessSelection = { harness: "claude-code" };
-
-  private static readonly DEFAULT_STATUS_LINES = true;
-
-  private static readonly DEFAULT_AGENT_TIMEOUT_MINUTES = 60;
 
   private readonly agentRunner: AgentRunner;
 
@@ -29,14 +24,14 @@ export class StepRunner {
     const prompt = await KitPrompt.compose(
       step,
       { factoryDirectory: context.factoryDirectory, projectDirectory: context.projectDirectory, trackerProvider: StepRunner.TRACKER_PROVIDER },
-      { event: context.event, statusLines: StepRunner.DEFAULT_STATUS_LINES },
+      { event: context.event, statusLines: context.config.statusLines },
     );
     return this.agentRunner.run({
-      selection: StepRunner.DEFAULT_HARNESS,
+      selection: context.config.harness.harnessFor(step),
       prompt,
       projectDirectory: context.projectDirectory,
       environment: context.environment,
-      timeoutMinutes: StepRunner.DEFAULT_AGENT_TIMEOUT_MINUTES,
+      timeoutMinutes: context.config.agentTimeoutMinutes,
     });
   }
 }

@@ -2,6 +2,8 @@ import { fileURLToPath } from "node:url";
 import { Argument, Command, CommanderError } from "commander";
 import { AgentRunner, type AgentRunOutcome } from "../agent-run/agent-runner.ts";
 import { ProcessRunner } from "../agent-run/process-runner.ts";
+import type { ProjectConfig } from "../project-config/project-config.ts";
+import { ProjectConfigLoader } from "../project-config/project-config-loader.ts";
 import type { DispatchEvent, StepName } from "../routing/factory-event.ts";
 import { RouteTable } from "../routing/route-table.ts";
 import { Router } from "../routing/router.ts";
@@ -59,7 +61,7 @@ export class FactoryCommandLine {
       .description("dispatch a Step and run the Steps it selects in the Project in the current directory")
       .addArgument(new Argument("<step>", "the Step to dispatch").choices(FactoryCommandLine.RUNNABLE_STEPS))
       .action(async (step: StepName) => {
-        await this.runDispatchedStep(step);
+        await this.runDispatchedStep(step, await ProjectConfigLoader.load(process.cwd()));
       });
     return program;
   }
@@ -69,12 +71,12 @@ export class FactoryCommandLine {
     this.output.write(`${decision.describe()}\n`);
   }
 
-  private async runDispatchedStep(step: StepName): Promise<void> {
+  private async runDispatchedStep(step: StepName, config: ProjectConfig): Promise<void> {
     const event: DispatchEvent = { kind: "dispatch", step };
     const decision = new Router(RouteTable.default()).select(event);
     this.output.write(`${decision.describe()}\n`);
     const stepRunner = new StepRunner(new AgentRunner(new ProcessRunner()));
-    const context = { event, projectDirectory: process.cwd(), factoryDirectory: FactoryCommandLine.FACTORY_DIRECTORY, environment: process.env };
+    const context = { event, projectDirectory: process.cwd(), factoryDirectory: FactoryCommandLine.FACTORY_DIRECTORY, environment: process.env, config };
     const exitCodes: number[] = [];
     for (const selectedStep of decision.steps) {
       exitCodes.push(FactoryCommandLine.exitCodeOf(await stepRunner.run(selectedStep, context)));
