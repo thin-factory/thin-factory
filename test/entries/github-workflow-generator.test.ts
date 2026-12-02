@@ -244,14 +244,19 @@ describe("GithubWorkflowGenerator.generate run job Harnesses", () => {
   });
 });
 
-describe("GithubWorkflowGenerator.generate PR lookup", () => {
-  it("gives the route and run Steps the run's own token, allowed to read PRs, to look up a commented PR", async () => {
+describe("GithubWorkflowGenerator.generate GitHub tokens", () => {
+  it("gives the route Step the run's own token, allowed to read PRs, to look up a commented PR", async () => {
     const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
 
     const routeStep = workflow.jobs.route.steps.find((step) => step.id === "route");
-    const [runStep] = WorkflowSteps.mentioning(workflow.jobs.run, "entry github --run");
     assert.equal(routeStep?.env?.GH_TOKEN, "${{ github.token }}");
-    assert.equal(runStep?.env?.GH_TOKEN, "${{ github.token }}");
     assert.deepEqual(workflow.permissions, { contents: "read", "pull-requests": "read" });
+  });
+
+  it("gives the Gate run the Reviewer's token and every other Step run the Builder's token", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    const [runStep] = WorkflowSteps.mentioning(workflow.jobs.run, "entry github --run");
+    assert.equal(runStep?.env?.GH_TOKEN, "${{ matrix.step == 'gate' && secrets.FACTORY_REVIEWER_TOKEN || secrets.FACTORY_BUILDER_TOKEN }}");
   });
 });
