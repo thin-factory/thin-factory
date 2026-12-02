@@ -203,4 +203,14 @@ describe("BuildStepRunner.run", () => {
     await assert.rejects(run, /did not move Issue id-KUD-5 to Building/);
     assert.equal(await harnessStub.recordedBuildInput(), undefined);
   });
+
+  it("names picked identifiers Linear doesn't return for the team when it idles", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["kud-5", "KUD-3", "OPS-7"] });
+    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.ready("KUD-3", { labelNames: ["owner-held"] })]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+
+    const outcome = await BuildRun.runnerOf(pickSnapshotReader, issueClaim).run(await BuildRun.context(harnessStub));
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "no eligible pick (kud-5 not found in the team, KUD-3 held, OPS-7 not found in the team)" });
+  });
 });
