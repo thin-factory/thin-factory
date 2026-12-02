@@ -6,6 +6,8 @@ import { GithubActionsEntry, type GithubActionsRun } from "../entries/github-act
 import { GithubPullRequestLookup } from "../entries/github-pull-request-lookup.ts";
 import { GithubWorkflowGenerator, type PinnedProjectConfig } from "../entries/github-workflow-generator.ts";
 import { LocalEntry, type LocalEventOptions } from "../entries/local-entry.ts";
+import { GithubGateRoundReader } from "../guards/github-gate-round-reader.ts";
+import { GithubGuardClient } from "../guards/github-guard-client.ts";
 import { LinearCapsSnapshotReader } from "../guards/linear-caps-snapshot-reader.ts";
 import { LinearGuardClient } from "../guards/linear-guard-client.ts";
 import { LinearIssueClaim } from "../guards/linear-issue-claim.ts";
@@ -15,6 +17,7 @@ import { ProjectConfigLoader } from "../project-config/project-config-loader.ts"
 import { FACTORY_EVENT_KINDS, STEP_NAMES, type DispatchEvent, type FactoryEvent, type FactoryEventKind, type StepName } from "../routing/factory-event.ts";
 import { Router, type RoleDirectory, type RoutingDecision } from "../routing/router.ts";
 import { BuildStepRunner, type BuildRunOutcome } from "../step-run/build-step-runner.ts";
+import { GateStepRunner } from "../step-run/gate-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../step-run/step-runner.ts";
 
 export interface CommandLineOutput {
@@ -27,6 +30,7 @@ interface GithubEntryOptions {
 
 interface RunOptions {
   readonly issue?: string;
+  readonly pr?: number;
 }
 
 export class FactoryCommandLine {
@@ -38,9 +42,11 @@ export class FactoryCommandLine {
 
   private static readonly HARNESS_NOT_FOUND_EXIT_CODE = 1;
 
-  private static readonly RUNNABLE_STEPS: readonly StepName[] = ["triage", "build"];
+  private static readonly RUNNABLE_STEPS: readonly StepName[] = ["triage", "build", "gate"];
 
   private static readonly LINEAR_API_KEY_VARIABLE = "LINEAR_API_KEY";
+
+  private static readonly GITHUB_TOKEN_VARIABLE = "GH_TOKEN";
 
   private static readonly FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -85,6 +91,7 @@ export class FactoryCommandLine {
       .description("dispatch a Step and run the Steps it selects in the Project in the current directory")
       .addArgument(new Argument("<step>", "the Step to dispatch").choices(FactoryCommandLine.RUNNABLE_STEPS))
       .option("--issue <identifier>", "the Issue the Step should work on, e.g. KUD-42")
+      .option("--pr <number>", "the PR the Step should work on, e.g. 57", (value) => FactoryCommandLine.pullRequestNumberOf(value))
       .action(async (step: StepName, options: RunOptions, command: Command) => {
         await this.runDispatchedStep(FactoryCommandLine.dispatchEventOf(step, options), await FactoryCommandLine.projectConfig(command), command);
       });
@@ -163,6 +170,10 @@ export class FactoryCommandLine {
   }
 
   private async runStep(step: StepName, stepRunner: StepRunner, context: StepRunContext, command: Command): Promise<number> {
+    if (step === "gate") {
+      const gateStepRunner = FactoryCommandLine.gateStepRunnerOf(stepRunner, context, command);
+      return FactoryCommandLine.exitCodeOf(await gateStepRunner.run(context), command);
+    }
     if (step !== "build") return FactoryCommandLine.exitCodeOf(await stepRunner.run(step, context), command);
     const buildStepRunner = FactoryCommandLine.buildStepRunnerOf(stepRunner, context, command);
     return this.exitCodeOfBuild(await buildStepRunner.run(context), command);
@@ -196,6 +207,23 @@ export class FactoryCommandLine {
     });
   }
 
+  private static gateStepRunnerOf(stepRunner: StepRunner, context: StepRunContext, command: Command): GateStepRunner {
+    const tokenValue = context.environment[FactoryCommandLine.GITHUB_TOKEN_VARIABLE];
+    const token = tokenValue === "" ? undefined : tokenValue;
+    const repository = context.config.codeHost?.repository;
+    const isGateConfigured = token !== undefined && repository !== undefined;
+    if (!isGateConfigured) {
+      const settings = [
+        { name: FactoryCommandLine.GITHUB_TOKEN_VARIABLE, isSet: token !== undefined },
+        { name: "code_host.repository", isSet: repository !== undefined },
+      ];
+      const missingSettings = settings.filter((setting) => !setting.isSet).map((setting) => setting.name);
+      command.error(`error: gate needs ${missingSettings.join(", ")}`, { code: "factory.gateUnconfigured" });
+    }
+    const client = new GithubGuardClient({ repository, token, fetchImplementation: fetch });
+    return new GateStepRunner({ stepRunner, gateRoundReader: new GithubGateRoundReader(client) });
+  }
+
   private static pullRequestNumberOf(value: string): number {
     const pullRequestNumber = Number(value);
     const isPullRequestNumber = Number.isSafeInteger(pullRequestNumber) && pullRequestNumber > 0;
@@ -204,8 +232,9 @@ export class FactoryCommandLine {
   }
 
   private static dispatchEventOf(step: StepName, options: RunOptions): DispatchEvent {
-    if (options.issue === undefined) return { kind: "dispatch", step };
-    return { kind: "dispatch", step, issue: options.issue };
+    const issueFact = options.issue === undefined ? {} : { issue: options.issue };
+    const pullRequestFact = options.pr === undefined ? {} : { pullRequestNumber: options.pr };
+    return { kind: "dispatch", step, ...issueFact, ...pullRequestFact };
   }
 
   private static localEventOf(eventKind: FactoryEventKind, options: LocalEventOptions, command: Command): FactoryEvent {
