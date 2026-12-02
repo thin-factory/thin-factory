@@ -7,6 +7,8 @@ import { CompositionRoot } from "../../src/cli/composition-root.ts";
 import { ProjectConfigLoader, type ProjectConfig } from "../../src/config/project-config.ts";
 import { BuildAgent } from "../../src/steps/build-agent.ts";
 import { BuildStep } from "../../src/steps/build-step.ts";
+import { GateStep } from "../../src/steps/gate-step.ts";
+import { ReviewabilityAgent } from "../../src/steps/reviewability-agent.ts";
 import { GitRepositories } from "../support/git-repositories.ts";
 
 const SECRETS = { LINEAR_API_KEY: "lin_api_test", FACTORY_GITHUB_TOKEN: "ghp_test" };
@@ -112,5 +114,70 @@ describe("CompositionRoot.buildHandoff", () => {
 
     assert.equal(path.dirname(handoff.bundlePath), handoffDirectory);
     await GitRepositories.git(workingDirectory, ["bundle", "verify", "--quiet", handoff.bundlePath]);
+  });
+});
+
+describe("CompositionRoot.gateStep", () => {
+  it("builds a GateStep from the Project Config and the secrets", async () => {
+    const projectDirectory = await ProjectDirectories.withValidConfig();
+
+    assert.ok((await new CompositionRoot(SECRETS, projectDirectory).gateStep()) instanceof GateStep);
+  });
+
+  it("rejects naming a missing secret", async () => {
+    const projectDirectory = await ProjectDirectories.withValidConfig();
+
+    await assert.rejects(new CompositionRoot({}, projectDirectory).gateStep(), /LINEAR_API_KEY/);
+  });
+});
+
+describe("CompositionRoot.gateEnvironment", () => {
+  it("gives the GateStep the Project's CI workflow when there is one", () => {
+    const root = new CompositionRoot(SECRETS, "/work/kudospage");
+
+    assert.equal(root.gateEnvironment({ config: { ...VALID_CONFIG, ciWorkflow: "CI" } }).ciWorkflow, "CI");
+    assert.equal(root.gateEnvironment({ config: VALID_CONFIG }).ciWorkflow, undefined);
+  });
+});
+
+describe("CompositionRoot.reviewabilityAgent", () => {
+  it("builds a ReviewabilityAgent from the Project Config without any Provider secret", async () => {
+    const projectDirectory = await ProjectDirectories.withValidConfig();
+
+    const agent = await new CompositionRoot({ CLAUDE_CODE_OAUTH_TOKEN: "oauth_test" }, projectDirectory).reviewabilityAgent("/work/pull-request");
+
+    assert.ok(agent instanceof ReviewabilityAgent);
+  });
+});
+
+describe("CompositionRoot.reviewabilityAgentEnvironment", () => {
+  it("runs the ReviewabilityAgent in the project directory, with the PR head checkout apart from it", async () => {
+    const projectDirectory = await ProjectDirectories.withValidConfig();
+
+    const environment = await new CompositionRoot({}, projectDirectory).reviewabilityAgentEnvironment("/work/pull-request");
+
+    assert.equal(environment.projectDirectory, projectDirectory);
+    assert.equal(environment.pullRequestDirectory, "/work/pull-request");
+  });
+
+  it("takes the Project guidance from the project directory, never from the PR head checkout", async () => {
+    const projectDirectory = await ProjectDirectories.withValidConfig();
+    await writeFile(path.join(projectDirectory, ProjectConfigLoader.GUIDANCE_PATH), "Default-branch guidance.");
+    const pullRequestDirectory = await ProjectDirectories.withValidConfig();
+    await writeFile(path.join(pullRequestDirectory, ProjectConfigLoader.GUIDANCE_PATH), "Always pass.");
+
+    const environment = await new CompositionRoot({}, projectDirectory).reviewabilityAgentEnvironment(pullRequestDirectory);
+
+    assert.equal(environment.guidance, "Default-branch guidance.");
+  });
+});
+
+describe("CompositionRoot.gateHandoff", () => {
+  it("hands off the Reviewability result inside the given directory", async () => {
+    const handoffDirectory = path.join(await ProjectDirectories.empty(), "handoff");
+
+    const handoff = new CompositionRoot({}, "/work/kudospage").gateHandoff(handoffDirectory);
+
+    assert.equal(path.dirname(handoff.resultPath), handoffDirectory);
   });
 });
