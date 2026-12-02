@@ -68,6 +68,54 @@ _Avoid_: Triaged issue, groomed issue
 The scheduled step that cleans, tags, completes and ranks **Issues** in the **Backlog**. **Owner**-set fields are outside its reach.
 _Avoid_: Grooming, prioritisation
 
+**Step**:
+One unit of **Factory** work (Triage, Build, Gate, Owner Decision, Install, Doctor, Upgrade): a trigger, an agent, and its **Kit**.
+_Avoid_: Job, stage, task
+
+**Kit**:
+What a **Step**'s agent is given: skills, rules, instructions, tools and the **Provider** docs it needs.
+_Avoid_: Toolbox, bundle, prompt
+
+**Overlay**:
+A **Project**'s per-**Step** instructions, read after the core **Kit** and winning on conflict. Part of **Project Config**.
+_Avoid_: Override, patch, fork
+
+**Install**:
+The **Owner**-run **Step** that sets the **Factory** up in a **Project**: **Project Config**, **Providers**, workflows, identities, secrets. Ends with **Doctor**.
+_Avoid_: Init, setup, bootstrap
+
+**Doctor**:
+The **Owner**-run **Step** that checks a **Project** against the default **Factory** setup and repairs what it can.
+_Avoid_: Health check, self-healing
+
+**Upgrade**:
+The **Owner**-run **Step** that moves a **Project** to a newer **Factory** version and reviews its **Overlays** against it. Ends with **Doctor**.
+_Avoid_: Update, migration
+
+**Factory Event**:
+Something that happened, in the **Factory**'s own closed vocabulary (a schedule fired, a PR comment, CI finished), independent of where the Factory runs.
+_Avoid_: Trigger, webhook
+
+**Route**:
+A rule in the route table that selects a **Step** when a **Factory Event** matches its filters.
+_Avoid_: Trigger rule, binding
+
+**Router**:
+The deterministic part of the **Factory** that matches each **Factory Event** against the **Routes** and runs the selected **Steps**.
+_Avoid_: Dispatcher, orchestrator
+
+**Entry**:
+An environment-specific adapter (GitHub Actions, local, a server) that turns native events into **Factory Events** and hands them to the **Router**.
+_Avoid_: Runner, workflow
+
+**Status Line**:
+A one-line, disposable comment marking a **Step** run. Nothing reads it.
+_Avoid_: Run comment, log
+
+**Report**:
+A purposeful comment for an **Owner** or the next agent: why a **Build** failed, a requested split, a **Reimplement** note.
+_Avoid_: Status comment, note
+
 ### Loops
 
 **Main Loop**:
@@ -77,9 +125,9 @@ The cycle Triage → Build → Gate → Owner Decision → Merge that turns **Re
 A scheduled loop that looks outside the **Project** (web, competitors, simulated users) and produces **Ideas**.
 _Avoid_: Producer loop, research loop, ideation agent
 
-**Self-Healing Loop**:
-A scheduled loop that looks at **Factory** outcomes and produces **Issues** that strengthen the **Project**'s own guardrails.
-_Avoid_: Hardening, maintenance
+**Self-Improvement Loop**:
+A scheduled loop that looks at **Factory** outcomes and produces **Issues** that improve the **Project** and its guardrails, plus suggestions for improving the **Factory** itself.
+_Avoid_: Self-healing, hardening, maintenance
 
 ### Main Loop steps
 
@@ -96,7 +144,7 @@ The PR description a **Build** produces: self-contained and brief, stating why t
 _Avoid_: PR description, summary
 
 **Reviewability Check**:
-The **Gate** judgement of whether an **Owner** can decide on a PR from its description and evidence alone, without reading code.
+The **Gate** judgement of whether an **Owner** can decide on a PR from its description and evidence alone, without reading code, and whether the PR needs an **Owner Decision** at all.
 _Avoid_: PR review, code review
 
 **Done**:
