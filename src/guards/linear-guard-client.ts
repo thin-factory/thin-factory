@@ -13,6 +13,8 @@ export class LinearGuardClient {
 
   private static readonly GUARD_QUERY_DIRECTORY = "providers/linear/guard-queries";
 
+  private static readonly ERRORS_SCHEMA = z.object({ errors: z.array(z.object({ message: z.string() })).min(1) });
+
   private readonly options: LinearGuardClientOptions;
 
   constructor(options: LinearGuardClientOptions) {
@@ -26,7 +28,10 @@ export class LinearGuardClient {
       headers: { Authorization: this.options.apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({ query, variables }),
     });
-    const responseBody = z.object({ data: dataSchema }).parse(await response.json());
-    return responseBody.data;
+    if (!response.ok) throw new Error(`Linear answered ${queryFileName} with ${String(response.status)}`);
+    const responseBody: unknown = await response.json();
+    const errors = LinearGuardClient.ERRORS_SCHEMA.safeParse(responseBody);
+    if (errors.success) throw new Error(`Linear answered ${queryFileName} with errors: ${errors.data.errors.map((error) => error.message).join("; ")}`);
+    return z.object({ data: dataSchema }).parse(responseBody).data;
   }
 }
