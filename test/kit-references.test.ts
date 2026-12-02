@@ -18,6 +18,8 @@ class KitReferences {
 
   private static readonly PROJECT_PATHS = [/^AGENTS\.md$/, /^\.factory\//];
 
+  private static readonly VENDORED_DIRECTORIES = ["kits/build/work-to-prs/"];
+
   private static readonly FENCED_BLOCK = /^```[\s\S]*?^```/gm;
 
   private static readonly CODE_SPAN = /`([^`\n]+)`/g;
@@ -39,7 +41,8 @@ class KitReferences {
   }
 
   static async unresolved(markdownFiles: readonly string[]): Promise<KitReference[]> {
-    const referencesPerFile = await Promise.all(markdownFiles.map((markdownFile) => KitReferences.referencesIn(markdownFile)));
+    const factoryOwnedFiles = markdownFiles.filter((markdownFile) => !KitReferences.isVendored(markdownFile));
+    const referencesPerFile = await Promise.all(factoryOwnedFiles.map((markdownFile) => KitReferences.referencesIn(markdownFile)));
     return referencesPerFile.flat().filter((reference) => !existsSync(reference.resolvedPath));
   }
 
@@ -62,6 +65,10 @@ class KitReferences {
       .filter((linkTarget) => !KitReferences.EXTERNAL_LINK.test(linkTarget))
       .map((referencedPath) => ({ markdownFile, referencedPath, resolvedPath: path.join(path.dirname(markdownFile), referencedPath) }));
     return [...factoryPaths, ...linkedPaths];
+  }
+
+  private static isVendored(markdownFile: string): boolean {
+    return KitReferences.VENDORED_DIRECTORIES.some((vendoredDirectory) => KitReferences.relativePath(markdownFile).startsWith(vendoredDirectory));
   }
 
   private static isProjectPath(referencedPath: string): boolean {
