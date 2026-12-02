@@ -214,4 +214,26 @@ describe("GateStep.finish", () => {
       report,
     });
   });
+
+  const staleGates = [
+    { reason: "pull-request-closed", pullRequest: { ...PULL_REQUEST, state: "merged" }, issue: IN_REVIEW_ISSUE },
+    { reason: "pull-request-closed", pullRequest: { ...PULL_REQUEST, state: "closed" }, issue: IN_REVIEW_ISSUE },
+    { reason: "head-moved", pullRequest: { ...PULL_REQUEST, headSha: "head-sha-2" }, issue: IN_REVIEW_ISSUE },
+    { reason: "issue-not-in-review", pullRequest: PULL_REQUEST, issue: { ...IN_REVIEW_ISSUE, status: "Building" } },
+    { reason: "issue-not-in-review", pullRequest: PULL_REQUEST, issue: { ...IN_REVIEW_ISSUE, status: "Done" } },
+  ] as const;
+
+  for (const { reason, pullRequest, issue } of staleGates) {
+    for (const result of [{ verdict: "pass" }, { verdict: "fail", report: "No before and after." }] as const) {
+      it(`records nothing for a ${result.verdict} verdict once the PR is ${pullRequest.state} at ${pullRequest.headSha} and the Issue ${issue.status}`, async () => {
+        const { tracker, step } = GateScenarios.create(pullRequest, issue);
+
+        const outcome = await step.finish(STARTED_GATE, result);
+
+        assert.deepEqual(outcome, { kind: "ignored", reason });
+        assert.deepEqual(tracker.statusChanges, []);
+        assert.deepEqual(tracker.comments, []);
+      });
+    }
+  }
 });
