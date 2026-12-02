@@ -317,6 +317,27 @@ describe("bin/factory entry github", () => {
     assert.match(await harnessStub.recordedInput(), /^- pullRequest\.number: 57$/m);
   });
 
+  it("names a failed PR lookup in one line, without a stack trace, and writes no Step list", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_OWNER);
+    const issueCommentEventPath = fileURLToPath(new URL("../fixtures/github-events/issue-comment.json", import.meta.url));
+    const outputFile = await GithubActionsRun.outputFile();
+
+    const outcome = await FactoryExecutable.run(["entry", "github"], {
+      workingDirectory: projectDirectory,
+      environment: {
+        ...GithubActionsRun.REPOSITORY_AND_TOKEN,
+        ...GithubApiPreload.environmentOf({}),
+        GITHUB_EVENT_NAME: "issue_comment",
+        GITHUB_EVENT_PATH: issueCommentEventPath,
+        GITHUB_OUTPUT: outputFile,
+      },
+    });
+
+    assert.equal(outcome.exitCode, 1);
+    assert.equal(outcome.stderr, "error: GitHub answered GET /repos/mohasarc/sandbox/pulls/57 with 404\n");
+    assert.equal(await readFile(outputFile, "utf8"), "");
+  });
+
   it("runs nothing when the event it routes doesn't select its matrix Step", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withoutConfig();
