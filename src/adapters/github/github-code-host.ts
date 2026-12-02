@@ -9,6 +9,7 @@ import type {
   CodeHost,
   OwnerDecision,
   PullRequest,
+  PullRequestClosing,
   PullRequestDescription,
   PullRequestDraft,
   PullRequestReference,
@@ -118,8 +119,10 @@ export class GitHubCodeHost implements CodeHost {
     await this.octokit.rest.pulls.update({ ...this.coordinates, pull_number: pullRequestNumber, title: description.title, body: description.body });
   }
 
-  async closePullRequest(pullRequestNumber: number): Promise<void> {
-    await this.octokit.rest.pulls.update({ ...this.coordinates, pull_number: pullRequestNumber, state: GitHubCodeHost.CLOSED_STATE });
+  async closePullRequest(pullRequestNumber: number, closing?: PullRequestClosing): Promise<void> {
+    const { data } = await this.octokit.rest.pulls.update({ ...this.coordinates, pull_number: pullRequestNumber, state: GitHubCodeHost.CLOSED_STATE });
+    if (closing?.deleteBranch !== true) return;
+    await this.octokit.rest.git.deleteRef({ ...this.coordinates, ref: `heads/${data.head.ref}` });
   }
 
   async mergePullRequest(pullRequestNumber: number, headSha: string): Promise<void> {

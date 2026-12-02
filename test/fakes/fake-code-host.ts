@@ -5,6 +5,7 @@ import type {
   CodeHost,
   OwnerDecision,
   PullRequest,
+  PullRequestClosing,
   PullRequestDescription,
   PullRequestDraft,
   PullRequestReference,
@@ -36,6 +37,7 @@ export class FakeCodeHost implements CodeHost {
   readonly pushedBranches: BranchPush[] = [];
   readonly updatedPullRequests: PullRequestUpdate[] = [];
   readonly closedPullRequests: number[] = [];
+  readonly deletedBranches: string[] = [];
   readonly mergedPullRequests: number[] = [];
   readonly pullRequestComments: PullRequestComment[] = [];
   private readonly pullRequests = new Map<number, PullRequest>();
@@ -88,11 +90,12 @@ export class FakeCodeHost implements CodeHost {
     return Promise.resolve();
   }
 
-  closePullRequest(pullRequestNumber: number): Promise<void> {
+  closePullRequest(pullRequestNumber: number, closing?: PullRequestClosing): Promise<void> {
     const pullRequest = this.pullRequests.get(pullRequestNumber);
     if (pullRequest === undefined) return Promise.reject(new Error(`FakeCodeHost has no PR #${String(pullRequestNumber)}`));
     this.pullRequests.set(pullRequestNumber, { ...pullRequest, state: "closed" });
     this.closedPullRequests.push(pullRequestNumber);
+    if (closing?.deleteBranch === true) this.deletedBranches.push(pullRequest.branch);
     return Promise.resolve();
   }
 

@@ -34,13 +34,17 @@ export interface CheckSummary {
 
 export type OwnerDecision = { readonly kind: "approve"; readonly headSha: string };
 
+export interface PullRequestClosing {
+  readonly deleteBranch: boolean;
+}
+
 export interface CodeHost {
   openPullRequest(draft: PullRequestDraft): Promise<PullRequestReference>;
   readPullRequest(pullRequestNumber: number): Promise<PullRequest>;
   listOpenFactoryPullRequests(): Promise<PullRequest[]>;
   pushPullRequestBranch(branchPush: BranchPush): Promise<void>;
   updatePullRequest(pullRequestNumber: number, description: PullRequestDescription): Promise<void>;
-  closePullRequest(pullRequestNumber: number): Promise<void>;
+  closePullRequest(pullRequestNumber: number, closing?: PullRequestClosing): Promise<void>;
   mergePullRequest(pullRequestNumber: number, headSha: string): Promise<void>;
   commentOnPullRequest(pullRequestNumber: number, body: string): Promise<void>;
   readChecks(headSha: string, ciWorkflow: string): Promise<CheckSummary>;

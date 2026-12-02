@@ -331,6 +331,33 @@ describe("GitHubCodeHost.closePullRequest", () => {
   });
 });
 
+describe("GitHubCodeHost.closePullRequest deleting its branch", () => {
+  it("closes the PR, then deletes its head branch through the git refs API", async () => {
+    const requests: unknown[] = [];
+    const fetchClose: typeof fetch = (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input.toString());
+      const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      requests.push({ method: init?.method, path: decodeURIComponent(url.pathname), body });
+      if (init?.method === "DELETE") return Promise.resolve(new Response(null, { status: 204 }));
+      return Promise.resolve(Response.json({ number: PULL_REQUEST_NUMBER, html_url: PULL_REQUEST_URL, state: "closed", head: { ref: BRANCH } }));
+    };
+    const codeHost = new GitHubCodeHost({
+      octokit: new Octokit({ request: { fetch: fetchClose } }),
+      repository: REPOSITORY,
+      pushUrl: "https://github.com/mohasarc/kudospage.git",
+      token: TOKEN,
+      processRunner: new ProcessRunner(),
+    });
+
+    await codeHost.closePullRequest(PULL_REQUEST_NUMBER, { deleteBranch: true });
+
+    assert.deepEqual(requests, [
+      { method: "PATCH", path: `/repos/${REPOSITORY}/pulls/${String(PULL_REQUEST_NUMBER)}`, body: { state: "closed" } },
+      { method: "DELETE", path: `/repos/${REPOSITORY}/git/refs/heads/${BRANCH}`, body: undefined },
+    ]);
+  });
+});
+
 describe("GitHubCodeHost.mergePullRequest", () => {
   it("merges the PR through the pulls API only while its head is still the given SHA", async () => {
     const requests: unknown[] = [];
