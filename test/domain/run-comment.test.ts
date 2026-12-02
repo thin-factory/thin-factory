@@ -70,6 +70,19 @@ describe("RunComment.parse", () => {
     assert.deepEqual(RunComment.parse(RunComment.format(record)), record);
   });
 
+  it("round-trips a Gate record with its head SHA and a report that contains the marker's closing", () => {
+    const gateRecord: RunRecord = {
+      step: "gate",
+      result: "failed",
+      startedAt: RECORD_WITHOUT_RUN_LINK.startedAt,
+      endedAt: RECORD_WITHOUT_RUN_LINK.endedAt,
+      headSha: "head-sha-1",
+      report: "The PR description has no before and after. -->",
+    };
+
+    assert.deepEqual(RunComment.parse(RunComment.format(gateRecord)), gateRecord);
+  });
+
   it("returns undefined for a comment without a marker", () => {
     assert.equal(RunComment.parse("Looks good to me."), undefined);
   });
