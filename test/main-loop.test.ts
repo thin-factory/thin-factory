@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { BuildHandoff } from "../src/cli/build-handoff.ts";
 import { DEFAULT_CAPS } from "../src/domain/caps.ts";
+import { GateRounds } from "../src/domain/gate-rounds.ts";
 import type { Issue } from "../src/domain/issue.ts";
 import { RunComment } from "../src/domain/run-comment.ts";
 import type { HarnessResult } from "../src/ports/harness.ts";
@@ -657,5 +658,28 @@ describe("Main Loop on fakes", () => {
     const escalation = loop.tracker.comments.at(-1)?.body ?? "";
     assert.ok(escalation.includes("Round 1 at head-of-factory/FAC-1:\n\nPR #1 conflicts with the default branch"));
     assert.ok(escalation.includes("Round 3 at head-of-factory/FAC-1-push-2:\n\nPR #1 conflicts with the default branch"));
+  });
+
+  it("gives the fix Build both its Gate report and a conflict with main found while its Issue waited in Ready, without adding a Gate round", async () => {
+    const issue = MainLoop.readyIssue("FAC-1", 1);
+    const loop = await MainLoop.create([issue]);
+    await loop.build();
+    await loop.passChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityFail());
+    await loop.mergeOwnerPullRequest();
+    loop.codeHost.conflictWithMain("factory/FAC-1");
+
+    const mainMoved = await loop.mainMoved();
+    const fixOutcome = await loop.build();
+
+    assert.deepEqual(
+      mainMoved.conflicted.map((pullRequest) => pullRequest.number),
+      [1],
+    );
+    assert.equal(fixOutcome.kind, "built");
+    const fixPrompt = loop.buildHarnesses[1]?.requests[0]?.prompt ?? "";
+    assert.ok(fixPrompt.includes(`## Gate report\n\n${REVIEWABILITY_FAIL_REPORT}\n\nPR #1 conflicts with the default branch`));
+    const runRecords = loop.tracker.comments.flatMap((comment) => RunComment.parse(comment.body) ?? []);
+    assert.equal(GateRounds.failedRounds(runRecords).length, 1);
   });
 });
