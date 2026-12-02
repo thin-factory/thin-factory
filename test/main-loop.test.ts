@@ -365,6 +365,22 @@ describe("Main Loop on fakes", () => {
     );
   });
 
+  it("sets the Issue to Done when the Owner merged its PR by hand", async () => {
+    const issue = MainLoop.readyIssue("FAC-1", 1);
+    const loop = await MainLoop.create([issue]);
+    await loop.build();
+    await loop.passChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityPass());
+
+    const { headSha } = await loop.codeHost.readPullRequest(1);
+    await loop.codeHost.mergePullRequest(1, headSha);
+    const decision = await loop.ownerDecision(1);
+
+    assert.deepEqual(decision, { kind: "merge-recorded", issue: { ...issue, status: "In Review" } });
+    assert.equal(loop.tracker.issue(issue.id).status, "Done");
+    assert.deepEqual(await loop.tracker.listIssues("In Review"), []);
+  });
+
   it("rebuilds a PR the Owner sent back with /reimplement from Ready, with the note in the prompt and the Gate rounds reset", async () => {
     const issue = MainLoop.readyIssue("FAC-1", 1);
     const loop = await MainLoop.create([issue], REIMPLEMENT_TICK_TIMES);
