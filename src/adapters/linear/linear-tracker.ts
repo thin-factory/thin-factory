@@ -33,6 +33,12 @@ interface RunCommentPage {
   readonly pageInfo: { readonly hasNextPage: boolean; readonly endCursor: string | null };
 }
 
+interface CommentFilter {
+  readonly createdAt: { readonly gte: string };
+  readonly body: { readonly contains: string };
+  readonly issue: { readonly team: { readonly key: { readonly eq: string } } };
+}
+
 export class MissingTrackerSetupError extends Error {
   constructor(teamKey: string, missingSetup: string) {
     super(`The Linear team ${teamKey} has no ${missingSetup}; run \`factory init\` to create it.`);
@@ -78,12 +84,8 @@ export class LinearTracker implements Tracker {
   private static readonly COMMENT_PAGE_SIZE = 250;
 
   private static readonly RUN_COMMENTS_QUERY = `
-    query FactoryRunComments($teamKey: String!, $since: DateTimeOrDuration!, $marker: String!, $after: String) {
-      comments(
-        filter: { createdAt: { gte: $since }, body: { contains: $marker }, issue: { team: { key: { eq: $teamKey } } } }
-        first: ${String(LinearTracker.COMMENT_PAGE_SIZE)}
-        after: $after
-      ) {
+    query FactoryRunComments($filter: CommentFilter!, $after: String) {
+      comments(filter: $filter, first: ${String(LinearTracker.COMMENT_PAGE_SIZE)}, after: $after) {
         nodes { body issue { id } }
         pageInfo { hasNextPage endCursor }
       }
@@ -204,16 +206,23 @@ export class LinearTracker implements Tracker {
     const runRecords: IssueRunRecord[] = [];
     let after: string | null = null;
     do {
-      const page = await this.runCommentPage(query.since, after);
+      const page = await this.runCommentPage(this.runCommentFilter(query), after);
       runRecords.push(...LinearTracker.runRecordsOf(page.nodes));
       after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
     } while (after !== null);
     return runRecords;
   }
 
-  private async runCommentPage(since: Date, after: string | null): Promise<RunCommentPage> {
-    const variables = { teamKey: this.teamKey, since: since.toISOString(), marker: RunComment.MARKER_PREFIX, after };
-    const data = await this.client.request(LinearTracker.RUN_COMMENTS_QUERY, variables, LinearTracker.RUN_COMMENTS_SCHEMA);
+  private runCommentFilter(query: RunRecordQuery): CommentFilter {
+    return {
+      createdAt: { gte: query.since.toISOString() },
+      body: { contains: RunComment.MARKER_PREFIX },
+      issue: { team: { key: { eq: this.teamKey } } },
+    };
+  }
+
+  private async runCommentPage(filter: CommentFilter, after: string | null): Promise<RunCommentPage> {
+    const data = await this.client.request(LinearTracker.RUN_COMMENTS_QUERY, { filter, after }, LinearTracker.RUN_COMMENTS_SCHEMA);
     return data.comments;
   }
 

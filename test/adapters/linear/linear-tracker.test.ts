@@ -290,16 +290,19 @@ describe("LinearTracker.listRunRecords", () => {
   };
   const since = new Date("2026-12-02T00:00:00.000Z");
   const lastPage = { hasNextPage: false, endCursor: null };
+  const teamRunCommentFilter = {
+    createdAt: { gte: since.toISOString() },
+    body: { contains: "<!-- factory-run " },
+    issue: { team: { key: { eq: TEAM_KEY } } },
+  };
 
   it("asks for the team's run comments created since the given time", async () => {
     const linear = new ScriptedLinear([{ comments: { nodes: [], pageInfo: lastPage } }]);
 
     await linear.tracker().listRunRecords({ since });
 
-    assert.match(linear.request(0).query, /createdAt: \{ gte: \$since \}/);
-    assert.match(linear.request(0).query, /body: \{ contains: \$marker \}/);
-    assert.match(linear.request(0).query, /issue: \{ team: \{ key: \{ eq: \$teamKey \} \} \}/);
-    assert.deepEqual(linear.request(0).variables, { teamKey: TEAM_KEY, since: since.toISOString(), marker: "<!-- factory-run ", after: null });
+    assert.match(linear.request(0).query, /comments\(filter: \$filter, /);
+    assert.deepEqual(linear.request(0).variables, { filter: teamRunCommentFilter, after: null });
   });
 
   it("parses the run records of marked comments with their Issue and skips the rest", async () => {
@@ -329,7 +332,7 @@ describe("LinearTracker.listRunRecords", () => {
 
     const runRecords = await linear.tracker().listRunRecords({ since });
 
-    assert.deepEqual(linear.request(1).variables, { teamKey: TEAM_KEY, since: since.toISOString(), marker: "<!-- factory-run ", after: "cursor-1" });
+    assert.deepEqual(linear.request(1).variables, { filter: teamRunCommentFilter, after: "cursor-1" });
     assert.deepEqual(
       runRecords.map((runRecord) => runRecord.issueId),
       ["id-FAC-1", "id-FAC-2"],
