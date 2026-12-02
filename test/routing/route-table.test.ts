@@ -14,3 +14,11 @@ describe("RouteTable.default", () => {
     ]);
   });
 });
+
+describe("RouteTable.parse", () => {
+  it("rejects a Route filter outside the closed filter set, naming it", () => {
+    const routeWithUnknownFilter = "- on: schedule\n  step: triage\n  when: { branch: main }\n";
+
+    assert.throws(() => RouteTable.parse(routeWithUnknownFilter), /branch/);
+  });
+});
