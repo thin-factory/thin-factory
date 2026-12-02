@@ -1,0 +1,9 @@
+{
+  "tracker": { "provider": "linear", "teamKey": "{{teamKey}}" },
+  "codeHost": { "provider": "github", "repository": "{{repository}}" },
+  "harness": { "provider": "claude-code" },
+  "checkCommands": [],
+  "owners": [],
+  "caps": { "maxBuilding": 1, "maxInReview": 3, "maxBuildsPerDay": 3 },
+  "priorities": []
+}
