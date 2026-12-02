@@ -14,12 +14,9 @@ export interface StartedGate {
   readonly startedAt: string;
 }
 
-export type GateIgnoredReason =
-  | "owner-pull-request"
-  | "fork-pull-request"
-  | "pull-request-closed"
-  | "issue-not-in-review"
-  | "checks-pending";
+export type GateStaleReason = "pull-request-closed" | "head-moved" | "issue-not-in-review";
+
+export type GateIgnoredReason = "owner-pull-request" | "fork-pull-request" | "checks-pending" | Exclude<GateStaleReason, "head-moved">;
 
 export type GateStartOutcome =
   | { readonly kind: "ignored"; readonly reason: GateIgnoredReason }
@@ -27,6 +24,7 @@ export type GateStartOutcome =
   | { readonly kind: "started"; readonly startedGate: StartedGate };
 
 export type GateFinishOutcome =
+  | { readonly kind: "ignored"; readonly reason: GateStaleReason }
   | { readonly kind: "passed"; readonly issue: Issue }
   | { readonly kind: "failed"; readonly issue: Issue; readonly report: string };
 
@@ -73,6 +71,8 @@ export class GateStep {
 
   async finish(startedGate: StartedGate, result: ReviewabilityResult): Promise<GateFinishOutcome> {
     const { issue, pullRequestNumber, headSha, startedAt } = startedGate;
+    const staleReason = await this.staleReason(startedGate);
+    if (staleReason !== undefined) return { kind: "ignored", reason: staleReason };
     if (result.verdict === "fail") {
       await this.recordFailure(issue, { pullRequestNumber, headSha, report: result.report, startedAt });
       return { kind: "failed", issue, report: result.report };
@@ -80,6 +80,15 @@ export class GateStep {
     const detail = `The Gate passed for PR #${String(pullRequestNumber)} at ${headSha}.`;
     await this.ports.tracker.comment(issue.id, RunComment.format(this.runRecord("succeeded", startedAt, headSha), detail));
     return { kind: "passed", issue };
+  }
+
+  private async staleReason(startedGate: StartedGate): Promise<GateStaleReason | undefined> {
+    const pullRequest = await this.ports.codeHost.readPullRequest(startedGate.pullRequestNumber);
+    if (pullRequest.state !== "open") return "pull-request-closed";
+    if (pullRequest.headSha !== startedGate.headSha) return "head-moved";
+    const issue = await this.ports.tracker.findIssue(startedGate.issue.identifier);
+    if (issue?.status !== "In Review") return "issue-not-in-review";
+    return undefined;
   }
 
   private async recordFailure(issue: Issue, failure: GateFailure): Promise<void> {
