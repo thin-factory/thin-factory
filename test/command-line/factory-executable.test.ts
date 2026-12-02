@@ -151,6 +151,21 @@ describe("bin/factory run", () => {
     assert.ok((await harnessStub.recordedInput()).includes(`. ${triageKit}\n`), "the prompt lists the Triage Kit");
   });
 
+  it("runs the agent on codex when the config selects it for the Step, with the prompt Claude Code receives", async () => {
+    const claudeStub = await HarnessStub.install(0);
+    const codexStub = await HarnessStub.installAs("codex", 0);
+    const claudeProjectDirectory = await ConfiguredProject.withoutConfig();
+    const codexProjectDirectory = await ConfiguredProject.withConfig("harness: { triage: { provider: codex } }\n");
+
+    const claudeOutcome = await FactoryExecutable.run(["run", "triage"], { workingDirectory: claudeProjectDirectory, environment: { PATH: claudeStub.searchPath() } });
+    const codexOutcome = await FactoryExecutable.run(["run", "triage"], { workingDirectory: codexProjectDirectory, environment: { PATH: codexStub.searchPath() } });
+
+    assert.equal(claudeOutcome.exitCode, 0, claudeOutcome.stderr);
+    assert.equal(codexOutcome.exitCode, 0, codexOutcome.stderr);
+    assert.equal(await codexStub.recordedInput(), await claudeStub.recordedInput());
+    assert.deepEqual((await codexStub.recordedArguments()).slice(0, 2), ["exec", "--dangerously-bypass-approvals-and-sandbox"]);
+  });
+
   it("exits with 0 when the agent succeeds", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));

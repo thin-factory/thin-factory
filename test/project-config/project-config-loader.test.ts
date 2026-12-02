@@ -41,6 +41,24 @@ describe("ProjectConfigLoader.load", () => {
     assert.equal(config.agentTimeoutMinutes, 60);
   });
 
+  it("selects codex for a Step and as the default Harness", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig("harness: { default: codex, triage: { provider: codex, model: gpt-5-codex } }\n");
+
+    const config = await ConfiguredProject.validConfigOf(projectDirectory);
+
+    assert.deepEqual(config.harness.perStep, { triage: { harness: "codex", model: "gpt-5-codex" } });
+    assert.deepEqual(config.harness.default, { harness: "codex" });
+  });
+
+  it("reports a Harness that doesn't exist by its path", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig("harness: { triage: { provider: cursor } }\n");
+
+    const result = await ProjectConfigLoader.load(projectDirectory);
+
+    assert.ok(!result.valid, "the config is invalid");
+    assert.match(result.problems.join("\n"), /^harness\.triage\.provider: /m);
+  });
+
   it("reports a key of the wrong type by its path", async () => {
     const projectDirectory = await ConfiguredProject.withConfig("caps: { max_building: one }\n");
 
