@@ -81,15 +81,24 @@ export class ProjectConfigLoader {
 
   private static readonly KEY_PATH_SEPARATOR = ".";
 
+  private static readonly UNKNOWN_KEY = "unknown key";
+
   static async load(projectDirectory: string): Promise<ProjectConfigResult> {
     const configFile = await ProjectConfigLoader.configFileContent(path.join(projectDirectory, ProjectConfigLoader.CONFIG_PATH));
     const parsed = ProjectConfigLoader.SCHEMA.safeParse(configFile);
     if (parsed.success) return { valid: true, config: parsed.data };
-    return { valid: false, problems: parsed.error.issues.map((issue) => ProjectConfigLoader.describeIssue(issue)) };
+    return { valid: false, problems: parsed.error.issues.flatMap((issue) => ProjectConfigLoader.describeIssue(issue)) };
   }
 
-  private static describeIssue(issue: z.core.$ZodIssue): string {
-    return `${issue.path.join(ProjectConfigLoader.KEY_PATH_SEPARATOR)}: ${issue.message}`;
+  private static describeIssue(issue: z.core.$ZodIssue): string[] {
+    if (issue.code === "unrecognized_keys") {
+      return issue.keys.map((unknownKey) => `${ProjectConfigLoader.keyPath([...issue.path, unknownKey])}: ${ProjectConfigLoader.UNKNOWN_KEY}`);
+    }
+    return [`${ProjectConfigLoader.keyPath(issue.path)}: ${issue.message}`];
+  }
+
+  private static keyPath(keys: readonly PropertyKey[]): string {
+    return keys.map(String).join(ProjectConfigLoader.KEY_PATH_SEPARATOR);
   }
 
   private static async configFileContent(configPath: string): Promise<unknown> {
