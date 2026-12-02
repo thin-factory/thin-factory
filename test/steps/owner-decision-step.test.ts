@@ -289,3 +289,50 @@ describe("OwnerDecisionStep.run on /reimplement", () => {
     assert.deepEqual(tracker.comments, []);
   });
 });
+
+describe("OwnerDecisionStep.run on /reject", () => {
+  const reason = "Kudos belong in the guestbook instead.";
+
+  it("closes the PR, cancels the Issue and records the Owner's reason in a run comment", async () => {
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create();
+    await codeHost.requestReject(PULL_REQUEST.number, OWNER, reason);
+
+    const outcome = await step.run(PULL_REQUEST.number);
+
+    assert.deepEqual(outcome, { kind: "rejected", issue: IN_REVIEW_ISSUE });
+    assert.deepEqual(codeHost.closedPullRequests, [PULL_REQUEST.number]);
+    assert.deepEqual(codeHost.deletedBranches, []);
+    assert.deepEqual(codeHost.mergedPullRequests, []);
+    assert.deepEqual(tracker.statusChanges, [{ issueId: IN_REVIEW_ISSUE.id, status: "Canceled" }]);
+    const [runComment, ...otherComments] = tracker.comments;
+    assert.deepEqual(otherComments, []);
+    assert.deepEqual(RunComment.parse(runComment?.body ?? ""), {
+      step: "owner-decision",
+      result: "succeeded",
+      startedAt: DECIDED_AT.toISOString(),
+      endedAt: DECIDED_AT.toISOString(),
+      runLink: RUN_LINK,
+      headSha: HEAD_SHA,
+    });
+    assert.ok(runComment?.body.includes("PR #7"));
+    assert.ok(runComment?.body.includes(reason));
+  });
+
+  it("records that the Owner gave no reason on a /reject without one", async () => {
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create();
+    await codeHost.requestReject(PULL_REQUEST.number, OWNER);
+
+    await step.run(PULL_REQUEST.number);
+
+    assert.match(tracker.comments[0]?.body ?? "", /No reason given/);
+  });
+
+  it("decides nothing on a /reject by someone who is not an Owner", async () => {
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create();
+    await codeHost.requestReject(PULL_REQUEST.number, "someone-else", reason);
+
+    assert.deepEqual(await step.run(PULL_REQUEST.number), { kind: "no-decision" });
+    assert.deepEqual(codeHost.closedPullRequests, []);
+    assert.deepEqual(tracker.statusChanges, []);
+  });
+});
