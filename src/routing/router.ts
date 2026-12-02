@@ -2,12 +2,21 @@ import type { FactoryEvent, StepName } from "./factory-event.ts";
 import type { Route, RouteTable } from "./route-table.ts";
 
 export class RoutingDecision {
+  private static readonly NO_ROUTE = "no route";
+
+  private static readonly STEP_SEPARATOR = ", ";
+
   readonly event: FactoryEvent;
   readonly steps: readonly StepName[];
 
   constructor(event: FactoryEvent, steps: readonly StepName[]) {
     this.event = event;
     this.steps = steps;
+  }
+
+  describe(): string {
+    const selectedSteps = this.steps.length === 0 ? RoutingDecision.NO_ROUTE : this.steps.join(RoutingDecision.STEP_SEPARATOR);
+    return `event ${this.event.kind} (${this.event.schedule}) → ${selectedSteps}`;
   }
 }
 
