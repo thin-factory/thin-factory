@@ -1,0 +1,62 @@
+# Secrets setup (ADR 0003), as in factory-build.yml:
+# - Put LINEAR_API_KEY and FACTORY_GITHUB_TOKEN in the GitHub Environment "factory", limited to the default branch.
+# - FACTORY_GITHUB_TOKEN fetches the factory/* PR branches and pushes merge commits onto them, so it needs contents write access.
+# Triggers:
+# - Every push to main, including a merged Owner PR. Rename main here if the Project's default branch has another name.
+# The job checks out only the default-branch Project, for its Project Config, and the pinned Factory.
+# The CLI merges main into each PR whose Issue is In Review or Ready, in a temporary repository with git hooks disabled,
+# and pushes without force. It runs no Project code.
+# A PR that conflicts with main fails its Gate round, so its Issue returns to Ready for a fix Build that merges main in.
+name: Factory Main Moved
+
+on:
+  push:
+    branches: [main]
+
+concurrency: factory-main-moved
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment: factory
+    timeout-minutes: 15
+    steps:
+      - name: Require a pinned Factory ref
+        env:
+          FACTORY_REF: ${{ vars.FACTORY_REF }}
+        run: |
+          if [ -z "$FACTORY_REF" ]; then
+            echo "::error::Set the FACTORY_REF repository variable to the Factory ref this Project runs."
+            exit 1
+          fi
+      - name: Check out the Project
+        uses: actions/checkout@v4
+        with:
+          path: project
+          persist-credentials: false
+      - name: Check out the Factory
+        uses: actions/checkout@v4
+        with:
+          repository: mohasarc/factory
+          ref: ${{ vars.FACTORY_REF }}
+          path: factory-core
+          persist-credentials: false
+          token: ${{ secrets.FACTORY_GITHUB_TOKEN }}
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: factory-core/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install the Factory
+        working-directory: factory-core
+        run: pnpm install --frozen-lockfile --prod
+      - name: Update the waiting Factory PRs
+        working-directory: project
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          FACTORY_GITHUB_TOKEN: ${{ secrets.FACTORY_GITHUB_TOKEN }}
+        run: node ../factory-core/bin/factory main-moved
