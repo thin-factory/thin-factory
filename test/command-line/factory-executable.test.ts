@@ -193,6 +193,22 @@ describe("bin/factory entry github", () => {
     assert.match(await harnessStub.recordedInput(), /^Factory Event:\n- kind: schedule\n- schedule: triage$/m);
   });
 
+  it("states the Issue the Owner dispatched in the agent's prompt", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withoutConfig();
+    const dispatchEventPath = path.join(projectDirectory, "workflow-dispatch.json");
+    await writeFile(dispatchEventPath, JSON.stringify({ inputs: { step: "triage", issue: "KUD-7" } }));
+
+    const outcome = await FactoryExecutable.run(["entry", "github", "--run", "triage"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), ...GithubActionsRun.REPOSITORY_AND_TOKEN, GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_EVENT_PATH: dispatchEventPath, GITHUB_OUTPUT: await GithubActionsRun.outputFile() },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (triage) → triage\n");
+    assert.match(await harnessStub.recordedInput(), /^- issue: KUD-7$/m);
+  });
+
   it("states the facts of the PR event it routes in the agent's prompt", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withConfig("routes:\n  - on: pr.opened\n    step: triage\n    when: { pr.branch: 'factory/*' }\n");
