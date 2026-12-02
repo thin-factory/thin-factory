@@ -14,6 +14,10 @@ export interface CommandLineOutput {
   write(text: string): void;
 }
 
+interface RunOptions {
+  readonly issue?: string;
+}
+
 export class FactoryCommandLine {
   private static readonly SUCCESS_EXIT_CODE = 0;
 
@@ -66,8 +70,9 @@ export class FactoryCommandLine {
       .command("run")
       .description("dispatch a Step and run the Steps it selects in the Project in the current directory")
       .addArgument(new Argument("<step>", "the Step to dispatch").choices(FactoryCommandLine.RUNNABLE_STEPS))
-      .action(async (step: StepName, _options: unknown, command: Command) => {
-        await this.runDispatchedStep(step, await FactoryCommandLine.projectConfig(command), command);
+      .option("--issue <identifier>", "the Issue the Step should work on, e.g. KUD-42")
+      .action(async (step: StepName, options: RunOptions, command: Command) => {
+        await this.runDispatchedStep(FactoryCommandLine.dispatchEventOf(step, options), await FactoryCommandLine.projectConfig(command), command);
       });
     program
       .command("entry")
@@ -99,8 +104,7 @@ export class FactoryCommandLine {
     this.output.write(`${decision.describe()}\n`);
   }
 
-  private async runDispatchedStep(step: StepName, config: ProjectConfig, command: Command): Promise<void> {
-    const event: DispatchEvent = { kind: "dispatch", step };
+  private async runDispatchedStep(event: DispatchEvent, config: ProjectConfig, command: Command): Promise<void> {
     const decision = FactoryCommandLine.routerOf(config).select(event);
     this.output.write(`${decision.describe()}\n`);
     const stepRunner = new StepRunner(new AgentRunner(new ProcessRunner()));
@@ -110,7 +114,12 @@ export class FactoryCommandLine {
       exitCodes.push(FactoryCommandLine.exitCodeOf(await stepRunner.run(selectedStep, context), command));
     }
     const firstFailedExitCode = exitCodes.find((exitCode) => exitCode !== FactoryCommandLine.SUCCESS_EXIT_CODE);
-    if (firstFailedExitCode !== undefined) throw new CommanderError(firstFailedExitCode, "factory.stepFailed", `${step} failed`);
+    if (firstFailedExitCode !== undefined) throw new CommanderError(firstFailedExitCode, "factory.stepFailed", `${event.step} failed`);
+  }
+
+  private static dispatchEventOf(step: StepName, options: RunOptions): DispatchEvent {
+    if (options.issue === undefined) return { kind: "dispatch", step };
+    return { kind: "dispatch", step, issue: options.issue };
   }
 
   private static localEventOf(eventKind: FactoryEventKind, options: LocalEventOptions, command: Command): FactoryEvent {
