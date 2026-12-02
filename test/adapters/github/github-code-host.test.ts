@@ -215,6 +215,48 @@ describe("GitHubCodeHost.openPullRequest", () => {
   });
 });
 
+describe("GitHubCodeHost.pushPullRequestBranch", () => {
+  async function withPushedFactoryBranch() {
+    const { workingDirectory, remoteDirectory } = await GitRepositories.withFactoryBranch();
+    await GitRepositories.git(workingDirectory, ["push", "--quiet", remoteDirectory, `refs/heads/${BRANCH}:refs/heads/${BRANCH}`]);
+    const codeHost = new GitHubCodeHost({
+      octokit: new ScriptedGitHub(remoteDirectory).octokit(),
+      repository: REPOSITORY,
+      pushUrl: remoteDirectory,
+      token: TOKEN,
+      processRunner: new ProcessRunner(),
+    });
+    const bundlePath = path.join(workingDirectory, "..", "branch.bundle");
+    return { workingDirectory, remoteDirectory, codeHost, bundlePath };
+  }
+
+  it("pushes a fix on top of the PR's branch from a git bundle", async () => {
+    const { workingDirectory, remoteDirectory, codeHost, bundlePath } = await withPushedFactoryBranch();
+    await writeFile(path.join(workingDirectory, "kudos.md"), "Thanks, with before and after\n");
+    await GitRepositories.git(workingDirectory, ["commit", "--quiet", "--all", "-m", "Show kudos before and after"]);
+    await GitRepositories.git(workingDirectory, ["bundle", "create", "--quiet", bundlePath, `refs/heads/${BRANCH}`]);
+
+    await codeHost.pushPullRequestBranch({ branch: BRANCH, branchSource: bundlePath });
+
+    assert.equal(
+      await GitRepositories.git(remoteDirectory, ["rev-parse", `refs/heads/${BRANCH}`]),
+      await GitRepositories.git(workingDirectory, ["rev-parse", BRANCH]),
+    );
+  });
+
+  it("rejects with git's error and leaves the PR's branch as it was when the fix rewrote it", async () => {
+    const { workingDirectory, remoteDirectory, codeHost, bundlePath } = await withPushedFactoryBranch();
+    const pushedHead = await GitRepositories.git(remoteDirectory, ["rev-parse", `refs/heads/${BRANCH}`]);
+    await GitRepositories.git(workingDirectory, ["commit", "--quiet", "--amend", "-m", "Rewrite the kudos commit"]);
+    await GitRepositories.git(workingDirectory, ["bundle", "create", "--quiet", bundlePath, `refs/heads/${BRANCH}`]);
+
+    const pushing = codeHost.pushPullRequestBranch({ branch: BRANCH, branchSource: bundlePath });
+
+    await assert.rejects(pushing, /Pushing factory\/FAC-1 failed:[\s\S]*rejected/);
+    assert.equal(await GitRepositories.git(remoteDirectory, ["rev-parse", `refs/heads/${BRANCH}`]), pushedHead);
+  });
+});
+
 describe("GitHubCodeHost.readPullRequest", () => {
   const pullRequestPath = `/repos/${REPOSITORY}/pulls/${String(PULL_REQUEST_NUMBER)}`;
   const sameRepository = { full_name: REPOSITORY };
