@@ -1,4 +1,6 @@
 import type { Issue } from "../domain/issue.ts";
+import { RunComment } from "../domain/run-comment.ts";
+import type { RunRecord } from "../domain/run-record.ts";
 import { TriagePolicy, type TriageChanges } from "../domain/triage-policy.ts";
 import type { StepEnvironment, StepPorts } from "./step.ts";
 import type { TriageResult } from "./triage-result.ts";
@@ -44,26 +46,59 @@ export class TriageStep {
     return { kind: "started", startedTriage, input: this.inputOf(backlogIssues) };
   }
 
-  async finish(_startedTriage: StartedTriage, result: TriageResult): Promise<TriageFinishOutcome> {
+  async finish(startedTriage: StartedTriage, result: TriageResult): Promise<TriageFinishOutcome> {
     if (result.kind === "failed") return { triaged: [] };
     const backlogIssues = new Map((await this.ports.tracker.listIssues("Backlog")).map((issue) => [issue.id, issue]));
     const triaged: Issue[] = [];
     for (const proposal of result.proposals) {
       const issue = backlogIssues.get(proposal.issueId);
       if (issue === undefined) continue;
-      await this.applyChanges(issue, TriagePolicy.apply(issue, proposal));
+      const changes = TriagePolicy.apply(issue, proposal);
+      if (!TriageStep.touches(changes)) continue;
+      await this.applyChanges(issue, changes);
+      await this.postRunComment(issue, startedTriage, changes);
       triaged.push(issue);
     }
     return { triaged };
   }
 
+  private static touches(changes: TriageChanges): boolean {
+    return TriageStep.writeLines(changes).length > 0 || changes.suggestions.length > 0;
+  }
+
+  private static fieldNames(changes: TriageChanges): string[] {
+    return Object.keys(changes.fieldWrites);
+  }
+
   private async applyChanges(issue: Issue, changes: TriageChanges): Promise<void> {
     const tracker = this.ports.tracker;
-    const writesFields = Object.keys(changes.fieldWrites).length > 0;
+    const writesFields = TriageStep.fieldNames(changes).length > 0;
     if (changes.labels.length > 0) await tracker.addLabels(issue.id, changes.labels);
     if (writesFields) await tracker.updateFields(issue.id, changes.fieldWrites);
     if (changes.rank !== undefined) await tracker.setRank(issue.id, changes.rank);
     if (changes.makeReady) await tracker.setStatus(issue.id, "Ready");
+  }
+
+  private async postRunComment(issue: Issue, startedTriage: StartedTriage, changes: TriageChanges): Promise<void> {
+    const runLink = this.environment.runLink;
+    const record: RunRecord = { step: "triage", result: "succeeded", startedAt: startedTriage.startedAt, endedAt: this.environment.now().toISOString() };
+    const recordWithLink = runLink === undefined ? record : { ...record, runLink };
+    await this.ports.tracker.comment(issue.id, RunComment.format(recordWithLink, TriageStep.detailOf(changes)));
+  }
+
+  private static detailOf(changes: TriageChanges): string {
+    const suggestions = changes.suggestions.length > 0 ? [`Suggestions for the Owner:\n\n${changes.suggestions.join("\n\n")}`] : [];
+    return [TriageStep.writeLines(changes).join("\n"), ...suggestions].filter((paragraph) => paragraph !== "").join("\n\n");
+  }
+
+  private static writeLines(changes: TriageChanges): string[] {
+    const fieldNames = TriageStep.fieldNames(changes);
+    return [
+      ...(fieldNames.length > 0 ? [`- Wrote the empty fields: ${fieldNames.join(", ")}.`] : []),
+      ...(changes.labels.length > 0 ? [`- Added the labels: ${changes.labels.join(", ")}.`] : []),
+      ...(changes.rank === undefined ? [] : [`- Set the rank to ${String(changes.rank)}.`]),
+      ...(changes.makeReady ? ["- Moved the Issue to Ready."] : []),
+    ];
   }
 
   private inputOf(issues: readonly Issue[]): TriageInput {
