@@ -234,6 +234,20 @@ describe("OwnerDecisionStep.run on /reimplement", () => {
     assert.match(tracker.comments[0]?.body ?? "", /no note/);
   });
 
+  it("decides nothing on the close event its own reimplement close triggers, whose Issue is already Ready", async () => {
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create();
+    await codeHost.requestReimplement(PULL_REQUEST.number, OWNER, note);
+    await step.run(PULL_REQUEST.number);
+    const commentsAfterReimplement = tracker.comments.length;
+
+    const closeEventOutcome = await step.run(PULL_REQUEST.number);
+
+    assert.deepEqual(closeEventOutcome, { kind: "no-decision" });
+    assert.deepEqual(codeHost.closedPullRequests, [PULL_REQUEST.number]);
+    assert.deepEqual(tracker.statusChanges, [{ issueId: IN_REVIEW_ISSUE.id, status: "Ready" }]);
+    assert.equal(tracker.comments.length, commentsAfterReimplement);
+  });
+
   it("decides nothing on a /reimplement by someone who is not an Owner", async () => {
     const { tracker, codeHost, step } = OwnerDecisionScenarios.create();
     await codeHost.requestReimplement(PULL_REQUEST.number, "someone-else", note);
