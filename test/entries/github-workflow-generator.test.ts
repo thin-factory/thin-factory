@@ -11,7 +11,21 @@ interface WorkflowDispatchInput {
   readonly options?: readonly string[];
 }
 
+interface WorkflowStep {
+  readonly id?: string;
+  readonly uses?: string;
+  readonly run?: string;
+  readonly with?: Readonly<Record<string, string | number | boolean>>;
+  readonly "working-directory"?: string;
+}
+
+interface WorkflowJob {
+  readonly outputs?: Readonly<Record<string, string>>;
+  readonly steps: readonly WorkflowStep[];
+}
+
 interface GeneratedWorkflow {
+  readonly jobs: { readonly route: WorkflowJob };
   readonly on: {
     readonly schedule: readonly { readonly cron: string }[];
     readonly workflow_dispatch: { readonly inputs: { readonly step: WorkflowDispatchInput; readonly issue: WorkflowDispatchInput } };
@@ -45,5 +59,61 @@ describe("GithubWorkflowGenerator.generate triggers", () => {
     assert.equal(inputs.step.required, true);
     assert.equal(inputs.issue.type, "string");
     assert.equal(inputs.issue.required, false);
+  });
+});
+
+class WorkflowSteps {
+  static checkoutInto(job: WorkflowJob, checkoutPath: string): WorkflowStep {
+    const checkout = job.steps.find((step) => step.uses?.startsWith("actions/checkout@") === true && step.with?.path === checkoutPath);
+    assert.ok(checkout, `a checkout into ${checkoutPath}`);
+    return checkout;
+  }
+
+  static mentioning(job: WorkflowJob, text: string): readonly WorkflowStep[] {
+    return job.steps.filter((step) => JSON.stringify(step).includes(text));
+  }
+}
+
+describe("GithubWorkflowGenerator.generate route job", () => {
+  it("checks out the Project's default branch and the Factory at factory_version, with the deploy key only in that checkout", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    const route = workflow.jobs.route;
+    const projectCheckout = WorkflowSteps.checkoutInto(route, "project");
+    const factoryCheckout = WorkflowSteps.checkoutInto(route, "factory-core");
+    const factoryCheckoutInputs = factoryCheckout.with ?? {};
+    assert.equal(projectCheckout.with?.ref, "${{ github.event.repository.default_branch || github.ref }}");
+    assert.equal(factoryCheckoutInputs.repository, "mohasarc/factory");
+    assert.equal(factoryCheckoutInputs.ref, "v0.1.0");
+    assert.equal(factoryCheckoutInputs["ssh-key"], "${{ secrets.FACTORY_CORE_DEPLOY_KEY }}");
+    assert.deepEqual(WorkflowSteps.mentioning(route, "secrets."), [factoryCheckout]);
+  });
+
+  it("pins every action to a full commit SHA", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    const actions = workflow.jobs.route.steps.flatMap((step) => (step.uses === undefined ? [] : [step.uses]));
+    assert.ok(actions.length > 0, "the route job uses actions");
+    for (const action of actions) assert.match(action, /^[\w-]+\/[\w-]+@[0-9a-f]{40}$/);
+  });
+
+  it("holds no Provider secret", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    const routeJobText = JSON.stringify(workflow.jobs.route);
+    assert.doesNotMatch(routeJobText, /LINEAR_API_KEY|_TOKEN/);
+  });
+
+  it("installs the Factory's production dependencies and outputs the Steps factory entry github selects", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    const route = workflow.jobs.route;
+    const [install] = WorkflowSteps.mentioning(route, "pnpm install");
+    assert.equal(install?.run, "pnpm install --prod --frozen-lockfile");
+    assert.equal(install["working-directory"], "factory-core");
+    const routeStep = route.steps.find((step) => step.id === "route");
+    assert.equal(routeStep?.run, "node ../factory-core/bin/factory entry github");
+    assert.equal(routeStep["working-directory"], "project");
+    assert.equal(route.outputs?.steps, "${{ steps.route.outputs.steps }}");
   });
 });
