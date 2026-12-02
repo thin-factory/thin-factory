@@ -27,4 +27,10 @@ describe("RouteTable.parse", () => {
 
     assert.deepEqual(RouteTable.parse(routeWithoutFilters).routes, [{ on: "main.moved", step: "gate", when: {} }]);
   });
+
+  it("rejects a Route key outside on, step and when, naming it", () => {
+    const routeWithMisspelledFilters = "- on: schedule\n  step: triage\n  wen: { schedule: triage }\n";
+
+    assert.throws(() => RouteTable.parse(routeWithMisspelledFilters), /wen/);
+  });
 });
