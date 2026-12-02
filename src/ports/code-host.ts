@@ -3,11 +3,14 @@ export interface PullRequestReference {
   readonly url: string;
 }
 
-export interface PullRequestDraft {
+export interface BranchPush {
   readonly branch: string;
+  readonly branchSource: string;
+}
+
+export interface PullRequestDraft extends BranchPush {
   readonly title: string;
   readonly body: string;
-  readonly branchSource: string;
 }
 
 export type PullRequestState = "open" | "closed" | "merged";

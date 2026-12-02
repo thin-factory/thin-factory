@@ -3,7 +3,7 @@ import { devNull, tmpdir } from "node:os";
 import path from "node:path";
 import type { Octokit } from "@octokit/rest";
 import { FactoryBranch } from "../../domain/factory-branch.ts";
-import type { CheckSummary, CodeHost, PullRequest, PullRequestDraft, PullRequestReference, PullRequestState } from "../../ports/code-host.ts";
+import type { BranchPush, CheckSummary, CodeHost, PullRequest, PullRequestDraft, PullRequestReference, PullRequestState } from "../../ports/code-host.ts";
 import type { ProcessRunner } from "../../process/process-runner.ts";
 
 export interface GitHubCodeHostOptions {
@@ -169,13 +169,13 @@ export class GitHubCodeHost implements CodeHost {
     return "closed";
   }
 
-  private async push(draft: PullRequestDraft): Promise<void> {
-    const branchReference = `refs/heads/${draft.branch}`;
+  private async push(branchPush: BranchPush): Promise<void> {
+    const branchReference = `refs/heads/${branchPush.branch}`;
     const transferDirectory = await mkdtemp(path.join(tmpdir(), GitHubCodeHost.TRANSFER_DIRECTORY_PREFIX));
     try {
-      await this.git(draft.branch, transferDirectory, ["init", "--bare", "--quiet"]);
-      await this.git(draft.branch, transferDirectory, ["fetch", "--quiet", "--no-tags", draft.branchSource, `${branchReference}:${branchReference}`]);
-      await this.git(draft.branch, transferDirectory, [
+      await this.git(branchPush.branch, transferDirectory, ["init", "--bare", "--quiet"]);
+      await this.git(branchPush.branch, transferDirectory, ["fetch", "--quiet", "--no-tags", branchPush.branchSource, `${branchReference}:${branchReference}`]);
+      await this.git(branchPush.branch, transferDirectory, [
         "-c",
         `core.hooksPath=${devNull}`,
         "push",
