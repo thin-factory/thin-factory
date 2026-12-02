@@ -172,6 +172,16 @@ export class FactoryCommandLine {
   }
 
   private async runStep(step: StepName, stepRunner: StepRunner, context: StepRunContext, command: Command): Promise<number> {
+    try {
+      return await this.runGuardedStep(step, stepRunner, context, command);
+    } catch (error) {
+      if (error instanceof CommanderError) throw error;
+      const message = error instanceof Error ? error.message : String(error);
+      command.error(`error: ${message}`, { code: "factory.stepErrored" });
+    }
+  }
+
+  private async runGuardedStep(step: StepName, stepRunner: StepRunner, context: StepRunContext, command: Command): Promise<number> {
     if (step === "gate") {
       const gateStepRunner = FactoryCommandLine.gateStepRunnerOf(stepRunner, context, command);
       return this.exitCodeOfGate(await gateStepRunner.run(context), command);
