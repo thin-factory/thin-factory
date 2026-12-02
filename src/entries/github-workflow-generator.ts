@@ -62,6 +62,7 @@ export class GithubWorkflowGenerator {
   }
 
   private static triggersOf(config: PinnedProjectConfig): object {
+    const continuousIntegrationTriggers = config.ciWorkflows.length === 0 ? {} : { workflow_run: { workflows: config.ciWorkflows, types: ["completed"] } };
     return {
       schedule: Object.values(config.schedules).map((cron) => ({ cron })),
       workflow_dispatch: {
@@ -70,6 +71,7 @@ export class GithubWorkflowGenerator {
           issue: { description: "the Issue the Step should work on, e.g. KUD-42", type: "string", required: false },
         },
       },
+      ...continuousIntegrationTriggers,
     };
   }
 
