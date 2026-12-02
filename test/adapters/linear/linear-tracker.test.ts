@@ -251,6 +251,30 @@ describe("LinearTracker.setStatus", () => {
   });
 });
 
+describe("LinearTracker.updateFields", () => {
+  it("writes the given title, description and priority, mapping the priority to Linear's number", async () => {
+    const linear = new ScriptedLinear([{ issueUpdate: { success: true } }]);
+
+    await linear.tracker().updateFields("id-FAC-1", { title: "Let visitors leave kudos", description: "- A kudos shows on the page.", priority: "high" });
+
+    assert.match(linear.request(0).query, /issueUpdate\(id: \$issueId, input: \$input\)/);
+    assert.deepEqual(linear.request(0).variables, {
+      issueId: "id-FAC-1",
+      input: { title: "Let visitors leave kudos", description: "- A kudos shows on the page.", priority: 2 },
+    });
+  });
+
+  it("writes only the fields it is given", async () => {
+    const linear = new ScriptedLinear([{ issueUpdate: { success: true } }, { issueUpdate: { success: true } }]);
+
+    await linear.tracker().updateFields("id-FAC-1", { priority: "low" });
+    await linear.tracker().updateFields("id-FAC-1", { description: "Details." });
+
+    assert.deepEqual(linear.request(0).variables, { issueId: "id-FAC-1", input: { priority: 4 } });
+    assert.deepEqual(linear.request(1).variables, { issueId: "id-FAC-1", input: { description: "Details." } });
+  });
+});
+
 describe("LinearTracker.comment", () => {
   it("creates a comment on the Issue", async () => {
     const linear = new ScriptedLinear([{ commentCreate: { success: true } }]);
