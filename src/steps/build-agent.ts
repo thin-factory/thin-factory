@@ -1,8 +1,8 @@
 import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
-import type { Issue } from "../domain/issue.ts";
 import type { Harness } from "../ports/harness.ts";
 import { BuildResultParser, type BuildResult } from "./build-result.ts";
+import type { StartedBuild } from "./build-step.ts";
 import { InstructionLibrary } from "./instruction-library.ts";
 
 export interface BuildAgentEnvironment {
@@ -27,8 +27,8 @@ export class BuildAgent {
     this.environment = environment;
   }
 
-  async run(issue: Issue, branch: string): Promise<AgentBuildReport> {
-    const buildResult = await this.runHarness(issue, branch);
+  async run(startedBuild: StartedBuild): Promise<AgentBuildReport> {
+    const buildResult = await this.runHarness(startedBuild);
     if (buildResult.kind !== "pull-request") return buildResult;
     try {
       const decisionBrief = await this.readDecisionBrief(buildResult.briefPath);
@@ -38,8 +38,8 @@ export class BuildAgent {
     }
   }
 
-  private async runHarness(issue: Issue, branch: string): Promise<BuildResult> {
-    const request = { prompt: await this.buildPrompt(issue, branch), workingDirectory: this.environment.projectDirectory };
+  private async runHarness(startedBuild: StartedBuild): Promise<BuildResult> {
+    const request = { prompt: await this.buildPrompt(startedBuild), workingDirectory: this.environment.projectDirectory };
     try {
       return BuildResultParser.parse(await this.harness.run(request));
     } catch (error) {
@@ -64,7 +64,8 @@ export class BuildAgent {
     return readFile(briefRealPath, "utf8");
   }
 
-  private async buildPrompt(issue: Issue, branch: string): Promise<string> {
+  private async buildPrompt(startedBuild: StartedBuild): Promise<string> {
+    const { issue, branch } = startedBuild;
     const instruction = await InstructionLibrary.read("build");
     return [
       instruction,
