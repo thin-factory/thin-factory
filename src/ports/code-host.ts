@@ -37,6 +37,8 @@ export type OwnerDecision =
   | { readonly kind: "reimplement"; readonly note: string }
   | { readonly kind: "reject"; readonly reason?: string };
 
+export type UpdateFromMainOutcome = "updated" | "conflicts";
+
 export interface PullRequestClosing {
   readonly deleteBranch: boolean;
 }
@@ -47,7 +49,7 @@ export interface CodeHost {
   listOpenFactoryPullRequests(): Promise<PullRequest[]>;
   listPullRequestsOn(branch: string): Promise<PullRequest[]>;
   pushPullRequestBranch(branchPush: BranchPush): Promise<void>;
-  updatePullRequestFromMain(pullRequest: PullRequest): Promise<void>;
+  updatePullRequestFromMain(pullRequest: PullRequest): Promise<UpdateFromMainOutcome>;
   updatePullRequest(pullRequestNumber: number, description: PullRequestDescription): Promise<void>;
   closePullRequest(pullRequestNumber: number, closing?: PullRequestClosing): Promise<void>;
   mergePullRequest(pullRequestNumber: number, headSha: string): Promise<void>;

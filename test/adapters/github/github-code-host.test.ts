@@ -303,8 +303,9 @@ describe("GitHubCodeHost.updatePullRequestFromMain", () => {
   it("merges the default branch into the PR's branch and pushes it without force", async () => {
     const { remoteDirectory, pullRequest } = await withMainMovedPastPullRequest();
 
-    await codeHostPushingTo(remoteDirectory).updatePullRequestFromMain(pullRequest);
+    const outcome = await codeHostPushingTo(remoteDirectory).updatePullRequestFromMain(pullRequest);
 
+    assert.equal(outcome, "updated");
     const remoteBranch = `refs/heads/${BRANCH}`;
     assert.equal(await GitRepositories.git(remoteDirectory, ["rev-parse", `${remoteBranch}^1`]), pullRequest.headSha);
     assert.equal(await GitRepositories.git(remoteDirectory, ["rev-parse", `${remoteBranch}^2`]), await GitRepositories.git(remoteDirectory, ["rev-parse", "refs/heads/main"]));
@@ -325,8 +326,9 @@ describe("GitHubCodeHost.updatePullRequestFromMain", () => {
     const resolvedHead = await GitRepositories.git(workingDirectory, ["rev-parse", BRANCH]);
     await commitOnMain(workingDirectory, remoteDirectory, { file: "guestbook.md", content: "Sign here\n", message: "Add a guestbook" });
 
-    await codeHostPushingTo(remoteDirectory).updatePullRequestFromMain(pullRequestOn(resolvedHead));
+    const outcome = await codeHostPushingTo(remoteDirectory).updatePullRequestFromMain(pullRequestOn(resolvedHead));
 
+    assert.equal(outcome, "updated");
     const remoteBranch = `refs/heads/${BRANCH}`;
     assert.equal(await GitRepositories.git(remoteDirectory, ["rev-parse", `${remoteBranch}^1`]), resolvedHead);
     assert.equal(await GitRepositories.git(remoteDirectory, ["show", `${remoteBranch}:kudos.md`]), "Thanks, in the guestbook");

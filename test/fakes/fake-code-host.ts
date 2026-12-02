@@ -9,6 +9,7 @@ import type {
   PullRequestDescription,
   PullRequestDraft,
   PullRequestReference,
+  UpdateFromMainOutcome,
 } from "../../src/ports/code-host.ts";
 
 export interface CheckRead {
@@ -89,13 +90,14 @@ export class FakeCodeHost implements CodeHost {
     return Promise.resolve();
   }
 
-  async updatePullRequestFromMain(pullRequest: PullRequest): Promise<void> {
+  async updatePullRequestFromMain(pullRequest: PullRequest): Promise<UpdateFromMainOutcome> {
     const current = await this.readPullRequest(pullRequest.number);
     if (current.state !== "open") throw new Error(`FakeCodeHost PR #${String(pullRequest.number)} is not open`);
     if (current.headSha !== pullRequest.headSha) throw new Error(`FakeCodeHost PR #${String(pullRequest.number)} is at ${current.headSha}, not ${pullRequest.headSha}`);
     this.pullRequestsUpdatedFromMain.push(pullRequest.number);
     const headSha = `head-of-${current.branch}-update-${String(this.pullRequestsUpdatedFromMain.length)}`;
     this.pullRequests.set(pullRequest.number, { ...current, headSha });
+    return "updated";
   }
 
   updatePullRequest(pullRequestNumber: number, description: PullRequestDescription): Promise<void> {

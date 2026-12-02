@@ -15,6 +15,7 @@ import type {
   PullRequestDraft,
   PullRequestReference,
   PullRequestState,
+  UpdateFromMainOutcome,
 } from "../../ports/code-host.ts";
 import type { ProcessRunner } from "../../process/process-runner.ts";
 
@@ -147,7 +148,7 @@ export class GitHubCodeHost implements CodeHost {
     await this.push(branchPush, { force: false });
   }
 
-  async updatePullRequestFromMain(pullRequest: PullRequest): Promise<void> {
+  async updatePullRequestFromMain(pullRequest: PullRequest): Promise<UpdateFromMainOutcome> {
     const repository = await this.octokit.rest.repos.get({ ...this.coordinates });
     const defaultBranch = repository.data.default_branch;
     const defaultBranchReference = `refs/remotes/origin/${defaultBranch}`;
@@ -162,6 +163,7 @@ export class GitHubCodeHost implements CodeHost {
       await this.git(transferDirectory, [...GitHubCodeHost.HOOKLESS_CONFIG, ...GitHubCodeHost.COMMITTER_CONFIG, "merge", "--quiet", "--no-edit", "-m", mergeMessage, defaultBranchReference], updating);
       await this.git(transferDirectory, [...GitHubCodeHost.HOOKLESS_CONFIG, "push", "--no-verify", this.pushUrl, `${branchReference}:${branchReference}`], updating);
     });
+    return "updated";
   }
 
   async updatePullRequest(pullRequestNumber: number, description: PullRequestDescription): Promise<void> {
