@@ -36,6 +36,12 @@ describe("templates/workflows/factory-build.yml", () => {
     assert.deepEqual(WorkflowTemplate.secretsIn(agentJob), ["CLAUDE_CODE_OAUTH_TOKEN"]);
   });
 
+  it("checks out the Project's full history in the agent job, so a fix Build finds its PR's branch", async () => {
+    const agentJob = await TEMPLATE.job("agent");
+
+    assert.match(agentJob, /- name: Check out the Project\n {8}uses: actions\/checkout@v4\n {8}with:\n {10}path: project\n {10}fetch-depth: 0\n/);
+  });
+
   it("gives the Provider secrets only to jobs in the default-branch factory Environment", async () => {
     for (const jobName of PROVIDER_JOBS) {
       const job = await TEMPLATE.job(jobName);
