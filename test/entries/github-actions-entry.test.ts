@@ -21,9 +21,15 @@ class UnusedPullRequestLookup implements PullRequestLookup {
 class RecordingPullRequestLookup implements PullRequestLookup {
   readonly lookedUpNumbers: number[] = [];
 
+  private readonly headRepository: string | null;
+
+  constructor(headRepository: string | null = "mohasarc/sandbox") {
+    this.headRepository = headRepository;
+  }
+
   find(pullRequestNumber: number): Promise<PullRequestHead> {
     this.lookedUpNumbers.push(pullRequestNumber);
-    return Promise.resolve({ branch: "factory/KUD-42", repository: "mohasarc/sandbox" });
+    return Promise.resolve({ branch: "factory/KUD-42", repository: this.headRepository });
   }
 }
 
@@ -241,6 +247,18 @@ describe("GithubActionsEntry.toFactoryEvent for issue_comment", () => {
 
     assert.equal(event, undefined);
     assert.deepEqual(pullRequestLookup.lookedUpNumbers, []);
+  });
+
+  it("converts no event for a comment on a PR from a fork, even on a factory/* branch", async () => {
+    const forkEntry = new GithubActionsEntry(await ConfiguredProject.validConfigOf(await ConfiguredProject.withoutConfig()), new RecordingPullRequestLookup("outsider/sandbox"));
+    const deletedForkEntry = new GithubActionsEntry(await ConfiguredProject.validConfigOf(await ConfiguredProject.withoutConfig()), new RecordingPullRequestLookup(null));
+    const comment = await GithubEventFixture.read("issue_comment", "issue-comment.json");
+
+    const onFork = await forkEntry.toFactoryEvent(comment);
+    const onDeletedFork = await deletedForkEntry.toFactoryEvent(comment);
+
+    assert.equal(onFork, undefined);
+    assert.equal(onDeletedFork, undefined);
   });
 
   it("converts no event for an edited comment", async () => {
