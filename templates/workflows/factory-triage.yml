@@ -1,0 +1,179 @@
+# Secrets setup (ADR 0003), as in factory-build.yml:
+# - Put LINEAR_API_KEY and FACTORY_GITHUB_TOKEN in the GitHub Environment "factory", limited to the default branch.
+# - CLAUDE_CODE_OAUTH_TOKEN is the only secret the agent job reads.
+# - The start and finish jobs use no Actions cache.
+# The Triage input reaches the agent job as an artifact, because a Backlog can outgrow a job output.
+# The finish job never reads that input: it takes the started Triage from the start job's outputs
+# and re-reads its Issues from the Tracker before applying the agent's proposals.
+name: Factory Triage
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+concurrency: factory-triage
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    environment: factory
+    timeout-minutes: 15
+    outputs:
+      started_triage: ${{ steps.start.outputs.started_triage }}
+    steps:
+      - name: Require a pinned Factory ref
+        env:
+          FACTORY_REF: ${{ vars.FACTORY_REF }}
+        run: |
+          if [ -z "$FACTORY_REF" ]; then
+            echo "::error::Set the FACTORY_REF repository variable to the Factory ref this Project runs."
+            exit 1
+          fi
+      - name: Check out the Project
+        uses: actions/checkout@v4
+        with:
+          path: project
+          persist-credentials: false
+      - name: Check out the Factory
+        uses: actions/checkout@v4
+        with:
+          repository: mohasarc/factory
+          ref: ${{ vars.FACTORY_REF }}
+          path: factory-core
+          persist-credentials: false
+          token: ${{ secrets.FACTORY_GITHUB_TOKEN }}
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: factory-core/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install the Factory
+        working-directory: factory-core
+        run: pnpm install --frozen-lockfile --prod
+      - name: Start the Triage
+        id: start
+        working-directory: project
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          FACTORY_GITHUB_TOKEN: ${{ secrets.FACTORY_GITHUB_TOKEN }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/triage-input"
+          node ../factory-core/bin/factory triage start --started-triage "$RUNNER_TEMP/started-triage.json" --input "$RUNNER_TEMP/triage-input/triage-input.json"
+          if [ -f "$RUNNER_TEMP/started-triage.json" ]; then
+            echo "started_triage=$(cat "$RUNNER_TEMP/started-triage.json")" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Hand the Factory to the agent job
+        if: steps.start.outputs.started_triage != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-core
+          path: |
+            factory-core
+            !factory-core/.git
+            !factory-core/node_modules
+          retention-days: 1
+      - name: Hand the Triage input to the agent job
+        if: steps.start.outputs.started_triage != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-triage-input
+          path: ${{ runner.temp }}/triage-input
+          retention-days: 1
+
+  agent:
+    needs: start
+    if: needs.start.outputs.started_triage != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the Project
+        uses: actions/checkout@v4
+        with:
+          path: project
+          persist-credentials: false
+      - name: Receive the Factory
+        uses: actions/download-artifact@v4
+        with:
+          name: factory-core
+          path: factory-core
+      - name: Receive the Triage input
+        uses: actions/download-artifact@v4
+        with:
+          name: factory-triage-input
+          path: ${{ runner.temp }}/triage-input
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: factory-core/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install the Factory
+        working-directory: factory-core
+        run: pnpm install --frozen-lockfile --prod
+      - name: Install Claude Code
+        run: npm install --global @anthropic-ai/claude-code@2.1.333
+      - name: Run the Triage agent
+        working-directory: project
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          node ../factory-core/bin/factory triage agent --input "$RUNNER_TEMP/triage-input/triage-input.json" --handoff "$RUNNER_TEMP/handoff"
+      - name: Hand off the proposals
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-triage-handoff
+          path: ${{ runner.temp }}/handoff
+          retention-days: 1
+
+  finish:
+    needs: [start, agent]
+    if: always() && needs.start.outputs.started_triage != ''
+    runs-on: ubuntu-latest
+    environment: factory
+    timeout-minutes: 15
+    steps:
+      - name: Check out the Project
+        uses: actions/checkout@v4
+        with:
+          path: project
+          persist-credentials: false
+      - name: Check out the Factory
+        uses: actions/checkout@v4
+        with:
+          repository: mohasarc/factory
+          ref: ${{ vars.FACTORY_REF }}
+          path: factory-core
+          persist-credentials: false
+          token: ${{ secrets.FACTORY_GITHUB_TOKEN }}
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: factory-core/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install the Factory
+        working-directory: factory-core
+        run: pnpm install --frozen-lockfile --prod
+      - name: Receive the handoff
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: factory-triage-handoff
+          path: ${{ runner.temp }}/handoff
+      - name: Finish the Triage
+        working-directory: project
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          FACTORY_GITHUB_TOKEN: ${{ secrets.FACTORY_GITHUB_TOKEN }}
+          FACTORY_STARTED_TRIAGE: ${{ needs.start.outputs.started_triage }}
+          FACTORY_AGENT_JOB_RESULT: ${{ needs.agent.result }}
+        run: |
+          printf '%s\n' "$FACTORY_STARTED_TRIAGE" > "$RUNNER_TEMP/started-triage.json"
+          node ../factory-core/bin/factory triage finish --started-triage "$RUNNER_TEMP/started-triage.json" --handoff "$RUNNER_TEMP/handoff" --agent-job-result "$FACTORY_AGENT_JOB_RESULT"
