@@ -49,6 +49,7 @@ export class AgentRunner {
     const processOutcome = await this.processRunner.run({
       ...invocation,
       environment: AgentRunner.passedEnvironment(request.environment),
+      forwardOutputTo: { stdout: process.stdout, stderr: process.stderr },
       timeoutMilliseconds: request.timeoutMinutes * AgentRunner.MILLISECONDS_PER_MINUTE,
     });
     return AgentRunner.outcomeOf(processOutcome);
