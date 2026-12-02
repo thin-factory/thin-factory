@@ -1,3 +1,4 @@
+import { FACTORY_LABELS } from "./factory-label.ts";
 import type { Issue, IssuePriority } from "./issue.ts";
 import type { IssueFieldWrites, TriageProposal } from "./triage-proposal.ts";
 
@@ -16,15 +17,13 @@ export class TriagePolicy {
 
   private static readonly NO_PRIORITY: IssuePriority = "none";
 
-  private static readonly FACTORY_LABELS: readonly string[] = ["owner-held", "needs-owner", "self-healing"];
-
   static apply(issue: Issue, proposal: TriageProposal): TriageChanges {
     const proposedFields = TriagePolicy.ISSUE_FIELDS.filter((field) => proposal.fieldWrites[field] !== undefined);
     const filledFields = proposedFields.filter((field) => !TriagePolicy.isEmpty(issue, field));
     const ownSuggestion = proposal.suggestion === undefined ? [] : [proposal.suggestion];
     const changes = {
       fieldWrites: TriagePolicy.writesToEmptyFields(issue, proposal.fieldWrites),
-      labels: proposal.labels.filter((label) => !TriagePolicy.FACTORY_LABELS.includes(label)),
+      labels: proposal.labels.filter((label) => !TriagePolicy.isFactoryLabel(label)),
       makeReady: proposal.ready && !issue.held && !issue.needsOwner,
       suggestions: [...filledFields.map((field) => TriagePolicy.suggestionFor(field, proposal.fieldWrites)), ...ownSuggestion],
     };
@@ -43,6 +42,10 @@ export class TriagePolicy {
       ...(writesDescription ? { description } : {}),
       ...(writesPriority ? { priority } : {}),
     };
+  }
+
+  private static isFactoryLabel(label: string): boolean {
+    return FACTORY_LABELS.some((factoryLabel) => factoryLabel === label);
   }
 
   private static isEmpty(issue: Issue, field: IssueField): boolean {
