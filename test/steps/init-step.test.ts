@@ -47,4 +47,12 @@ describe("InitStep.run", () => {
       priorities: [],
     });
   });
+
+  it("writes an empty Project guidance file", async () => {
+    const { projectDirectory, step } = await InitScenarios.create();
+
+    await step.run(INIT_OPTIONS);
+
+    assert.equal(await readFile(path.join(projectDirectory, ProjectConfigLoader.GUIDANCE_PATH), "utf8"), "");
+  });
 });
