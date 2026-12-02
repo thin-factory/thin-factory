@@ -169,6 +169,17 @@ describe("FactoryProgram owner-decision", () => {
     assert.deepEqual(output.written, ["An Owner approved PR #7, but the Gate has not passed its head; commented and waiting\n"]);
   });
 
+  it("reimplements a PR an Owner sent back with /reimplement and prints it", async () => {
+    const { tracker, codeHost, output, run } = await ProgramScenarios.create([inReviewIssue]);
+    await codeHost.requestReimplement(PULL_REQUEST.number, OWNER, "Store kudos per page.");
+
+    await run(["owner-decision", "--pull-request", "7"]);
+
+    assert.deepEqual(codeHost.closedPullRequests, [7]);
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "Ready");
+    assert.deepEqual(output.written, ["Closed PR #7 and deleted its branch on an Owner /reimplement; FAC-1 is Ready for a fresh Build\n"]);
+  });
+
   it("prints that there is no Owner Decision to act on", async () => {
     const { codeHost, output, run } = await ProgramScenarios.create([inReviewIssue]);
 
