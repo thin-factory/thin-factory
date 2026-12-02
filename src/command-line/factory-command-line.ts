@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { Argument, Command, CommanderError, Option } from "commander";
 import { AgentRunner, type AgentRunOutcome } from "../agent-run/agent-runner.ts";
 import { ProcessRunner } from "../agent-run/process-runner.ts";
+import { GithubActionsEntry, type GithubActionsRun } from "../entries/github-actions-entry.ts";
 import { LocalEntry, type LocalEventOptions } from "../entries/local-entry.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
 import { ProjectConfigLoader } from "../project-config/project-config-loader.ts";
@@ -68,7 +69,29 @@ export class FactoryCommandLine {
       .action(async (step: StepName, _options: unknown, command: Command) => {
         await this.runDispatchedStep(step, await FactoryCommandLine.projectConfig(command), command);
       });
+    program
+      .command("entry")
+      .description("convert an environment's native event and print which Steps it selects")
+      .command("github")
+      .description("route the GitHub Actions event of this run and write the selected Steps to GITHUB_OUTPUT")
+      .action(async (_options: unknown, command: Command) => {
+        const run = FactoryCommandLine.githubActionsRun(command);
+        await this.routeGithubEvent(run, await FactoryCommandLine.projectConfig(command));
+      });
     return program;
+  }
+
+  private async routeGithubEvent(run: GithubActionsRun, config: ProjectConfig): Promise<void> {
+    const nativeEvent = await GithubActionsEntry.readNativeEvent(run);
+    const event = new GithubActionsEntry(config).toFactoryEvent(nativeEvent);
+    if (event === undefined) {
+      this.output.write(`${GithubActionsEntry.describeUnconverted(nativeEvent)}\n`);
+      await GithubActionsEntry.writeSelectedSteps(run, []);
+      return;
+    }
+    const decision = FactoryCommandLine.routerOf(config).select(event);
+    this.output.write(`${decision.describe()}\n`);
+    await GithubActionsEntry.writeSelectedSteps(run, decision.steps);
   }
 
   private printRoute(event: FactoryEvent, config: ProjectConfig): void {
@@ -94,6 +117,12 @@ export class FactoryCommandLine {
     const result = LocalEntry.eventOf(eventKind, options);
     if (result.built) return result.event;
     command.error(`error: ${eventKind} needs ${result.missingOptions.join(", ")}`, { code: "factory.missingEventOption" });
+  }
+
+  private static githubActionsRun(command: Command): GithubActionsRun {
+    const result = GithubActionsEntry.runOf(process.env);
+    if (result.found) return result.run;
+    command.error(`error: factory entry github needs ${result.missingVariables.join(", ")}`, { code: "factory.missingGithubVariable" });
   }
 
   private static async projectConfig(command: Command): Promise<ProjectConfig> {

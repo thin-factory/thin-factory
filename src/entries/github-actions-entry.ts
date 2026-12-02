@@ -1,13 +1,32 @@
+import { appendFile, readFile } from "node:fs/promises";
 import { z } from "zod";
 import type { ProjectConfig } from "../project-config/project-config.ts";
-import { STEP_NAMES, type DispatchEvent, type FactoryEvent, type ScheduleEvent } from "../routing/factory-event.ts";
+import { STEP_NAMES, type DispatchEvent, type FactoryEvent, type ScheduleEvent, type StepName } from "../routing/factory-event.ts";
 
 export interface GithubNativeEvent {
   readonly name: string;
   readonly payload: unknown;
 }
 
+export interface GithubActionsRun {
+  readonly eventName: string;
+  readonly eventPath: string;
+  readonly outputPath: string;
+}
+
+export type GithubActionsRunResult =
+  | { readonly found: true; readonly run: GithubActionsRun }
+  | { readonly found: false; readonly missingVariables: readonly string[] };
+
 export class GithubActionsEntry {
+  private static readonly EVENT_NAME_VARIABLE = "GITHUB_EVENT_NAME";
+
+  private static readonly EVENT_PATH_VARIABLE = "GITHUB_EVENT_PATH";
+
+  private static readonly OUTPUT_VARIABLE = "GITHUB_OUTPUT";
+
+  private static readonly SELECTED_STEPS_OUTPUT = "steps";
+
   private static readonly SCHEDULE_PAYLOAD_SCHEMA = z.object({ schedule: z.string() });
 
   private static readonly WORKFLOW_DISPATCH_PAYLOAD_SCHEMA = z.object({
@@ -18,6 +37,31 @@ export class GithubActionsEntry {
 
   constructor(config: ProjectConfig) {
     this.config = config;
+  }
+
+  static runOf(environment: NodeJS.ProcessEnv): GithubActionsRunResult {
+    const eventName = environment[GithubActionsEntry.EVENT_NAME_VARIABLE];
+    const eventPath = environment[GithubActionsEntry.EVENT_PATH_VARIABLE];
+    const outputPath = environment[GithubActionsEntry.OUTPUT_VARIABLE];
+    const isEveryVariableSet = eventName !== undefined && eventPath !== undefined && outputPath !== undefined;
+    if (isEveryVariableSet) return { found: true, run: { eventName, eventPath, outputPath } };
+    const missingVariables = [GithubActionsEntry.EVENT_NAME_VARIABLE, GithubActionsEntry.EVENT_PATH_VARIABLE, GithubActionsEntry.OUTPUT_VARIABLE].filter(
+      (variableName) => environment[variableName] === undefined,
+    );
+    return { found: false, missingVariables };
+  }
+
+  static async readNativeEvent(run: GithubActionsRun): Promise<GithubNativeEvent> {
+    const payloadText = await readFile(run.eventPath, "utf8");
+    return { name: run.eventName, payload: JSON.parse(payloadText) };
+  }
+
+  static async writeSelectedSteps(run: GithubActionsRun, steps: readonly StepName[]): Promise<void> {
+    await appendFile(run.outputPath, `${GithubActionsEntry.SELECTED_STEPS_OUTPUT}=${JSON.stringify(steps)}\n`);
+  }
+
+  static describeUnconverted(nativeEvent: GithubNativeEvent): string {
+    return `event github ${nativeEvent.name} → no route`;
   }
 
   toFactoryEvent(nativeEvent: GithubNativeEvent): FactoryEvent | undefined {
