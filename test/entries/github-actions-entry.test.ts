@@ -264,3 +264,22 @@ describe("GithubActionsEntry.toFactoryEvent for workflow_run", () => {
     assert.equal(event, undefined);
   });
 });
+
+describe("GithubActionsEntry.toFactoryEvent for push", () => {
+  it("converts a push to the default branch to main.moved", async () => {
+    const entry = await DefaultEntry.create();
+
+    const event = await entry.toFactoryEvent(await GithubEventFixture.read("push", "push.json"));
+
+    assert.deepEqual(event, { kind: "main.moved" });
+  });
+
+  it("converts no event for a push to another branch", async () => {
+    const entry = await DefaultEntry.create();
+    const pushedToMain = await GithubEventFixture.read("push", "push.json");
+
+    const event = await entry.toFactoryEvent({ ...pushedToMain, payload: { ...(pushedToMain.payload as object), ref: "refs/heads/factory/KUD-42" } });
+
+    assert.equal(event, undefined);
+  });
+});
