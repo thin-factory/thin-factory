@@ -100,6 +100,23 @@ describe("LinearTracker.listIssues", () => {
     );
   });
 
+  it("reads the needs-owner label as needsOwner", async () => {
+    const linear = new ScriptedLinear([
+      WORKFLOW_STATES,
+      { issues: { nodes: [labeledLinearIssue("FAC-1", ["needs-owner"]), labeledLinearIssue("FAC-2", ["owner-held"])] } },
+    ]);
+
+    const issues = await linear.tracker().listIssues("Backlog");
+
+    assert.deepEqual(
+      issues.map((issue) => [issue.needsOwner, issue.held]),
+      [
+        [true, false],
+        [false, true],
+      ],
+    );
+  });
+
   it("maps Linear priorities 0 to 4 to none, urgent, high, medium and low", async () => {
     const linearPriorities = [0, 1, 2, 3, 4];
     const linear = new ScriptedLinear([
