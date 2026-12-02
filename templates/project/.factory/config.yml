@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=config.schema.json
+factory_version: <pinned Factory ref>
+tracker: { provider: linear, team: <Linear team key> }
+code_host: { provider: github, repository: <owner>/<repository> }
+owners: [<Owner GitHub login>]
+identities: { builder: <Builder GitHub login>, reviewer: <Reviewer GitHub login> }
+harness:
+  default: claude-code
+check_commands: []
+ci_workflows: []
+caps: { max_building: 1, max_in_review: 3, max_builds_per_day: 3, max_gate_rounds: 3 }
+schedules:
+  triage: "0 6 * * *"
+  build: "0 * * * *"
+status_lines: true
+agent_timeout_minutes: 60
