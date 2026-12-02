@@ -18,7 +18,7 @@ export class RouteTable {
   private static readonly DEFAULT_TABLE_FILE = new URL("./default-route-table.yml", import.meta.url);
 
   private static readonly ROUTES_SCHEMA: z.ZodType<readonly Route[]> = z.array(
-    z.object({
+    z.strictObject({
       on: z.enum(FACTORY_EVENT_KINDS),
       step: z.enum(STEP_NAMES),
       when: z.strictObject({
