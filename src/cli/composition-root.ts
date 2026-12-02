@@ -8,6 +8,7 @@ import { ProcessRunner } from "../process/process-runner.ts";
 import { BuildAgent, type BuildAgentEnvironment } from "../steps/build-agent.ts";
 import { BuildStep } from "../steps/build-step.ts";
 import { GateStep, type GateEnvironment } from "../steps/gate-step.ts";
+import { InitStep } from "../steps/init-step.ts";
 import { MainMovedStep } from "../steps/main-moved-step.ts";
 import { OwnerDecisionStep, type OwnerDecisionEnvironment } from "../steps/owner-decision-step.ts";
 import { ReviewabilityAgent, type ReviewabilityAgentEnvironment } from "../steps/reviewability-agent.ts";
@@ -30,6 +31,11 @@ export class CompositionRoot {
     this.environment = environment;
     this.variables = new EnvironmentVariables(environment);
     this.projectDirectory = projectDirectory;
+  }
+
+  initStep(teamKey: string): InitStep {
+    const tracker = new LinearTracker(new LinearGraphQLClient(this.variables.linearApiKey(), fetch), teamKey);
+    return new InitStep(tracker, this.projectDirectory);
   }
 
   async triageStep(): Promise<TriageStep> {

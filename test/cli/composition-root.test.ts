@@ -8,6 +8,7 @@ import { ProjectConfigLoader, type ProjectConfig } from "../../src/config/projec
 import { BuildAgent } from "../../src/steps/build-agent.ts";
 import { BuildStep } from "../../src/steps/build-step.ts";
 import { GateStep } from "../../src/steps/gate-step.ts";
+import { InitStep } from "../../src/steps/init-step.ts";
 import { MainMovedStep } from "../../src/steps/main-moved-step.ts";
 import { OwnerDecisionStep } from "../../src/steps/owner-decision-step.ts";
 import { ReviewabilityAgent } from "../../src/steps/reviewability-agent.ts";
@@ -40,6 +41,20 @@ class ProjectDirectories {
     return projectDirectory;
   }
 }
+
+describe("CompositionRoot.initStep", () => {
+  it("builds an InitStep without a Project Config, from the Linear API key alone", async () => {
+    const projectDirectory = await ProjectDirectories.empty();
+
+    assert.ok(new CompositionRoot({ LINEAR_API_KEY: SECRETS.LINEAR_API_KEY }, projectDirectory).initStep("KUD") instanceof InitStep);
+  });
+
+  it("throws naming the missing Linear API key", async () => {
+    const projectDirectory = await ProjectDirectories.empty();
+
+    assert.throws(() => new CompositionRoot({ FACTORY_GITHUB_TOKEN: SECRETS.FACTORY_GITHUB_TOKEN }, projectDirectory).initStep("KUD"), /LINEAR_API_KEY/);
+  });
+});
 
 describe("CompositionRoot.buildStep", () => {
   it("builds a BuildStep from the Project Config and the secrets", async () => {
