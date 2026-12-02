@@ -19,6 +19,9 @@
 - on: checks.completed
   step: gate
   when: { pr.branch: "factory/*" }
+- on: pr.opened
+  step: gate
+  when: { pr.branch: "factory/*", ci: absent }
 - on: main.moved
   step: gate
 - on: pr.review
