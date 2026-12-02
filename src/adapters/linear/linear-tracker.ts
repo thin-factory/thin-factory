@@ -224,8 +224,8 @@ export class LinearTracker implements Tracker {
   }
 
   async addLabel(issueId: string, label: FactoryLabel): Promise<void> {
-    const labelId = await this.labelId(label);
-    await this.client.request(LinearTracker.ADD_LABEL_MUTATION, { issueId, labelId }, LinearTracker.ADD_LABEL_SCHEMA);
+    const missingLabels = await this.addLabels(issueId, [label]);
+    if (missingLabels.length > 0) throw new MissingTrackerSetupError(this.teamKey, `label named ${label}`);
   }
 
   async addLabels(issueId: string, labels: readonly string[]): Promise<string[]> {
@@ -307,12 +307,6 @@ export class LinearTracker implements Tracker {
     const state = data.workflowStates.nodes.find((node) => node.name === status);
     if (state === undefined) throw new MissingTrackerSetupError(this.teamKey, `workflow state named ${status}`);
     return state.id;
-  }
-
-  private async labelId(label: FactoryLabel): Promise<string> {
-    const labelId = await this.teamLabelId(label);
-    if (labelId === undefined) throw new MissingTrackerSetupError(this.teamKey, `label named ${label}`);
-    return labelId;
   }
 
   private async teamLabelId(label: string): Promise<string | undefined> {
