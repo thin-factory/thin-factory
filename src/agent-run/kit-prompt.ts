@@ -24,6 +24,7 @@ export class KitPrompt {
     const kitFiles = await KitPrompt.kitFiles(step, sources);
     const sections = [
       KitPrompt.readingSection(step, kitFiles),
+      KitPrompt.factoryDirectorySection(sources.factoryDirectory),
       KitPrompt.eventSection(facts.event),
       KitPrompt.statusLinesSection(facts.statusLines),
     ];
@@ -72,6 +73,10 @@ export class KitPrompt {
       "",
       ...fileLines,
     ].join("\n");
+  }
+
+  private static factoryDirectorySection(factoryDirectory: string): string {
+    return `Kit paths such as kits/… and providers/… are relative to the Factory directory: ${factoryDirectory}`;
   }
 
   private static eventSection(event: FactoryEvent): string {
