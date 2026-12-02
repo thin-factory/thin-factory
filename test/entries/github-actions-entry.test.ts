@@ -215,3 +215,52 @@ describe("GithubActionsEntry.toFactoryEvent for issue_comment", () => {
     assert.equal(event, undefined);
   });
 });
+
+class WorkflowRunEventFixture {
+  static async with(changes: { readonly action?: string; readonly conclusion?: string | null; readonly pullRequests?: readonly object[] }): Promise<GithubNativeEvent> {
+    const completed = await GithubEventFixture.read("workflow_run", "workflow-run.json");
+    const payload = completed.payload as { readonly action: string; readonly workflow_run: { readonly conclusion: string | null; readonly pull_requests: readonly object[] } };
+    const workflowRun = {
+      ...payload.workflow_run,
+      conclusion: changes.conclusion === undefined ? payload.workflow_run.conclusion : changes.conclusion,
+      pull_requests: changes.pullRequests ?? payload.workflow_run.pull_requests,
+    };
+    return { name: "workflow_run", payload: { ...payload, action: changes.action ?? payload.action, workflow_run: workflowRun } };
+  }
+}
+
+describe("GithubActionsEntry.toFactoryEvent for workflow_run", () => {
+  it("converts a completed CI run on a PR head to checks.completed with the PR branch and conclusion", async () => {
+    const entry = await DefaultEntry.create();
+
+    const succeeded = await entry.toFactoryEvent(await GithubEventFixture.read("workflow_run", "workflow-run.json"));
+    const failed = await entry.toFactoryEvent(await WorkflowRunEventFixture.with({ conclusion: "failure" }));
+
+    assert.deepEqual(succeeded, { kind: "checks.completed", pullRequest: { branch: "factory/KUD-42" }, conclusion: "success" });
+    assert.deepEqual(failed, { kind: "checks.completed", pullRequest: { branch: "factory/KUD-42" }, conclusion: "failure" });
+  });
+
+  it("converts no event for a cancelled CI run", async () => {
+    const entry = await DefaultEntry.create();
+
+    const event = await entry.toFactoryEvent(await WorkflowRunEventFixture.with({ conclusion: "cancelled" }));
+
+    assert.equal(event, undefined);
+  });
+
+  it("converts no event for a CI run on no PR head", async () => {
+    const entry = await DefaultEntry.create();
+
+    const event = await entry.toFactoryEvent(await WorkflowRunEventFixture.with({ pullRequests: [] }));
+
+    assert.equal(event, undefined);
+  });
+
+  it("converts no event for a CI run that has only been requested", async () => {
+    const entry = await DefaultEntry.create();
+
+    const event = await entry.toFactoryEvent(await WorkflowRunEventFixture.with({ action: "requested", conclusion: null }));
+
+    assert.equal(event, undefined);
+  });
+});
