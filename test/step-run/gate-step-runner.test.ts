@@ -43,15 +43,18 @@ class StubPullRequestHeadReader extends GithubPullRequestHeadReader {
 
   private readonly unfinished: readonly string[];
 
-  constructor(unfinished: readonly string[] = []) {
+  private readonly hasGateResultAfterChecks: boolean;
+
+  constructor(head: { readonly unfinished?: readonly string[]; readonly hasGateResultAfterChecks?: boolean } = {}) {
     super(UNREACHABLE_GITHUB_CLIENT);
-    this.unfinished = unfinished;
+    this.unfinished = head.unfinished ?? [];
+    this.hasGateResultAfterChecks = head.hasGateResultAfterChecks ?? false;
   }
 
   override read(pullRequestNumber: number, workflowNames: readonly string[]): Promise<PullRequestHead> {
     this.readPullRequests.push({ pullRequestNumber, workflowNames });
     const unfinishedWorkflows = workflowNames.filter((workflowName) => this.unfinished.includes(workflowName));
-    return Promise.resolve({ sha: CHECKED_HEAD_SHA, branch: "factory/KUD-42", unfinishedWorkflows, hasGateResultAfterChecks: false });
+    return Promise.resolve({ sha: CHECKED_HEAD_SHA, branch: "factory/KUD-42", unfinishedWorkflows, hasGateResultAfterChecks: this.hasGateResultAfterChecks });
   }
 }
 
@@ -132,7 +135,7 @@ describe("GateStepRunner.run", () => {
   it("waits without counting rounds or calling the agent while a listed CI workflow hasn't finished on the PR head", async () => {
     const harnessStub = await HarnessStub.install(0);
     const gateRoundReader = new StubGateRoundReader(0);
-    const pullRequestHeadReader = new StubPullRequestHeadReader(["E2E"]);
+    const pullRequestHeadReader = new StubPullRequestHeadReader({ unfinished: ["E2E"] });
 
     const outcome = await GateRun.runnerOf({ gateRoundReader, pullRequestHeadReader }).run(await GateRun.context(harnessStub, CHECKS_COMPLETED, CONFIG_WITH_TWO_WORKFLOWS));
 
@@ -145,7 +148,7 @@ describe("GateStepRunner.run", () => {
   it("judges the PR once every listed CI workflow finished on its head", async () => {
     const harnessStub = await HarnessStub.install(0);
 
-    const outcome = await GateRun.runnerOf({ pullRequestHeadReader: new StubPullRequestHeadReader([]) }).run(await GateRun.context(harnessStub, CHECKS_COMPLETED, CONFIG_WITH_TWO_WORKFLOWS));
+    const outcome = await GateRun.runnerOf({ pullRequestHeadReader: new StubPullRequestHeadReader() }).run(await GateRun.context(harnessStub, CHECKS_COMPLETED, CONFIG_WITH_TWO_WORKFLOWS));
 
     assert.deepEqual(outcome, { kind: "succeeded" });
     assert.match(await harnessStub.recordedInput(), /^Gate round: 1 of 3 \(normal\)$/m);
@@ -157,5 +160,28 @@ describe("GateStepRunner.run", () => {
     await GateRun.runnerOf({}).run(await GateRun.context(harnessStub, CHECKS_COMPLETED, CONFIG_WITH_TWO_WORKFLOWS));
 
     assert.match(await harnessStub.recordedInput(), /^Checked head: 6dcbd2575d7d97bf08b14409965af613a8f808f8$/m);
+  });
+
+  it("skips a head judged after its CI finished, without counting rounds or calling the agent", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const gateRoundReader = new StubGateRoundReader(0);
+    const pullRequestHeadReader = new StubPullRequestHeadReader({ hasGateResultAfterChecks: true });
+
+    const outcome = await GateRun.runnerOf({ gateRoundReader, pullRequestHeadReader }).run(await GateRun.context(harnessStub, CHECKS_COMPLETED));
+
+    assert.deepEqual(outcome, { kind: "skipped", reason: "6dcbd25 already judged" });
+    assert.deepEqual(gateRoundReader.countedPullRequests, []);
+    await assert.rejects(harnessStub.recordedInput());
+  });
+
+  it("judges a head again when the Owner dispatches the Gate for its PR", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const pullRequestHeadReader = new StubPullRequestHeadReader({ hasGateResultAfterChecks: true });
+    const event: FactoryEvent = { kind: "dispatch", step: "gate", pullRequestNumber: 57 };
+
+    const outcome = await GateRun.runnerOf({ pullRequestHeadReader }).run(await GateRun.context(harnessStub, event));
+
+    assert.deepEqual(outcome, { kind: "succeeded" });
+    assert.match(await harnessStub.recordedInput(), /^Gate round: 1 of 3 \(normal\)$/m);
   });
 });

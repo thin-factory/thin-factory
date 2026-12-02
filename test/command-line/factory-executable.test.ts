@@ -249,6 +249,35 @@ describe("bin/factory entry github", () => {
     assert.match(await harnessStub.recordedInput(), /^- pullRequest\.branch: factory\/KUD-42$/m);
   });
 
+  it("skips the Gate for a CI completion on a head the Gate already judged after its CI finished", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_CODE_HOST}ci_workflows: [CI]\n`);
+    const workflowRunEventPath = fileURLToPath(new URL("../fixtures/github-events/workflow-run.json", import.meta.url));
+    const githubAnswers = {
+      ...ONE_FAILED_GATE_ROUND,
+      [`/repos/mohasarc/sandbox/actions/runs?head_sha=${PULL_REQUEST_HEAD_SHA}&per_page=100&page=1`]: {
+        workflow_runs: [{ id: 1, name: "CI", status: "completed", conclusion: "success", created_at: "2026-12-02T09:00:00Z", updated_at: "2026-12-02T09:05:00Z" }],
+      },
+      [`/repos/mohasarc/sandbox/commits/${PULL_REQUEST_HEAD_SHA}/statuses?per_page=100`]: [{ context: "factory/gate", state: "success", created_at: "2026-12-02T09:06:00Z" }],
+    };
+
+    const outcome = await FactoryExecutable.run(["entry", "github", "--run", "gate"], {
+      workingDirectory: projectDirectory,
+      environment: {
+        PATH: harnessStub.searchPath(),
+        ...GithubActionsRun.REPOSITORY_AND_TOKEN,
+        GITHUB_EVENT_NAME: "workflow_run",
+        GITHUB_EVENT_PATH: workflowRunEventPath,
+        GITHUB_OUTPUT: await GithubActionsRun.outputFile(),
+        ...GithubApiPreload.environmentOf(githubAnswers),
+      },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event checks.completed (pr factory/KUD-42, conclusion success) → gate\ngate: skipped, 6dcbd25 already judged\n");
+    await assert.rejects(harnessStub.recordedInput());
+  });
+
   it("runs nothing when the event it routes doesn't select its matrix Step", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withoutConfig();
