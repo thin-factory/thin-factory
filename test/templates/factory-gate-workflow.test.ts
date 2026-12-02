@@ -40,22 +40,6 @@ const AGENT_JOB_SETTINGS = [
   "    steps:",
 ].join("\n");
 
-class GateTemplate {
-  static async triggers(): Promise<string> {
-    const template = await TEMPLATE.text();
-    const triggersStart = template.indexOf("\non:\n") + 1;
-    return template.slice(triggersStart, template.indexOf("\n\n", triggersStart));
-  }
-
-  static refsIn(job: string): string[] {
-    return [...job.matchAll(/^\s+(ref: .*)$/gm)].map((match) => match[1] ?? "");
-  }
-
-  static occurrences(job: string, text: string): number {
-    return job.split(text).length - 1;
-  }
-}
-
 describe("templates/workflows/factory-gate.yml", () => {
   it("runs the Gate as start, agent and finish jobs", async () => {
     const jobs = await TEMPLATE.jobs();
@@ -69,7 +53,7 @@ describe("templates/workflows/factory-gate.yml", () => {
   it("runs on a completed CI workflow and on pull_request_target, never on pull_request or pull_request_review", async () => {
     const template = await TEMPLATE.text();
 
-    assert.equal(await GateTemplate.triggers(), TRIGGERS);
+    assert.equal(await TEMPLATE.triggers(), TRIGGERS);
     assert.doesNotMatch(template, /^\s+pull_request:/m);
     assert.doesNotMatch(template, /pull_request_review/);
   });
@@ -93,7 +77,7 @@ describe("templates/workflows/factory-gate.yml", () => {
 
   it("names every secret it reads, so no job reads the secrets context whole or by index", async () => {
     for (const [jobName, job] of await TEMPLATE.jobs()) {
-      assert.equal(GateTemplate.occurrences(job, "secrets"), WorkflowTemplate.secretsIn(job).length, `${jobName} reads secrets without naming them`);
+      assert.equal(WorkflowTemplate.occurrences(job, "secrets"), WorkflowTemplate.secretsIn(job).length, `${jobName} reads secrets without naming them`);
     }
   });
 
@@ -117,11 +101,11 @@ describe("templates/workflows/factory-gate.yml", () => {
   it("checks out the PR head only in the agent job", async () => {
     for (const jobName of PROVIDER_JOBS) {
       const job = await TEMPLATE.job(jobName);
-      assert.deepEqual(GateTemplate.refsIn(job), [FACTORY_REF_CHECKOUT], `${jobName} checks out more than the Factory`);
+      assert.deepEqual(WorkflowTemplate.refsIn(job), [FACTORY_REF_CHECKOUT], `${jobName} checks out more than the Factory`);
       assert.doesNotMatch(job, /head_sha|headSha|pull_request\.head|\.head\./, `${jobName} reads the PR head`);
       assert.doesNotMatch(job, /pull\/|gh pr |git fetch|git checkout/, `${jobName} fetches PR code`);
     }
-    assert.deepEqual(GateTemplate.refsIn(await TEMPLATE.job("agent")), ["ref: ${{ fromJSON(needs.start.outputs.started_gate).headSha }}"]);
+    assert.deepEqual(WorkflowTemplate.refsIn(await TEMPLATE.job("agent")), ["ref: ${{ fromJSON(needs.start.outputs.started_gate).headSha }}"]);
   });
 
   it("hands the started Gate to the agent and finish jobs only through the start job's outputs", async () => {
@@ -133,7 +117,7 @@ describe("templates/workflows/factory-gate.yml", () => {
     assert.deepEqual(WorkflowTemplate.downloadedArtifacts(finishJob), ["factory-gate-handoff"]);
     for (const jobName of PROVIDER_JOBS) {
       const job = await TEMPLATE.job(jobName);
-      assert.equal(GateTemplate.occurrences(job, "download-artifact@"), WorkflowTemplate.downloadedArtifacts(job).length, `${jobName} downloads an unnamed artifact`);
+      assert.equal(WorkflowTemplate.occurrences(job, "download-artifact@"), WorkflowTemplate.downloadedArtifacts(job).length, `${jobName} downloads an unnamed artifact`);
     }
     assert.deepEqual(WorkflowTemplate.downloadedArtifacts(await TEMPLATE.job("start")), []);
   });

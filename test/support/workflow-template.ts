@@ -15,6 +15,12 @@ export class WorkflowTemplate {
     return readFile(this.templateUrl, "utf8");
   }
 
+  async triggers(): Promise<string> {
+    const template = await this.text();
+    const triggersStart = template.indexOf("\non:\n") + 1;
+    return template.slice(triggersStart, template.indexOf("\n\n", triggersStart));
+  }
+
   async jobs(): Promise<Map<string, string>> {
     const template = await this.text();
     const jobsSection = template.slice(template.indexOf("\njobs:\n"));
@@ -36,6 +42,14 @@ export class WorkflowTemplate {
 
   static secretsIn(job: string): string[] {
     return [...job.matchAll(/secrets\.([A-Z_]+)/g)].map((match) => match[1] ?? "");
+  }
+
+  static refsIn(job: string): string[] {
+    return [...job.matchAll(/^\s+(ref: .*)$/gm)].map((match) => match[1] ?? "");
+  }
+
+  static occurrences(job: string, text: string): number {
+    return job.split(text).length - 1;
   }
 
   static settingsOf(job: string): string {
