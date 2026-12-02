@@ -21,8 +21,8 @@ export class GateRounds {
         cycleHasFailed = false;
         continue;
       }
-      const isFirstFailureOfCycle = record.result === "failed" && !cycleHasFailed;
-      if (!isFirstFailureOfCycle) continue;
+      const isFirstGateFailureOfCycle = record.step === "gate" && record.result === "failed" && !cycleHasFailed;
+      if (!isFirstGateFailureOfCycle) continue;
       rounds.push(record);
       cycleHasFailed = true;
     }
