@@ -1,0 +1,181 @@
+# Secrets setup (ADR 0003), as in factory-build.yml:
+# - Put LINEAR_API_KEY and FACTORY_GITHUB_TOKEN in the GitHub Environment "factory", limited to the default branch.
+# - CLAUDE_CODE_OAUTH_TOKEN is the only secret the agent job reads.
+# Triggers:
+# - Replace "CI" under workflow_run with the name of the Project's CI workflow, the ciWorkflow of .factory/config.json.
+#   Without CI, delete the workflow_run trigger and leave ciWorkflow unset; pull_request_target then gates each PR.
+# - Both triggers run in the default branch's context. The start and finish jobs never check out or run PR code.
+# - The agent job, which holds no Provider secret, runs the Reviewability Check from the default branch's checkout,
+#   so the PR cannot change the Project Config, the guidance or the Harness settings that judge it.
+#   It checks out the PR head apart, in pull-request/, as material to inspect.
+name: Factory Gate
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+  pull_request_target:
+    types: [opened, synchronize, edited]
+
+concurrency: factory-gate-${{ github.event.workflow_run.pull_requests[0].number || github.event.pull_request.number }}
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    if: github.event.workflow_run.pull_requests[0].number || github.event.pull_request.number
+    runs-on: ubuntu-latest
+    environment: factory
+    timeout-minutes: 15
+    outputs:
+      started_gate: ${{ steps.start.outputs.started_gate }}
+    steps:
+      - name: Require a pinned Factory ref
+        env:
+          FACTORY_REF: ${{ vars.FACTORY_REF }}
+        run: |
+          if [ -z "$FACTORY_REF" ]; then
+            echo "::error::Set the FACTORY_REF repository variable to the Factory ref this Project runs."
+            exit 1
+          fi
+      - name: Check out the Project
+        uses: actions/checkout@v4
+        with:
+          path: project
+          persist-credentials: false
+      - name: Check out the Factory
+        uses: actions/checkout@v4
+        with:
+          repository: mohasarc/factory
+          ref: ${{ vars.FACTORY_REF }}
+          path: factory-core
+          persist-credentials: false
+          token: ${{ secrets.FACTORY_GITHUB_TOKEN }}
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: factory-core/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install the Factory
+        working-directory: factory-core
+        run: pnpm install --frozen-lockfile --prod
+      - name: Start the Gate
+        id: start
+        working-directory: project
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          FACTORY_GITHUB_TOKEN: ${{ secrets.FACTORY_GITHUB_TOKEN }}
+          FACTORY_PULL_REQUEST: ${{ github.event.workflow_run.pull_requests[0].number || github.event.pull_request.number }}
+        run: |
+          node ../factory-core/bin/factory gate start --pull-request "$FACTORY_PULL_REQUEST" --started-gate "$RUNNER_TEMP/started-gate.json"
+          if [ -f "$RUNNER_TEMP/started-gate.json" ]; then
+            echo "started_gate=$(cat "$RUNNER_TEMP/started-gate.json")" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Hand the Factory to the agent job
+        if: steps.start.outputs.started_gate != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-core
+          path: |
+            factory-core
+            !factory-core/.git
+            !factory-core/node_modules
+          retention-days: 1
+
+  agent:
+    needs: start
+    if: needs.start.outputs.started_gate != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the Project's default branch
+        uses: actions/checkout@v4
+        with:
+          path: project
+          persist-credentials: false
+      - name: Check out the PR head apart from it
+        uses: actions/checkout@v4
+        with:
+          path: pull-request
+          ref: ${{ fromJSON(needs.start.outputs.started_gate).headSha }}
+          persist-credentials: false
+      - name: Receive the Factory
+        uses: actions/download-artifact@v4
+        with:
+          name: factory-core
+          path: factory-core
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: factory-core/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install the Factory
+        working-directory: factory-core
+        run: pnpm install --frozen-lockfile --prod
+      - name: Install Claude Code
+        run: npm install --global @anthropic-ai/claude-code@2.1.333
+      - name: Run the Reviewability Check
+        working-directory: project
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          FACTORY_STARTED_GATE: ${{ needs.start.outputs.started_gate }}
+        run: |
+          printf '%s\n' "$FACTORY_STARTED_GATE" > "$RUNNER_TEMP/started-gate.json"
+          node ../factory-core/bin/factory gate agent --started-gate "$RUNNER_TEMP/started-gate.json" --pull-request-checkout "$GITHUB_WORKSPACE/pull-request" --handoff "$RUNNER_TEMP/handoff"
+      - name: Hand off the Reviewability result
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-gate-handoff
+          path: ${{ runner.temp }}/handoff
+          retention-days: 1
+
+  finish:
+    needs: [start, agent]
+    if: always() && needs.start.outputs.started_gate != ''
+    runs-on: ubuntu-latest
+    environment: factory
+    timeout-minutes: 15
+    steps:
+      - name: Check out the Project
+        uses: actions/checkout@v4
+        with:
+          path: project
+          persist-credentials: false
+      - name: Check out the Factory
+        uses: actions/checkout@v4
+        with:
+          repository: mohasarc/factory
+          ref: ${{ vars.FACTORY_REF }}
+          path: factory-core
+          persist-credentials: false
+          token: ${{ secrets.FACTORY_GITHUB_TOKEN }}
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: factory-core/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install the Factory
+        working-directory: factory-core
+        run: pnpm install --frozen-lockfile --prod
+      - name: Receive the handoff
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: factory-gate-handoff
+          path: ${{ runner.temp }}/handoff
+      - name: Finish the Gate
+        working-directory: project
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          FACTORY_GITHUB_TOKEN: ${{ secrets.FACTORY_GITHUB_TOKEN }}
+          FACTORY_STARTED_GATE: ${{ needs.start.outputs.started_gate }}
+          FACTORY_AGENT_JOB_RESULT: ${{ needs.agent.result }}
+        run: |
+          printf '%s\n' "$FACTORY_STARTED_GATE" > "$RUNNER_TEMP/started-gate.json"
+          node ../factory-core/bin/factory gate finish --started-gate "$RUNNER_TEMP/started-gate.json" --handoff "$RUNNER_TEMP/handoff" --agent-job-result "$FACTORY_AGENT_JOB_RESULT"
