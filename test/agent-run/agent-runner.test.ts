@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, it } from "node:test";
 import { AgentRunner, type AgentRequest } from "../../src/agent-run/agent-runner.ts";
 import { ProcessRunner } from "../../src/agent-run/process-runner.ts";
@@ -41,6 +43,14 @@ describe("AgentRunner.run outcome", () => {
     const outcome = await new AgentRunner(new ProcessRunner()).run(AgentRequests.triage(harnessStub));
 
     assert.deepEqual(outcome, { kind: "failed", exitCode: FAILING_EXIT_CODE });
+  });
+
+  it("reports a Harness executable missing from PATH by its command", async () => {
+    const emptyDirectory = await mkdtemp(path.join(tmpdir(), "factory-empty-path-"));
+
+    const outcome = await new AgentRunner(new ProcessRunner()).run({ ...AgentRequests.triage(await HarnessStub.install(0)), environment: { PATH: emptyDirectory } });
+
+    assert.deepEqual(outcome, { kind: "harness-not-found", command: "claude" });
   });
 });
 

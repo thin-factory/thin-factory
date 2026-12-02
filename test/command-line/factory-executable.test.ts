@@ -20,6 +20,8 @@ const TEST_TIMEOUT_MILLISECONDS = 10_000;
 
 const CONFIG_INVALID_EXIT_CODE = 1;
 
+const HARNESS_NOT_FOUND_EXIT_CODE = 1;
+
 const CONFIG_WITH_WRONG_TYPE = "caps: { max_building: one }\n";
 
 const CONFIG_WITH_OWNER = "owners: [mohasarc]\n";
@@ -203,6 +205,16 @@ describe("bin/factory run", () => {
 
     assert.equal(outcome.exitCode, FAILING_EXIT_CODE);
     assert.match(outcome.stderr, /Invalid API key/);
+  });
+
+  it("names a Harness executable missing from PATH in one line", async () => {
+    const emptyDirectory = await mkdtemp(path.join(tmpdir(), "factory-empty-path-"));
+    const projectDirectory = await ConfiguredProject.withoutConfig();
+
+    const outcome = await FactoryExecutable.run(["run", "triage"], { workingDirectory: projectDirectory, environment: { PATH: emptyDirectory } });
+
+    assert.equal(outcome.exitCode, HARNESS_NOT_FOUND_EXIT_CODE);
+    assert.equal(outcome.stderr, "error: claude not found on PATH\n");
   });
 
   it("exits with 1 when the agent runs past the Project's agent_timeout_minutes", { timeout: TEST_TIMEOUT_MILLISECONDS }, async () => {
