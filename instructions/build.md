@@ -28,6 +28,7 @@ When the prompt has a "Fix Build" section, the Gate failed the PR named there, a
 1. Check out the existing remote branch as the local branch named under "Branch", for example with `git switch --create <branch> origin/<branch>`. Do not create it from the default branch.
 2. Run `work-to-prs` on that branch as "Do" says, with the Issue and the report under "Gate report" as its work description. Address every point of the report.
 3. Keep `origin/<branch>` an ancestor of the final head: add commits on top of it, and rewrite only commits this run added. The Factory pushes without force, so a rewritten branch fails the Build.
+   When the report says the PR conflicts with the default branch, merge the default branch into the branch and resolve the conflicts in that merge commit. Never rebase the branch: the Factory keeps it up to date by merging the default branch in, so a rebase would also fail the push.
 4. Write the Decision Brief for the whole PR as it now stands, not only for this run's commits. It replaces the PR description, and the Gate checks it again.
 5. Report the same branch in a `pull-request` result.
 
