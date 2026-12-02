@@ -24,3 +24,33 @@ describe("bin/factory", () => {
     assert.match(outcome.stdout, /^Usage: factory\b/m);
   });
 });
+
+describe("bin/factory route", () => {
+  it("prints the Step a routed schedule selects", async () => {
+    const outcome = await FactoryExecutable.run(["route", "schedule", "--schedule", "triage"]);
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event schedule (triage) → triage\n");
+  });
+
+  it("prints no route for a schedule no Route names", async () => {
+    const outcome = await FactoryExecutable.run(["route", "schedule", "--schedule", "nightly"]);
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event schedule (nightly) → no route\n");
+  });
+
+  it("rejects an event it cannot build yet, naming it", async () => {
+    const outcome = await FactoryExecutable.run(["route", "pr.comment", "--schedule", "triage"]);
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /pr\.comment/);
+  });
+
+  it("rejects a schedule event without --schedule", async () => {
+    const outcome = await FactoryExecutable.run(["route", "schedule"]);
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /--schedule/);
+  });
+});
