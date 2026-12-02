@@ -307,13 +307,17 @@ export class LinearTracker implements Tracker {
     });
   }
 
-  private async stateId(status: IssueStatus): Promise<string> {
+  private async workflowStates(): Promise<readonly { readonly id: string; readonly name: string }[]> {
     const data = await this.client.request(
       LinearTracker.WORKFLOW_STATES_QUERY,
       { teamKey: this.teamKey },
       LinearTracker.WORKFLOW_STATES_SCHEMA,
     );
-    const state = data.workflowStates.nodes.find((node) => node.name === status);
+    return data.workflowStates.nodes;
+  }
+
+  private async stateId(status: IssueStatus): Promise<string> {
+    const state = (await this.workflowStates()).find((node) => node.name === status);
     if (state === undefined) throw new MissingTrackerSetupError(this.teamKey, `workflow state named ${status}`);
     return state.id;
   }
