@@ -528,3 +528,53 @@ describe("GitHubCodeHost.readChecks", () => {
     );
   });
 });
+
+describe("GitHubCodeHost.readOwnerDecision", () => {
+  const pullRequestPath = `/repos/${REPOSITORY}/pulls/${String(PULL_REQUEST_NUMBER)}`;
+  const reviewsPath = `${pullRequestPath}/reviews`;
+  const sameRepository = { full_name: REPOSITORY };
+  const owners = ["mohasarc"];
+  const headSha = "head-sha-2";
+  const pullRequest = {
+    number: PULL_REQUEST_NUMBER,
+    html_url: PULL_REQUEST_URL,
+    state: "open",
+    merged: false,
+    body: "## Why\n",
+    head: { ref: BRANCH, sha: headSha, repo: sameRepository },
+    base: { repo: sameRepository },
+  };
+
+  function review(login: string, state: string, commitId: string) {
+    return { user: { login }, state, commit_id: commitId };
+  }
+
+  function codeHostWithReviews(reviews: readonly unknown[]): ScriptedGitHubReads {
+    return new ScriptedGitHubReads({ [pullRequestPath]: pullRequest, [reviewsPath]: reviews });
+  }
+
+  it("reads an Owner's approval of the PR's head as approve", async () => {
+    const gitHub = codeHostWithReviews([review("mohasarc", "APPROVED", headSha)]);
+
+    assert.deepEqual(await gitHub.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), { kind: "approve", headSha });
+    assert.deepEqual(gitHub.requestedPaths, [pullRequestPath, reviewsPath]);
+  });
+
+  it("ignores approvals by others than the Owners and approvals of an earlier head", async () => {
+    const gitHub = codeHostWithReviews([review("someone-else", "APPROVED", headSha), review("mohasarc", "APPROVED", "head-sha-1"), { user: null, state: "APPROVED", commit_id: headSha }]);
+
+    assert.equal(await gitHub.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), undefined);
+  });
+
+  it("follows the Owner's latest verdict on the head, so a later request for changes withdraws an approval", async () => {
+    const withdrawn = codeHostWithReviews([review("mohasarc", "APPROVED", headSha), review("mohasarc", "CHANGES_REQUESTED", headSha)]);
+    const renewed = codeHostWithReviews([review("mohasarc", "CHANGES_REQUESTED", headSha), review("mohasarc", "APPROVED", headSha), review("mohasarc", "COMMENTED", headSha)]);
+
+    assert.equal(await withdrawn.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), undefined);
+    assert.deepEqual(await renewed.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), { kind: "approve", headSha });
+  });
+
+  it("reads no decision without reviews", async () => {
+    assert.equal(await codeHostWithReviews([]).codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), undefined);
+  });
+});

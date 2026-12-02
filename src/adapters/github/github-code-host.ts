@@ -3,7 +3,17 @@ import { devNull, tmpdir } from "node:os";
 import path from "node:path";
 import type { Octokit } from "@octokit/rest";
 import { FactoryBranch } from "../../domain/factory-branch.ts";
-import type { BranchPush, CheckSummary, CodeHost, PullRequest, PullRequestDescription, PullRequestDraft, PullRequestReference, PullRequestState } from "../../ports/code-host.ts";
+import type {
+  BranchPush,
+  CheckSummary,
+  CodeHost,
+  OwnerDecision,
+  PullRequest,
+  PullRequestDescription,
+  PullRequestDraft,
+  PullRequestReference,
+  PullRequestState,
+} from "../../ports/code-host.ts";
 import type { ProcessRunner } from "../../process/process-runner.ts";
 
 export interface GitHubCodeHostOptions {
@@ -33,6 +43,12 @@ interface RepositoryName {
   readonly full_name: string;
 }
 
+interface Review {
+  readonly user: { readonly login: string } | null;
+  readonly state: string;
+  readonly commit_id: string | null;
+}
+
 interface PullRequestData {
   readonly number: number;
   readonly html_url: string;
@@ -56,6 +72,10 @@ export class GitHubCodeHost implements CodeHost {
   private static readonly PASSING_CONCLUSIONS: readonly string[] = ["success", "neutral", "skipped"];
 
   private static readonly PAGE_SIZE = 100;
+
+  private static readonly APPROVED_REVIEW_STATE = "APPROVED";
+
+  private static readonly DECISIVE_REVIEW_STATES: readonly string[] = [GitHubCodeHost.APPROVED_REVIEW_STATE, "CHANGES_REQUESTED"];
 
   private static readonly SUCCESS_EXIT_CODE = 0;
 
@@ -139,6 +159,25 @@ export class GitHubCodeHost implements CodeHost {
       per_page: GitHubCodeHost.PAGE_SIZE,
     });
     return GitHubCodeHost.checkSummaryOf(data.workflow_runs, headSha, ciWorkflow);
+  }
+
+  async readOwnerDecision(pullRequestNumber: number, owners: readonly string[]): Promise<OwnerDecision | undefined> {
+    const { headSha } = await this.readPullRequest(pullRequestNumber);
+    const reviews = await this.octokit.paginate(this.octokit.rest.pulls.listReviews, {
+      ...this.coordinates,
+      pull_number: pullRequestNumber,
+      per_page: GitHubCodeHost.PAGE_SIZE,
+    });
+    const latestOwnerVerdict = reviews.filter((review) => GitHubCodeHost.isOwnerVerdictOn(review, headSha, owners)).at(-1);
+    if (latestOwnerVerdict?.state !== GitHubCodeHost.APPROVED_REVIEW_STATE) return undefined;
+    return { kind: "approve", headSha };
+  }
+
+  private static isOwnerVerdictOn(review: Review, headSha: string, owners: readonly string[]): boolean {
+    const isByOwner = review.user !== null && owners.includes(review.user.login);
+    const isOnHead = review.commit_id === headSha;
+    const isVerdict = GitHubCodeHost.DECISIVE_REVIEW_STATES.includes(review.state);
+    return isByOwner && isOnHead && isVerdict;
   }
 
   private async activeWorkflowId(ciWorkflow: string): Promise<number> {

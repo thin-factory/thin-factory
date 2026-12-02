@@ -32,6 +32,8 @@ export interface CheckSummary {
   readonly summary: string;
 }
 
+export type OwnerDecision = { readonly kind: "approve"; readonly headSha: string };
+
 export interface CodeHost {
   openPullRequest(draft: PullRequestDraft): Promise<PullRequestReference>;
   readPullRequest(pullRequestNumber: number): Promise<PullRequest>;
@@ -40,4 +42,5 @@ export interface CodeHost {
   updatePullRequest(pullRequestNumber: number, description: PullRequestDescription): Promise<void>;
   closePullRequest(pullRequestNumber: number): Promise<void>;
   readChecks(headSha: string, ciWorkflow: string): Promise<CheckSummary>;
+  readOwnerDecision(pullRequestNumber: number, owners: readonly string[]): Promise<OwnerDecision | undefined>;
 }

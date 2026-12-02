@@ -1,5 +1,14 @@
 import { FactoryBranch } from "../../src/domain/factory-branch.ts";
-import type { BranchPush, CheckSummary, CodeHost, PullRequest, PullRequestDescription, PullRequestDraft, PullRequestReference } from "../../src/ports/code-host.ts";
+import type {
+  BranchPush,
+  CheckSummary,
+  CodeHost,
+  OwnerDecision,
+  PullRequest,
+  PullRequestDescription,
+  PullRequestDraft,
+  PullRequestReference,
+} from "../../src/ports/code-host.ts";
 
 export interface CheckRead {
   readonly headSha: string;
@@ -10,6 +19,12 @@ export interface PullRequestUpdate extends PullRequestDescription {
   readonly pullRequestNumber: number;
 }
 
+interface Approval {
+  readonly pullRequestNumber: number;
+  readonly login: string;
+  readonly headSha: string;
+}
+
 export class FakeCodeHost implements CodeHost {
   readonly openedPullRequests: PullRequestDraft[] = [];
   readonly checkReads: CheckRead[] = [];
@@ -18,6 +33,7 @@ export class FakeCodeHost implements CodeHost {
   readonly closedPullRequests: number[] = [];
   private readonly pullRequests = new Map<number, PullRequest>();
   private readonly checks = new Map<string, CheckSummary>();
+  private readonly approvals: Approval[] = [];
 
   openPullRequest(draft: PullRequestDraft): Promise<PullRequestReference> {
     this.openedPullRequests.push(draft);
@@ -76,5 +92,17 @@ export class FakeCodeHost implements CodeHost {
   readChecks(headSha: string, ciWorkflow: string): Promise<CheckSummary> {
     this.checkReads.push({ headSha, ciWorkflow });
     return Promise.resolve(this.checks.get(headSha) ?? { state: "pending", summary: `The CI workflow ${ciWorkflow} has not run on ${headSha} yet.` });
+  }
+
+  async approve(pullRequestNumber: number, login: string): Promise<void> {
+    const { headSha } = await this.readPullRequest(pullRequestNumber);
+    this.approvals.push({ pullRequestNumber, login, headSha });
+  }
+
+  async readOwnerDecision(pullRequestNumber: number, owners: readonly string[]): Promise<OwnerDecision | undefined> {
+    const { headSha } = await this.readPullRequest(pullRequestNumber);
+    const isOwnerApprovalOfHead = (approval: Approval) => approval.pullRequestNumber === pullRequestNumber && approval.headSha === headSha && owners.includes(approval.login);
+    if (!this.approvals.some(isOwnerApprovalOfHead)) return undefined;
+    return { kind: "approve", headSha };
   }
 }
