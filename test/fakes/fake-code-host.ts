@@ -1,5 +1,5 @@
 import { FactoryBranch } from "../../src/domain/factory-branch.ts";
-import type { CheckSummary, CodeHost, PullRequest, PullRequestDraft, PullRequestReference } from "../../src/ports/code-host.ts";
+import type { BranchPush, CheckSummary, CodeHost, PullRequest, PullRequestDraft, PullRequestReference } from "../../src/ports/code-host.ts";
 
 export interface CheckRead {
   readonly headSha: string;
@@ -9,6 +9,7 @@ export interface CheckRead {
 export class FakeCodeHost implements CodeHost {
   readonly openedPullRequests: PullRequestDraft[] = [];
   readonly checkReads: CheckRead[] = [];
+  readonly pushedBranches: BranchPush[] = [];
   private readonly pullRequests = new Map<number, PullRequest>();
   private readonly checks = new Map<string, CheckSummary>();
 
@@ -39,6 +40,15 @@ export class FakeCodeHost implements CodeHost {
     return Promise.resolve(
       pullRequests.filter((pullRequest) => pullRequest.state === "open" && !pullRequest.fromFork && FactoryBranch.issueIdentifier(pullRequest.branch) !== undefined),
     );
+  }
+
+  pushPullRequestBranch(branchPush: BranchPush): Promise<void> {
+    this.pushedBranches.push(branchPush);
+    const pullRequest = [...this.pullRequests.values()].find((candidate) => candidate.branch === branchPush.branch && candidate.state === "open");
+    if (pullRequest === undefined) return Promise.reject(new Error(`FakeCodeHost has no open PR on ${branchPush.branch}`));
+    const headSha = `head-of-${branchPush.branch}-push-${String(this.pushedBranches.length)}`;
+    this.pullRequests.set(pullRequest.number, { ...pullRequest, headSha });
+    return Promise.resolve();
   }
 
   readChecks(headSha: string, ciWorkflow: string): Promise<CheckSummary> {

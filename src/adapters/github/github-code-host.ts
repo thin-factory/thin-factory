@@ -82,6 +82,10 @@ export class GitHubCodeHost implements CodeHost {
     return { number: pullRequest.data.number, url: pullRequest.data.html_url };
   }
 
+  async pushPullRequestBranch(branchPush: BranchPush): Promise<void> {
+    await this.push(branchPush);
+  }
+
   async readPullRequest(pullRequestNumber: number): Promise<PullRequest> {
     const { data } = await this.octokit.rest.pulls.get({ ...this.coordinates, pull_number: pullRequestNumber });
     return GitHubCodeHost.pullRequestOf(data, data.merged);
