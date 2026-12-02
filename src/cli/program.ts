@@ -1,8 +1,10 @@
-import { Command, Option } from "commander";
+import { Command, InvalidArgumentError, Option } from "commander";
 import type { AgentBuildReport } from "../steps/build-agent.ts";
 import type { BuildFinishOutcome, BuildStartOutcome } from "../steps/build-step.ts";
+import type { GateStartOutcome } from "../steps/gate-step.ts";
 import type { BuildHandoff } from "./build-handoff.ts";
 import { StartedBuildFile } from "./started-build-file.ts";
+import { StartedGateFile } from "./started-gate-file.ts";
 import type { CompositionRoot } from "./composition-root.ts";
 
 interface StartedBuildOptions {
@@ -20,16 +22,51 @@ interface FinishOptions extends HandoffOptions {
   readonly agentJobResult: AgentJobResult;
 }
 
+interface GateStartOptions {
+  readonly pullRequest: number;
+  readonly startedGate: string;
+}
+
 type BuildCompositionRoot = Pick<CompositionRoot, "buildStep" | "buildAgent" | "buildHandoff">;
+type GateCompositionRoot = Pick<CompositionRoot, "gateStep">;
 
 export class FactoryProgram {
   private static readonly STARTED_BUILD_OPTION = "--started-build <path>";
   private static readonly HANDOFF_OPTION = "--handoff <directory>";
+  private static readonly STARTED_GATE_OPTION = "--started-gate <path>";
+  private static readonly PULL_REQUEST_NUMBER_PATTERN = /^[1-9]\d*$/;
 
-  static create(compositionRoot: BuildCompositionRoot): Command {
+  static create(compositionRoot: BuildCompositionRoot & GateCompositionRoot): Command {
     const program = new Command("factory").description("Run the Factory's Main Loop steps for this Project.");
     FactoryProgram.addBuildCommand(program, compositionRoot);
+    FactoryProgram.addGateCommand(program, compositionRoot);
     return program;
+  }
+
+  private static addGateCommand(program: Command, compositionRoot: GateCompositionRoot): void {
+    const gate = program.command("gate").description("Gate a Factory PR on its checks and the Reviewability Check, in three jobs.");
+    gate
+      .command("start")
+      .description("Fail the Gate on failed checks, or record the started Gate for the Reviewability Check. Needs the Provider secrets.")
+      .requiredOption("--pull-request <number>", "number of the PR to gate", (value: string) => FactoryProgram.pullRequestNumber(value))
+      .requiredOption(FactoryProgram.STARTED_GATE_OPTION, "file to record the started Gate in")
+      .action(async (options: GateStartOptions) => {
+        const outcome = await (await compositionRoot.gateStep()).start(options.pullRequest);
+        if (outcome.kind === "started") await StartedGateFile.write(options.startedGate, outcome.startedGate);
+        FactoryProgram.write(program, FactoryProgram.describeGateStart(options.pullRequest, outcome));
+      });
+  }
+
+  private static pullRequestNumber(value: string): number {
+    if (!FactoryProgram.PULL_REQUEST_NUMBER_PATTERN.test(value)) throw new InvalidArgumentError("Not a PR number.");
+    return Number(value);
+  }
+
+  private static describeGateStart(pullRequestNumber: number, outcome: GateStartOutcome): string {
+    if (outcome.kind === "ignored") return `Gate ignored PR #${String(pullRequestNumber)}: ${outcome.reason}`;
+    if (outcome.kind === "failed") return `Gate failed ${outcome.issue.identifier} on its checks; returned it to Ready`;
+    const { issue, headSha } = outcome.startedGate;
+    return `Started the Gate of ${issue.identifier} on PR #${String(pullRequestNumber)} at ${headSha}`;
   }
 
   private static addBuildCommand(program: Command, compositionRoot: BuildCompositionRoot): void {
