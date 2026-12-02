@@ -29,6 +29,7 @@ const TICK_TIMES = [
 const NEXT_DAY_TICK_TIMES = [...TICK_TIMES, "2026-12-02T13:00:00.000Z", "2026-12-03T08:00:00.000Z"];
 const REIMPLEMENT_TICK_TIMES = [...TICK_TIMES, "2026-12-02T13:00:00.000Z", "2026-12-02T14:00:00.000Z", "2026-12-03T08:00:00.000Z", "2026-12-03T09:00:00.000Z"];
 const REIMPLEMENT_NOTE = "Store kudos per page, not globally.";
+const REJECT_REASON = "Kudos belong in the guestbook instead.";
 const REVIEWABILITY_FAIL_REPORT = "The PR description has no before and after.";
 const CI_FAIL_REPORT = "The CI workflow CI failed.";
 const OWNER = "mohasarc";
@@ -379,6 +380,29 @@ describe("Main Loop on fakes", () => {
     assert.deepEqual(decision, { kind: "merge-recorded", issue: { ...issue, status: "In Review" } });
     assert.equal(loop.tracker.issue(issue.id).status, "Done");
     assert.deepEqual(await loop.tracker.listIssues("In Review"), []);
+  });
+
+  it("cancels the Issue of a PR the Owner rejected with /reject after its Gate passed, and ignores the close that follows", async () => {
+    const issue = MainLoop.readyIssue("FAC-1", 1);
+    const loop = await MainLoop.create([issue]);
+    await loop.build();
+    await loop.passChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityPass());
+
+    await loop.codeHost.requestReject(1, OWNER, REJECT_REASON);
+    const decision = await loop.ownerDecision(1);
+    const closeEventDecision = await loop.ownerDecision(1);
+
+    assert.deepEqual(decision, { kind: "rejected", issue: { ...issue, status: "In Review" } });
+    assert.deepEqual(closeEventDecision, { kind: "no-decision" });
+    assert.equal((await loop.codeHost.readPullRequest(1)).state, "closed");
+    assert.equal(loop.tracker.issue(issue.id).status, "Canceled");
+    const runComments = loop.tracker.comments.filter((comment) => RunComment.parse(comment.body) !== undefined);
+    assert.deepEqual(
+      runComments.map((comment) => RunComment.parse(comment.body)?.step),
+      ["build", "gate", "owner-decision"],
+    );
+    assert.ok(runComments.at(-1)?.body.includes(REJECT_REASON));
   });
 
   it("rebuilds a PR the Owner sent back with /reimplement from Ready, with the note in the prompt and the Gate rounds reset", async () => {
