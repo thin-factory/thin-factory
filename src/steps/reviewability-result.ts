@@ -5,7 +5,7 @@ import { HarnessJsonBlock } from "./harness-json-block.ts";
 export type ReviewabilityResult = { readonly verdict: "pass" } | { readonly verdict: "fail"; readonly report: string };
 
 export class ReviewabilityResultParser {
-  private static readonly SCHEMA: z.ZodType<ReviewabilityResult> = z.discriminatedUnion("verdict", [
+  static readonly SCHEMA: z.ZodType<ReviewabilityResult> = z.discriminatedUnion("verdict", [
     z.object({ verdict: z.literal("pass") }),
     z.object({ verdict: z.literal("fail"), report: z.string().min(1) }),
   ]);
