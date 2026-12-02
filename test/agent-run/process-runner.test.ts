@@ -28,3 +28,29 @@ describe("ProcessRunner.run exit codes", () => {
     assert.equal(outcome.exitCode, SIGNALLED_EXIT_CODE);
   });
 });
+
+describe("ProcessRunner.run input", () => {
+  it("writes the input to the process's stdin", async () => {
+    const outcome = await new ProcessRunner().run({
+      command: process.execPath,
+      args: ["-e", "process.stdin.pipe(process.stdout);"],
+      workingDirectory: tmpdir(),
+      input: "Triage the Backlog.",
+    });
+
+    assert.equal(outcome.stdout, "Triage the Backlog.");
+  });
+
+  it("reports the exit code when the process exits without reading its input", async () => {
+    const unreadInputLength = 4_000_000;
+
+    const outcome = await new ProcessRunner().run({
+      command: process.execPath,
+      args: ["-e", `process.exit(${String(FAILING_EXIT_CODE)});`],
+      workingDirectory: tmpdir(),
+      input: "x".repeat(unreadInputLength),
+    });
+
+    assert.equal(outcome.exitCode, FAILING_EXIT_CODE);
+  });
+});
