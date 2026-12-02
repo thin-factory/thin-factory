@@ -4,7 +4,7 @@ import { PickGuard, type PickCandidate } from "../../src/guards/pick-guard.ts";
 
 class PickCandidates {
   static ready(identifier: string, changes: Partial<PickCandidate> = {}): PickCandidate {
-    return { identifier, issueId: `id-${identifier}`, statusName: "Ready", ...changes };
+    return { identifier, issueId: `id-${identifier}`, statusName: "Ready", labelNames: [], ...changes };
   }
 }
 
@@ -39,5 +39,14 @@ describe("PickGuard.firstEligible", () => {
     const result = PickGuard.firstEligible([building, ready]);
 
     assert.deepEqual(result, { kind: "picked", candidate: ready, rejections: [{ identifier: "KUD-3", reason: "not ready (Building)" }] });
+  });
+
+  it("rejects a Held Issue and picks the next", () => {
+    const held = PickCandidates.ready("KUD-3", { labelNames: ["type:feature", "owner-held"] });
+    const ready = PickCandidates.ready("KUD-5", { labelNames: ["type:feature"] });
+
+    const result = PickGuard.firstEligible([held, ready]);
+
+    assert.deepEqual(result, { kind: "picked", candidate: ready, rejections: [{ identifier: "KUD-3", reason: "held" }] });
   });
 });
