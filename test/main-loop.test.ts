@@ -12,6 +12,7 @@ import { ProcessRunner } from "../src/process/process-runner.ts";
 import { BuildAgent } from "../src/steps/build-agent.ts";
 import { BuildStep, type BuildFinishOutcome, type BuildStartOutcome } from "../src/steps/build-step.ts";
 import { GateStep, type GateFinishOutcome, type GateStartOutcome } from "../src/steps/gate-step.ts";
+import { OwnerDecisionStep, type OwnerDecisionStepOutcome } from "../src/steps/owner-decision-step.ts";
 import { ReviewabilityAgent } from "../src/steps/reviewability-agent.ts";
 import { FakeCodeHost } from "./fakes/fake-code-host.ts";
 import { FakeHarness } from "./fakes/fake-harness.ts";
@@ -28,6 +29,7 @@ const TICK_TIMES = [
 const NEXT_DAY_TICK_TIMES = [...TICK_TIMES, "2026-12-02T13:00:00.000Z", "2026-12-03T08:00:00.000Z"];
 const REVIEWABILITY_FAIL_REPORT = "The PR description has no before and after.";
 const CI_FAIL_REPORT = "The CI workflow CI failed.";
+const OWNER = "mohasarc";
 
 class MainLoop {
   readonly tracker: FakeTracker;
@@ -82,6 +84,11 @@ class MainLoop {
     if (startOutcome.kind !== "started") return startOutcome;
     const agent = new ReviewabilityAgent(new FakeHarness([reviewabilityResult]), { projectDirectory: this.projectDirectory, pullRequestDirectory: this.projectDirectory });
     return step.finish(startOutcome.startedGate, await agent.run(startOutcome.startedGate));
+  }
+
+  async ownerDecision(pullRequestNumber: number): Promise<OwnerDecisionStepOutcome> {
+    const step = new OwnerDecisionStep({ tracker: this.tracker, codeHost: this.codeHost }, { now: this.tick(), caps: DEFAULT_CAPS, owners: [OWNER] });
+    return step.run(pullRequestNumber);
   }
 
   passChecksOf(issue: Issue): void {
@@ -330,6 +337,29 @@ describe("Main Loop on fakes", () => {
     assert.deepEqual(
       loop.codeHost.openedPullRequests.map((draft) => draft.branch),
       ["factory/FAC-1", "factory/FAC-2"],
+    );
+  });
+
+  it("merges a PR the Owner approved after its Gate passed and sets the Issue to Done", async () => {
+    const issue = MainLoop.readyIssue("FAC-1", 1);
+    const loop = await MainLoop.create([issue]);
+    await loop.build();
+    await loop.passChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityPass());
+
+    await loop.codeHost.approve(1, OWNER);
+    const decision = await loop.ownerDecision(1);
+
+    assert.deepEqual(decision, { kind: "merged", issue: { ...issue, status: "In Review" } });
+    assert.equal((await loop.codeHost.readPullRequest(1)).state, "merged");
+    assert.equal(loop.tracker.issue(issue.id).status, "Done");
+    assert.deepEqual(
+      loop.tracker.comments.map((comment) => [RunComment.parse(comment.body)?.step, RunComment.parse(comment.body)?.result]),
+      [
+        ["build", "succeeded"],
+        ["gate", "succeeded"],
+        ["owner-decision", "succeeded"],
+      ],
     );
   });
 });
