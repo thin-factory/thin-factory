@@ -43,6 +43,9 @@ High-level shape agreed in the first design session. Deferred details live in `T
 - Missing checks/CI/deploy/preview → filed as `self-healing` Issues; until they exist the Gate is the Reviewability Check alone.
 - Baseline check policy shipped by the Factory: strict types, no lint suppressions, tests for behaviour changes.
 
+## Known limits
+- What the MVP does not handle yet, and what has run only against fakes: `docs/known-limits.md`.
+
 ## Pilots
 1. Kudospage rebuilt greenfield in a new repo (v1 stays live until replaced). QRs That Last next.
 2. The Factory building itself.
