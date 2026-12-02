@@ -6,6 +6,7 @@ import { FACTORY_EVENT_KINDS, STEP_NAMES, type FactoryEventKind, type StepName }
 export interface RouteFilters {
   readonly schedule?: string;
   readonly step?: StepName;
+  readonly pullRequestBranch?: string;
 }
 
 export interface Route {
@@ -17,14 +18,17 @@ export interface Route {
 export class RouteTable {
   private static readonly DEFAULT_TABLE_FILE = new URL("./default-route-table.yml", import.meta.url);
 
+  private static readonly FILTER_KEYS_SCHEMA = z.strictObject({
+    schedule: z.string().exactOptional(),
+    step: z.enum(STEP_NAMES).exactOptional(),
+    "pr.branch": z.string().exactOptional(),
+  });
+
   static readonly SCHEMA: z.ZodType<RouteTable> = z.array(
     z.strictObject({
       on: z.enum(FACTORY_EVENT_KINDS),
       step: z.enum(STEP_NAMES),
-      when: z.strictObject({
-        schedule: z.string().exactOptional(),
-        step: z.enum(STEP_NAMES).exactOptional(),
-      }).prefault({}),
+      when: RouteTable.FILTER_KEYS_SCHEMA.prefault({}).transform((when) => RouteTable.filtersOf(when)),
     }),
   ).transform((routes) => new RouteTable(routes));
 
@@ -40,5 +44,11 @@ export class RouteTable {
 
   static parse(yamlText: string): RouteTable {
     return RouteTable.SCHEMA.parse(parseYaml(yamlText));
+  }
+
+  private static filtersOf(when: z.output<typeof RouteTable.FILTER_KEYS_SCHEMA>): RouteFilters {
+    const { "pr.branch": pullRequestBranch, ...sameNamedFilters } = when;
+    if (pullRequestBranch === undefined) return sameNamedFilters;
+    return { ...sameNamedFilters, pullRequestBranch };
   }
 }

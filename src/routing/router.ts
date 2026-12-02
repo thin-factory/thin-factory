@@ -47,6 +47,8 @@ export class RoutingDecision {
 }
 
 export class Router {
+  private static readonly BRANCH_GLOB_WILDCARD = "*";
+
   private readonly routeTable: RouteTable;
 
   constructor(routeTable: RouteTable) {
@@ -63,6 +65,15 @@ export class Router {
     const isSameKind = route.on === event.kind;
     const scheduleMatches = route.when.schedule === undefined || (event.kind === "schedule" && route.when.schedule === event.schedule);
     const stepMatches = route.when.step === undefined || (event.kind === "dispatch" && route.when.step === event.step);
-    return isSameKind && scheduleMatches && stepMatches;
+    const branchMatches = route.when.pullRequestBranch === undefined || Router.branchMatches(route.when.pullRequestBranch, event);
+    return isSameKind && scheduleMatches && stepMatches && branchMatches;
+  }
+
+  private static branchMatches(branchPattern: string, event: FactoryEvent): boolean {
+    if (!("pullRequest" in event)) return false;
+    const branch = event.pullRequest.branch;
+    if (!branchPattern.endsWith(Router.BRANCH_GLOB_WILDCARD)) return branch === branchPattern;
+    const branchPrefix = branchPattern.slice(0, -Router.BRANCH_GLOB_WILDCARD.length);
+    return branch.startsWith(branchPrefix) && branch.length > branchPrefix.length;
   }
 }

@@ -259,6 +259,9 @@
                   "gate",
                   "owner-decision"
                 ]
+              },
+              "pr.branch": {
+                "type": "string"
               }
             },
             "additionalProperties": false
