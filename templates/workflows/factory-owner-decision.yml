@@ -1,10 +1,10 @@
 # Secrets setup (ADR 0003), as in factory-build.yml:
 # - Put LINEAR_API_KEY and FACTORY_GITHUB_TOKEN in the GitHub Environment "factory", limited to the default branch.
-# - FACTORY_GITHUB_TOKEN merges and comments on PRs, so it needs pull request and contents write access.
+# - FACTORY_GITHUB_TOKEN merges, closes and comments on PRs and deletes the branch of a PR sent back with /reimplement, so it needs pull request and contents write access.
 # - List the Owners' GitHub logins under owners in .factory/config.json; reviews and comments by anyone else are ignored.
 # Triggers:
 # - A submitted review reaches this workflow through factory-owner-review.yml, its secretless relay.
-# - PR comments that start with "/" and closed PRs run it directly.
+# - PR comments that start with "/", such as an Owner's "/reimplement <note>", and closed PRs run it directly.
 # - Every trigger runs in the default branch's context. The job never checks out or runs PR code.
 name: Factory Owner Decision
 
