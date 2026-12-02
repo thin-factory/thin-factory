@@ -43,16 +43,16 @@ const STARTED_GATE: StartedGate = {
 const CI_WORKFLOW = "CI";
 
 class GateScenarios {
-  static create(pullRequest: PullRequest = PULL_REQUEST) {
-    return GateScenarios.withEnvironment(pullRequest, { runLink: RUN_LINK, now: () => STARTED_AT, caps: DEFAULT_CAPS, ciWorkflow: CI_WORKFLOW });
+  static create(pullRequest: PullRequest = PULL_REQUEST, issue: Issue = IN_REVIEW_ISSUE) {
+    return GateScenarios.withEnvironment(pullRequest, issue, { runLink: RUN_LINK, now: () => STARTED_AT, caps: DEFAULT_CAPS, ciWorkflow: CI_WORKFLOW });
   }
 
   static withoutCiWorkflow() {
-    return GateScenarios.withEnvironment(PULL_REQUEST, { runLink: RUN_LINK, now: () => STARTED_AT, caps: DEFAULT_CAPS });
+    return GateScenarios.withEnvironment(PULL_REQUEST, IN_REVIEW_ISSUE, { runLink: RUN_LINK, now: () => STARTED_AT, caps: DEFAULT_CAPS });
   }
 
-  private static withEnvironment(pullRequest: PullRequest, environment: GateEnvironment) {
-    const tracker = new FakeTracker([IN_REVIEW_ISSUE]);
+  private static withEnvironment(pullRequest: PullRequest, issue: Issue, environment: GateEnvironment) {
+    const tracker = new FakeTracker([issue]);
     const codeHost = new FakeCodeHost();
     codeHost.addPullRequest(pullRequest);
     const step = new GateStep({ tracker, codeHost }, environment);
@@ -126,6 +126,31 @@ describe("GateStep.start", () => {
       assert.deepEqual(tracker.comments, []);
     });
   }
+
+  for (const status of ["Ready", "Building", "Done", "Canceled"] as const) {
+    it(`ignores a PR whose Issue is ${status} instead of In Review`, async () => {
+      const { tracker, codeHost, step } = GateScenarios.create(PULL_REQUEST, { ...IN_REVIEW_ISSUE, status });
+      codeHost.setChecks(HEAD_SHA, { state: "failed", summary: "The CI workflow CI failed." });
+
+      const outcome = await step.start(PULL_REQUEST.number);
+
+      assert.deepEqual(outcome, { kind: "ignored", reason: "issue-not-in-review" });
+      assert.deepEqual(tracker.statusChanges, []);
+      assert.deepEqual(tracker.comments, []);
+    });
+  }
+
+  it("records one failure when the Gate starts twice on the same failed head SHA", async () => {
+    const { tracker, codeHost, step } = GateScenarios.create();
+    codeHost.setChecks(HEAD_SHA, { state: "failed", summary: "The CI workflow CI failed." });
+
+    await step.start(PULL_REQUEST.number);
+    const secondOutcome = await step.start(PULL_REQUEST.number);
+
+    assert.deepEqual(secondOutcome, { kind: "ignored", reason: "issue-not-in-review" });
+    assert.equal(tracker.comments.length, 1);
+    assert.deepEqual(tracker.statusChanges, [{ issueId: IN_REVIEW_ISSUE.id, status: "Ready" }]);
+  });
 
   it("ignores a PR whose CI checks are still pending", async () => {
     const { tracker, codeHost, step } = GateScenarios.create();
