@@ -18,7 +18,7 @@ Verification, the same steps CI runs (Node 24, pnpm 12):
 pnpm install --frozen-lockfile && pnpm typecheck && pnpm lint && pnpm test
 ```
 
-- `node bin/factory route schedule --schedule <name>`: dry run, prints which Steps the event selects.
+- `node bin/factory route <event> [--schedule, --step, --branch, --author, --actor, --state, --conclusion]`: dry run, prints which Steps the event selects. Each event kind needs the options for its fields (`--help` lists them), e.g. `route pr.comment --branch factory/KUD-42 --actor mohasarc`.
 - `node <factory>/bin/factory run triage`, from a Project root: dispatches Triage and runs its agent on Claude Code (`claude` on `PATH`). Exits with the agent's exit code.
 - Both read `.factory/config.yml` from the current directory. An invalid config exits 1, naming the bad key, and runs nothing.
 - `pnpm schema`: regenerates `schema/project-config.schema.json` after a config schema change. A test fails until it is regenerated.

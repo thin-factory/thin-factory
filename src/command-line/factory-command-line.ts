@@ -1,19 +1,16 @@
 import { fileURLToPath } from "node:url";
-import { Argument, Command, CommanderError } from "commander";
+import { Argument, Command, CommanderError, Option } from "commander";
 import { AgentRunner, type AgentRunOutcome } from "../agent-run/agent-runner.ts";
 import { ProcessRunner } from "../agent-run/process-runner.ts";
+import { LocalEntry, type LocalEventOptions } from "../entries/local-entry.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
 import { ProjectConfigLoader } from "../project-config/project-config-loader.ts";
-import type { DispatchEvent, StepName } from "../routing/factory-event.ts";
+import { FACTORY_EVENT_KINDS, STEP_NAMES, type DispatchEvent, type FactoryEvent, type FactoryEventKind, type StepName } from "../routing/factory-event.ts";
 import { Router, type RoleDirectory } from "../routing/router.ts";
 import { StepRunner } from "../step-run/step-runner.ts";
 
 export interface CommandLineOutput {
   write(text: string): void;
-}
-
-interface RouteOptions {
-  readonly schedule: string;
 }
 
 export class FactoryCommandLine {
@@ -22,8 +19,6 @@ export class FactoryCommandLine {
   private static readonly TIMED_OUT_EXIT_CODE = 1;
 
   private static readonly CONFIG_INVALID_EXIT_CODE = 1;
-
-  private static readonly ROUTABLE_EVENT_KINDS = ["schedule"];
 
   private static readonly RUNNABLE_STEPS: readonly StepName[] = ["triage"];
 
@@ -52,10 +47,17 @@ export class FactoryCommandLine {
     program
       .command("route")
       .description("print which Steps an event selects, without running them")
-      .addArgument(new Argument("<event>", "Factory Event kind").choices(FactoryCommandLine.ROUTABLE_EVENT_KINDS))
-      .requiredOption("--schedule <name>", "the schedule that fired")
-      .action(async (_eventKind: string, options: RouteOptions, command: Command) => {
-        this.printRoute(options, await FactoryCommandLine.projectConfig(command));
+      .addArgument(new Argument("<event>", "Factory Event kind").choices(FACTORY_EVENT_KINDS))
+      .option("--schedule <name>", "the schedule that fired (schedule)")
+      .addOption(new Option("--step <step>", "the Step asked for (dispatch)").choices(STEP_NAMES))
+      .option("--branch <branch>", "the PR head branch (pr.*, checks.completed)")
+      .option("--author <login>", "the PR author (pr.opened, pr.merged)")
+      .option("--actor <login>", "who acted (pr.opened, pr.review, pr.comment, pr.closed)")
+      .option("--state <state>", "the review state (pr.review)")
+      .option("--conclusion <conclusion>", "the checks conclusion (checks.completed)")
+      .action(async (eventKind: FactoryEventKind, options: LocalEventOptions, command: Command) => {
+        const event = FactoryCommandLine.localEventOf(eventKind, options, command);
+        this.printRoute(event, await FactoryCommandLine.projectConfig(command));
       });
     program
       .command("run")
@@ -67,8 +69,8 @@ export class FactoryCommandLine {
     return program;
   }
 
-  private printRoute(options: RouteOptions, config: ProjectConfig): void {
-    const decision = new Router(config.routeTable, FactoryCommandLine.roleDirectoryOf(config)).select({ kind: "schedule", schedule: options.schedule });
+  private printRoute(event: FactoryEvent, config: ProjectConfig): void {
+    const decision = new Router(config.routeTable, FactoryCommandLine.roleDirectoryOf(config)).select(event);
     this.output.write(`${decision.describe()}\n`);
   }
 
@@ -84,6 +86,12 @@ export class FactoryCommandLine {
     }
     const firstFailedExitCode = exitCodes.find((exitCode) => exitCode !== FactoryCommandLine.SUCCESS_EXIT_CODE);
     if (firstFailedExitCode !== undefined) throw new CommanderError(firstFailedExitCode, "factory.stepFailed", `${step} failed`);
+  }
+
+  private static localEventOf(eventKind: FactoryEventKind, options: LocalEventOptions, command: Command): FactoryEvent {
+    const result = LocalEntry.eventOf(eventKind, options);
+    if (result.built) return result.event;
+    command.error(`error: ${eventKind} needs ${result.missingOptions.join(", ")}`, { code: "factory.missingEventOption" });
   }
 
   private static async projectConfig(command: Command): Promise<ProjectConfig> {
