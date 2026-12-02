@@ -60,6 +60,7 @@ class ScriptedGitHub {
 
 class ScriptedGitHubReads {
   readonly requestedPaths: string[] = [];
+  readonly requestedUrls: URL[] = [];
   private readonly responses: ReadonlyMap<string, unknown>;
 
   constructor(responses: Readonly<Record<string, unknown>>) {
@@ -79,10 +80,17 @@ class ScriptedGitHubReads {
   private readonly fetch: typeof fetch = (input) => {
     const url = new URL(input instanceof Request ? input.url : input.toString());
     this.requestedPaths.push(url.pathname);
+    this.requestedUrls.push(url);
     const body = this.responses.get(url.pathname);
-    if (body === undefined) return Promise.resolve(Response.json({ message: `Not scripted: ${url.pathname}` }, { status: 404 }));
-    return Promise.resolve(Response.json(body));
+    if (body === undefined) return Promise.resolve(ScriptedGitHubReads.respond(url, { message: `Not scripted: ${url.pathname}` }, 404));
+    return Promise.resolve(ScriptedGitHubReads.respond(url, body, 200));
   };
+
+  private static respond(url: URL, body: unknown, status: number): Response {
+    const response = Response.json(body, { status });
+    Object.defineProperty(response, "url", { value: url.toString() });
+    return response;
+  }
 }
 
 describe("GitHubCodeHost.openPullRequest", () => {
@@ -255,5 +263,109 @@ describe("GitHubCodeHost.readPullRequest", () => {
     const closedPullRequest = await closed.codeHost().readPullRequest(PULL_REQUEST_NUMBER);
     assert.equal(closedPullRequest.state, "closed");
     assert.equal(closedPullRequest.body, "");
+  });
+});
+
+describe("GitHubCodeHost.readChecks", () => {
+  const headSha = "head-sha-1";
+  const workflowsPath = `/repos/${REPOSITORY}/actions/workflows`;
+  const ciRunsPath = `/repos/${REPOSITORY}/actions/workflows/11/runs`;
+  const checkRunsPath = `/repos/${REPOSITORY}/commits/${headSha}/check-runs`;
+  const previewWorkflow = { id: 12, name: "Preview", path: ".github/workflows/preview.yml", state: "active" };
+  const ciWorkflow = { id: 11, name: "CI", path: ".github/workflows/ci.yml", state: "active" };
+  const workflows = [previewWorkflow, ciWorkflow];
+
+  function ciRun(id: number, createdAt: string, status: string, conclusion: string | null) {
+    return { id, name: "CI", status, conclusion, created_at: createdAt, html_url: `https://github.com/${REPOSITORY}/actions/runs/${String(id)}` };
+  }
+
+  function scripted(ciRuns: readonly unknown[], repositoryWorkflows: readonly unknown[] = workflows): ScriptedGitHubReads {
+    const unrelatedCheckRuns = {
+      total_count: 2,
+      check_runs: [
+        { id: 1, name: "preview", status: "in_progress", conclusion: null },
+        { id: 2, name: "codeql", status: "completed", conclusion: "failure" },
+      ],
+    };
+    return new ScriptedGitHubReads({
+      [workflowsPath]: { total_count: repositoryWorkflows.length, workflows: repositoryWorkflows },
+      [ciRunsPath]: { total_count: ciRuns.length, workflow_runs: ciRuns },
+      [checkRunsPath]: unrelatedCheckRuns,
+    });
+  }
+
+  it("reads the CI workflow's runs on the head SHA and nothing else", async () => {
+    const gitHub = scripted([ciRun(101, "2026-12-02T09:00:00Z", "completed", "success")]);
+
+    const checks = await gitHub.codeHost().readChecks(headSha, "CI");
+
+    assert.equal(checks.state, "passed");
+    assert.deepEqual(gitHub.requestedPaths, [workflowsPath, ciRunsPath]);
+    assert.equal(gitHub.requestedUrls[1]?.searchParams.get("head_sha"), headSha);
+  });
+
+  it("reads them as failed when a CI run did not succeed, linking it", async () => {
+    const checks = await scripted([ciRun(101, "2026-12-02T09:00:00Z", "completed", "failure")]).codeHost().readChecks(headSha, "CI");
+
+    assert.equal(checks.state, "failed");
+    assert.match(checks.summary, /CI.*failure.*actions\/runs\/101/s);
+  });
+
+  it("reads them as pending while a CI run is not completed", async () => {
+    const checks = await scripted([ciRun(101, "2026-12-02T09:00:00Z", "in_progress", null)]).codeHost().readChecks(headSha, "CI");
+
+    assert.equal(checks.state, "pending");
+  });
+
+  it("reads them as pending while the CI workflow has not run on the head SHA", async () => {
+    const checks = await scripted([]).codeHost().readChecks(headSha, "CI");
+
+    assert.equal(checks.state, "pending");
+  });
+
+  it("reads them as failed when any CI run on the head SHA failed, even if a later one passed", async () => {
+    const runs = [ciRun(101, "2026-12-02T09:00:00Z", "completed", "failure"), ciRun(102, "2026-12-02T09:30:00Z", "completed", "success")];
+
+    const checks = await scripted(runs).codeHost().readChecks(headSha, "CI");
+
+    assert.equal(checks.state, "failed");
+    assert.match(checks.summary, /actions\/runs\/101/);
+  });
+
+  it("reads them as pending while any CI run is still running and none failed", async () => {
+    const runs = [ciRun(101, "2026-12-02T09:00:00Z", "completed", "success"), ciRun(102, "2026-12-02T09:30:00Z", "queued", null)];
+
+    const checks = await scripted(runs).codeHost().readChecks(headSha, "CI");
+
+    assert.equal(checks.state, "pending");
+  });
+
+  it("reads the runs of the active workflow, skipping deleted and disabled ones of the same name", async () => {
+    const retiredWorkflows = [
+      { id: 9, name: "CI", path: ".github/workflows/old-ci.yml", state: "deleted" },
+      { id: 10, name: "CI", path: ".github/workflows/ci-copy.yml", state: "disabled_manually" },
+    ];
+    const gitHub = scripted([ciRun(101, "2026-12-02T09:00:00Z", "completed", "success")], [...retiredWorkflows, ...workflows]);
+
+    const checks = await gitHub.codeHost().readChecks(headSha, "CI");
+
+    assert.equal(checks.state, "passed");
+    assert.deepEqual(gitHub.requestedPaths, [workflowsPath, ciRunsPath]);
+  });
+
+  it("rejects naming the CI workflow when the repository has no active workflow of that name", async () => {
+    const deletedCiWorkflow = { ...ciWorkflow, state: "deleted" };
+
+    await assert.rejects(scripted([]).codeHost().readChecks(headSha, "Tests"), /no active workflow named Tests/);
+    await assert.rejects(scripted([], [previewWorkflow, deletedCiWorkflow]).codeHost().readChecks(headSha, "CI"), /no active workflow named CI/);
+  });
+
+  it("rejects naming every path when several active workflows share the CI workflow's name", async () => {
+    const copiedCiWorkflow = { id: 13, name: "CI", path: ".github/workflows/checks.yml", state: "active" };
+
+    await assert.rejects(
+      scripted([], [...workflows, copiedCiWorkflow]).codeHost().readChecks(headSha, "CI"),
+      /several active workflows named CI.*ci\.yml.*checks\.yml/s,
+    );
   });
 });
