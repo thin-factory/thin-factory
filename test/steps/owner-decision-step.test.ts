@@ -336,3 +336,61 @@ describe("OwnerDecisionStep.run on /reject", () => {
     assert.deepEqual(tracker.statusChanges, []);
   });
 });
+
+describe("OwnerDecisionStep.run on a closed PR", () => {
+  it("cancels the Issue with no reason given when an Owner closed the PR without merging it", async () => {
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create();
+    await codeHost.closeAs(PULL_REQUEST.number, OWNER);
+
+    const outcome = await step.run(PULL_REQUEST.number);
+
+    assert.deepEqual(outcome, { kind: "rejected", issue: IN_REVIEW_ISSUE });
+    assert.deepEqual(codeHost.closedPullRequests, []);
+    assert.deepEqual(tracker.statusChanges, [{ issueId: IN_REVIEW_ISSUE.id, status: "Canceled" }]);
+    const [runComment, ...otherComments] = tracker.comments;
+    assert.deepEqual(otherComments, []);
+    assert.equal(RunComment.parse(runComment?.body ?? "")?.step, "owner-decision");
+    assert.match(runComment?.body ?? "", /No reason given/);
+  });
+
+  it("decides nothing when someone who is not an Owner closed the PR", async () => {
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create();
+    await codeHost.closeAs(PULL_REQUEST.number, "someone-else");
+
+    assert.deepEqual(await step.run(PULL_REQUEST.number), { kind: "no-decision" });
+    assert.deepEqual(tracker.statusChanges, []);
+    assert.deepEqual(tracker.comments, []);
+  });
+
+  it("decides nothing on a late event on an earlier closed PR, whatever it carries, while the Issue's newer PR is open, merged or Owner-closed", async () => {
+    const newerPullRequest: PullRequest = { ...PULL_REQUEST, number: 8, url: "https://code-host.test/pull/8", headSha: "head-sha-3" };
+    const earlierPullRequestHistories = [
+      async (codeHost: FakeCodeHost) => {
+        await codeHost.closeAs(PULL_REQUEST.number, OWNER);
+      },
+      async (codeHost: FakeCodeHost) => {
+        await codeHost.requestReimplement(PULL_REQUEST.number, OWNER, "Start over.");
+        await codeHost.closeAs(PULL_REQUEST.number, OWNER);
+      },
+    ];
+    const newerPullRequestEndings = [
+      { name: "open", end: () => Promise.resolve() },
+      { name: "merged", end: (codeHost: FakeCodeHost) => codeHost.mergePullRequest(newerPullRequest.number, newerPullRequest.headSha) },
+      { name: "Owner-closed", end: (codeHost: FakeCodeHost) => codeHost.closeAs(newerPullRequest.number, OWNER) },
+    ];
+
+    for (const earlierPullRequestHistory of earlierPullRequestHistories) {
+      for (const { name, end } of newerPullRequestEndings) {
+        const { tracker, codeHost, step } = OwnerDecisionScenarios.create();
+        await earlierPullRequestHistory(codeHost);
+        codeHost.addPullRequest(newerPullRequest);
+        await end(codeHost);
+
+        assert.deepEqual(await step.run(PULL_REQUEST.number), { kind: "no-decision" }, `with a newer ${name} PR`);
+        assert.deepEqual(tracker.statusChanges, []);
+        assert.deepEqual(tracker.comments, []);
+        assert.deepEqual(codeHost.deletedBranches, []);
+      }
+    }
+  });
+});
