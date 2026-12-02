@@ -22,7 +22,7 @@ High-level shape agreed in the first design session. Deferred details live in `T
 - Decision Brief: self-contained, brief; why, what changed in product terms, before/after (video preferred), how to check in <1 min. UI changes need before/after + preview link. Contract deferred.
 - Owner Decision on the Code Host: approve → Factory merges, Issue Done; `/reimplement <note>` → Ready, rebuilt from scratch; `/reject <reason>` → Canceled, reason recorded; plain close = reject without reason.
 - Every merge needs Owner approval; auto-merge scope widens as guardrails strengthen.
-- Main moves (incl. merged Owner PR) and a waiting PR conflicts → rebase + re-Gate.
+- Main moves (incl. merged Owner PR) → main is merged into each waiting PR (In Review or Ready), which is re-Gated. A PR that conflicts fails its Gate round and goes back to Ready for a fix Build that merges main in.
 - Owner PRs: optional Issue link (merge moves it to Done), skip Build and Reviewability Check; Project checks still run.
 - Done = merged. Deployment is the Project's CD.
 
