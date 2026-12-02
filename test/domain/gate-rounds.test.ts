@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { GateRounds } from "../../src/domain/gate-rounds.ts";
+import { GateRounds, MAX_GATE_ROUNDS } from "../../src/domain/gate-rounds.ts";
 import type { BuildOrigin, RunRecord, RunResult } from "../../src/domain/run-record.ts";
 
 class RunRecords {
@@ -53,5 +53,23 @@ describe("GateRounds.failedRounds", () => {
     const failureOnUnchangedHead = RunRecords.gate("2026-12-02T11:00:00.000Z", "failed", "head-1");
 
     assert.deepEqual(GateRounds.failedRounds([FRESH_BUILD, FIRST_FAILURE, FIX_BUILD, failureOnUnchangedHead]), [FIRST_FAILURE, failureOnUnchangedHead]);
+  });
+});
+
+describe("GateRounds.exhausted", () => {
+  const roundsOnOneHead = (roundCount: number) =>
+    Array.from({ length: roundCount }, (_unused, index) => {
+      const failure = RunRecords.gate(`2026-12-02T1${String(index)}:30:00.000Z`, "failed", "head-1");
+      if (index === 0) return [failure];
+      return [RunRecords.build(`2026-12-02T1${String(index)}:00:00.000Z`, "gate"), failure];
+    }).flat();
+
+  it("is not exhausted before the last allowed Gate round fails", () => {
+    assert.equal(GateRounds.exhausted([FRESH_BUILD, ...roundsOnOneHead(MAX_GATE_ROUNDS - 1)]), false);
+  });
+
+  it("is exhausted once the Gate failed the maximum number of rounds", () => {
+    assert.equal(MAX_GATE_ROUNDS, 3);
+    assert.equal(GateRounds.exhausted([FRESH_BUILD, ...roundsOnOneHead(MAX_GATE_ROUNDS)]), true);
   });
 });
