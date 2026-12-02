@@ -37,3 +37,19 @@ describe("LinearGuardClient.query", () => {
     assert.deepEqual(request.body, { query: VIEWER_QUERY, variables: { team: "KUD" } });
   });
 });
+
+describe("LinearGuardClient.query failures", () => {
+  it("fails naming the status when Linear refuses the request", async () => {
+    const linearApi = LinearApiStub.answeringWithStatus(401);
+    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, factoryDirectory: await FactoryWithGuardQuery.create() });
+
+    await assert.rejects(client.query("viewer.graphql", {}, VIEWER_SCHEMA), /viewer\.graphql.*401/);
+  });
+
+  it("fails naming Linear's errors when the query has errors", async () => {
+    const linearApi = LinearApiStub.answering({ data: null, errors: [{ message: "Entity not found" }] });
+    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, factoryDirectory: await FactoryWithGuardQuery.create() });
+
+    await assert.rejects(client.query("viewer.graphql", {}, VIEWER_SCHEMA), /viewer\.graphql.*Entity not found/);
+  });
+});
