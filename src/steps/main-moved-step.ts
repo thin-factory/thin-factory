@@ -3,10 +3,13 @@ import type { Issue, IssueStatus } from "../domain/issue.ts";
 import { RunComment } from "../domain/run-comment.ts";
 import type { RunRecord } from "../domain/run-record.ts";
 import type { PullRequest } from "../ports/code-host.ts";
+import { GateStep, type GateFailureOutcome } from "./gate-step.ts";
 import type { StepEnvironment, StepPorts } from "./step.ts";
 
 export interface MainMovedOutcome {
   readonly updated: readonly PullRequest[];
+  readonly conflicted: readonly PullRequest[];
+  readonly escalated: readonly PullRequest[];
 }
 
 export class MainMovedStep {
@@ -14,23 +17,39 @@ export class MainMovedStep {
 
   private readonly ports: StepPorts;
   private readonly environment: StepEnvironment;
+  private readonly gateStep: GateStep;
 
   constructor(ports: StepPorts, environment: StepEnvironment) {
     this.ports = ports;
     this.environment = environment;
+    this.gateStep = new GateStep(ports, environment);
   }
 
   async run(): Promise<MainMovedOutcome> {
     const startedAt = this.environment.now().toISOString();
     const updated: PullRequest[] = [];
+    const conflicted: PullRequest[] = [];
+    const escalated: PullRequest[] = [];
     for (const pullRequest of await this.ports.codeHost.listOpenFactoryPullRequests()) {
       const issue = await this.waitingIssueOf(pullRequest);
       if (issue === undefined) continue;
-      await this.ports.codeHost.updatePullRequestFromMain(pullRequest);
-      await this.recordUpdate(issue, pullRequest, startedAt);
-      updated.push(pullRequest);
+      const updateOutcome = await this.ports.codeHost.updatePullRequestFromMain(pullRequest);
+      if (updateOutcome === "updated") {
+        await this.recordUpdate(issue, pullRequest, startedAt);
+        updated.push(pullRequest);
+        continue;
+      }
+      const gateFailure = await this.failGateOnConflict(issue, pullRequest, startedAt);
+      if (gateFailure.kind === "escalated") escalated.push(pullRequest);
+      else conflicted.push(pullRequest);
     }
-    return { updated };
+    return { updated, conflicted, escalated };
+  }
+
+  private async failGateOnConflict(issue: Issue, pullRequest: PullRequest, startedAt: string): Promise<GateFailureOutcome> {
+    const pullRequestName = `PR #${String(pullRequest.number)}`;
+    const report = `${pullRequestName} conflicts with the default branch, so the Factory could not merge it in. Merge the default branch into ${pullRequest.branch}, resolve the conflicts and commit the merge; do not rebase the branch.`;
+    return this.gateStep.recordFailure(issue, { pullRequestNumber: pullRequest.number, headSha: pullRequest.headSha, report, startedAt });
   }
 
   private async waitingIssueOf(pullRequest: PullRequest): Promise<Issue | undefined> {

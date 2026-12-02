@@ -19,7 +19,7 @@ export type GateStaleReason = "pull-request-closed" | "head-moved" | "issue-not-
 
 export type GateIgnoredReason = "owner-pull-request" | "fork-pull-request" | "checks-pending" | Exclude<GateStaleReason, "head-moved">;
 
-type GateFailureOutcome =
+export type GateFailureOutcome =
   | { readonly kind: "failed"; readonly issue: Issue; readonly report: string }
   | { readonly kind: "escalated"; readonly issue: Issue; readonly report: string };
 
@@ -37,7 +37,7 @@ export interface GateEnvironment extends StepEnvironment {
   readonly ciWorkflow?: string;
 }
 
-interface GateFailure {
+export interface GateFailure {
   readonly pullRequestNumber: number;
   readonly headSha: string;
   readonly report: string;
@@ -92,7 +92,7 @@ export class GateStep {
     return undefined;
   }
 
-  private async recordFailure(issue: Issue, failure: GateFailure): Promise<GateFailureOutcome> {
+  async recordFailure(issue: Issue, failure: GateFailure): Promise<GateFailureOutcome> {
     const record = { ...this.runRecord("failed", failure.startedAt, failure.headSha), report: failure.report };
     const earlierRecords = await this.ports.tracker.listRunRecords({ issueId: issue.id });
     const records = [...earlierRecords, record];
