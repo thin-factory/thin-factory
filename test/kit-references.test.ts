@@ -44,7 +44,11 @@ class KitReferences {
   }
 
   static describe(reference: KitReference): string {
-    return `${path.relative(KitReferences.FACTORY_DIRECTORY, reference.markdownFile)}: ${reference.referencedPath}`;
+    return `${KitReferences.relativePath(reference.markdownFile)}: ${reference.referencedPath}`;
+  }
+
+  static relativePath(markdownFile: string): string {
+    return path.relative(KitReferences.FACTORY_DIRECTORY, markdownFile);
   }
 
   private static async referencesIn(markdownFile: string): Promise<KitReference[]> {
@@ -65,6 +69,30 @@ class KitReferences {
   }
 }
 
+class HarnessNeutrality {
+  private static readonly AGENT_READ_DIRECTORIES = ["kits", "providers"].map((directory) => `${directory}${path.sep}`);
+
+  private static readonly HARNESS_SPECIFIC_NAME = /\b(?:claude|codex)\b/gi;
+
+  static agentReadFiles(markdownFiles: readonly string[]): string[] {
+    return markdownFiles.filter((markdownFile) =>
+      HarnessNeutrality.AGENT_READ_DIRECTORIES.some((directory) => KitReferences.relativePath(markdownFile).startsWith(directory)),
+    );
+  }
+
+  static async harnessSpecificNames(markdownFiles: readonly string[]): Promise<string[]> {
+    const namesPerFile = await Promise.all(markdownFiles.map((markdownFile) => HarnessNeutrality.harnessSpecificNamesIn(markdownFile)));
+    return namesPerFile.flat();
+  }
+
+  private static async harnessSpecificNamesIn(markdownFile: string): Promise<string[]> {
+    const lines = (await readFile(markdownFile, "utf8")).split("\n");
+    return lines.flatMap((line, index) =>
+      [...line.matchAll(HarnessNeutrality.HARNESS_SPECIFIC_NAME)].map((match) => `${KitReferences.relativePath(markdownFile)}:${String(index + 1)}: ${match[0]}`),
+    );
+  }
+}
+
 describe("Kit references", () => {
   it("resolve every Factory path a Kit, Provider doc, template or skill names", async () => {
     const markdownFiles = await KitReferences.markdownFiles();
@@ -73,5 +101,16 @@ describe("Kit references", () => {
 
     assert.notEqual(markdownFiles.length, 0);
     assert.deepEqual(unresolved.map((reference) => KitReferences.describe(reference)), []);
+  });
+});
+
+describe("Harness neutrality", () => {
+  it("no Kit or Provider doc names a Harness", async () => {
+    const agentReadFiles = HarnessNeutrality.agentReadFiles(await KitReferences.markdownFiles());
+
+    const harnessSpecificNames = await HarnessNeutrality.harnessSpecificNames(agentReadFiles);
+
+    assert.notEqual(agentReadFiles.length, 0);
+    assert.deepEqual(harnessSpecificNames, []);
   });
 });
