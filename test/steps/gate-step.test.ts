@@ -107,6 +107,37 @@ describe("GateStep.start", () => {
     });
   });
 
+  const ignoredPullRequests = [
+    { reason: "owner-pull-request", pullRequest: { ...PULL_REQUEST, branch: "kudos-copy" } },
+    { reason: "fork-pull-request", pullRequest: { ...PULL_REQUEST, fromFork: true } },
+    { reason: "pull-request-closed", pullRequest: { ...PULL_REQUEST, state: "merged" } },
+    { reason: "pull-request-closed", pullRequest: { ...PULL_REQUEST, state: "closed" } },
+  ] as const;
+
+  for (const { reason, pullRequest } of ignoredPullRequests) {
+    it(`ignores a PR on ${pullRequest.branch}, ${pullRequest.state}${pullRequest.fromFork ? " from a fork" : ""}, as ${reason}`, async () => {
+      const { tracker, codeHost, step } = GateScenarios.create(pullRequest);
+      codeHost.setChecks(HEAD_SHA, { state: "failed", summary: "The CI workflow CI failed." });
+
+      const outcome = await step.start(PULL_REQUEST.number);
+
+      assert.deepEqual(outcome, { kind: "ignored", reason });
+      assert.deepEqual(tracker.statusChanges, []);
+      assert.deepEqual(tracker.comments, []);
+    });
+  }
+
+  it("ignores a PR whose CI checks are still pending", async () => {
+    const { tracker, codeHost, step } = GateScenarios.create();
+    codeHost.setChecks(HEAD_SHA, { state: "pending", summary: "The CI workflow CI is still running on head-sha-1." });
+
+    const outcome = await step.start(PULL_REQUEST.number);
+
+    assert.deepEqual(outcome, { kind: "ignored", reason: "checks-pending" });
+    assert.deepEqual(tracker.statusChanges, []);
+    assert.deepEqual(tracker.comments, []);
+  });
+
   it("rejects a PR whose branch names no Issue in the Tracker, naming the identifier and the PR", async () => {
     const { step } = GateScenarios.create({ ...PULL_REQUEST, branch: "factory/FAC-404" });
 
