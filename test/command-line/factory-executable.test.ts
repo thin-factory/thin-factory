@@ -193,6 +193,21 @@ describe("bin/factory entry github", () => {
     assert.match(await harnessStub.recordedInput(), /^Factory Event:\n- kind: schedule\n- schedule: triage$/m);
   });
 
+  it("states the facts of the PR event it routes in the agent's prompt", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig("routes:\n  - on: pr.opened\n    step: triage\n    when: { pr.branch: 'factory/*' }\n");
+    const pullRequestEventPath = fileURLToPath(new URL("../fixtures/github-events/pull-request.json", import.meta.url));
+
+    const outcome = await FactoryExecutable.run(["entry", "github", "--run", "triage"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), ...GithubActionsRun.REPOSITORY_AND_TOKEN, GITHUB_EVENT_NAME: "pull_request", GITHUB_EVENT_PATH: pullRequestEventPath, GITHUB_OUTPUT: await GithubActionsRun.outputFile() },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event pr.opened (pr factory/KUD-42, author factory-builder, actor factory-builder) → triage\n");
+    assert.match(await harnessStub.recordedInput(), /^- pullRequest\.branch: factory\/KUD-42$/m);
+  });
+
   it("runs nothing when the event it routes doesn't select its matrix Step", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withoutConfig();

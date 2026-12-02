@@ -41,6 +41,15 @@ describe("KitPrompt.compose run facts", () => {
     assert.match(prompt, /^Factory Event:\n- kind: schedule\n- schedule: triage$/m);
   });
 
+  it("states each fact of the PR a PR event is about", async () => {
+    const prompt = await KitPrompt.compose("triage", await KitFixture.triageSources(), {
+      event: { kind: "pr.opened", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" }, actor: "mohasarc" },
+      statusLines: true,
+    });
+
+    assert.match(prompt, /^Factory Event:\n- kind: pr\.opened\n- pullRequest\.branch: factory\/KUD-42\n- pullRequest\.author: factory-builder\n- actor: mohasarc$/m);
+  });
+
   it("says Status Lines are on when the Project keeps them", async () => {
     const prompt = await KitPrompt.compose("triage", await KitFixture.triageSources(), {
       event: { kind: "schedule", schedule: "triage" },
