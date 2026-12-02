@@ -1,6 +1,7 @@
 import path from "node:path";
 import { z } from "zod";
 import type { HarnessResult } from "../ports/harness.ts";
+import { HarnessJsonBlock } from "./harness-json-block.ts";
 
 export type BuildResult =
   | { readonly kind: "pull-request"; readonly branch: string; readonly title: string; readonly briefPath: string }
@@ -8,7 +9,7 @@ export type BuildResult =
   | { readonly kind: "failed"; readonly report: string };
 
 export class BuildResultParser {
-  private static readonly JSON_BLOCK_PATTERN = /```json[^\n]*\n([\s\S]*?)```/g;
+  private static readonly RESULT_NAME = "Build";
 
   private static readonly PARENT_DIRECTORY = "..";
 
@@ -30,11 +31,9 @@ export class BuildResultParser {
 
   static parse(harnessResult: HarnessResult): BuildResult {
     if (!harnessResult.succeeded) return BuildResultParser.failed(`The Harness did not succeed:\n\n${harnessResult.output}`);
-    const jsonBlock = BuildResultParser.lastJsonBlock(harnessResult.output);
-    if (jsonBlock === undefined) return BuildResultParser.failed("The Build output has no json block.");
-    const json = BuildResultParser.parseJson(jsonBlock);
-    if (json === undefined) return BuildResultParser.failed(`The Build result is not valid JSON:\n\n${jsonBlock}`);
-    const validation = BuildResultParser.SCHEMA.safeParse(json);
+    const harnessJson = HarnessJsonBlock.readLast(harnessResult.output, BuildResultParser.RESULT_NAME);
+    if (!harnessJson.found) return BuildResultParser.failed(harnessJson.problem);
+    const validation = BuildResultParser.SCHEMA.safeParse(harnessJson.json);
     if (!validation.success) {
       return BuildResultParser.failed(`The Build result does not match the schema: ${validation.error.message}`);
     }
@@ -48,18 +47,5 @@ export class BuildResultParser {
 
   private static failed(report: string): BuildResult {
     return { kind: "failed", report };
-  }
-
-  private static parseJson(text: string): unknown {
-    try {
-      return JSON.parse(text);
-    } catch {
-      return undefined;
-    }
-  }
-
-  private static lastJsonBlock(output: string): string | undefined {
-    const blocks = [...output.matchAll(BuildResultParser.JSON_BLOCK_PATTERN)];
-    return blocks.at(-1)?.[1];
   }
 }
