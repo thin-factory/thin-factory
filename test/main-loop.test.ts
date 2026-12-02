@@ -25,24 +25,27 @@ const TICK_TIMES = [
   "2026-12-02T11:00:00.000Z",
   "2026-12-02T12:00:00.000Z",
 ];
+const NEXT_DAY_TICK_TIMES = [...TICK_TIMES, "2026-12-02T13:00:00.000Z", "2026-12-03T08:00:00.000Z"];
 const REVIEWABILITY_FAIL_REPORT = "The PR description has no before and after.";
+const CI_FAIL_REPORT = "The CI workflow CI failed.";
 
 class MainLoop {
   readonly tracker: FakeTracker;
   readonly codeHost = new FakeCodeHost();
   readonly buildHarnesses: FakeHarness[] = [];
   private readonly projectDirectory: string;
-  private readonly clock: Date[] = TICK_TIMES.map((time) => new Date(time));
+  private readonly clock: Date[];
 
-  private constructor(issues: readonly Issue[], projectDirectory: string) {
+  private constructor(issues: readonly Issue[], projectDirectory: string, tickTimes: readonly string[]) {
     this.tracker = new FakeTracker(issues);
     this.projectDirectory = projectDirectory;
+    this.clock = tickTimes.map((time) => new Date(time));
   }
 
-  static async create(issues: readonly Issue[]): Promise<MainLoop> {
+  static async create(issues: readonly Issue[], tickTimes: readonly string[] = TICK_TIMES): Promise<MainLoop> {
     const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-main-loop-"));
     await writeFile(path.join(projectDirectory, BRIEF_PATH), "## Why\n\nVisitors want to say thanks.\n");
-    return new MainLoop(issues, projectDirectory);
+    return new MainLoop(issues, projectDirectory, tickTimes);
   }
 
   static readyIssue(identifier: string, rank: number): Issue {
@@ -88,6 +91,11 @@ class MainLoop {
   async passChecksOfHead(pullRequestNumber: number): Promise<void> {
     const { headSha } = await this.codeHost.readPullRequest(pullRequestNumber);
     this.codeHost.setChecks(headSha, { state: "passed", summary: "All 1 checks passed." });
+  }
+
+  async failChecksOfHead(pullRequestNumber: number): Promise<void> {
+    const { headSha } = await this.codeHost.readPullRequest(pullRequestNumber);
+    this.codeHost.setChecks(headSha, { state: "failed", summary: CI_FAIL_REPORT });
   }
 
   static reviewabilityPass(): HarnessResult {
@@ -292,5 +300,36 @@ describe("Main Loop on fakes", () => {
     const fixedHeadSha = (await loop.codeHost.readPullRequest(1)).headSha;
     assert.notEqual(runRecords[1]?.headSha, fixedHeadSha);
     assert.equal(runRecords[3]?.headSha, fixedHeadSha);
+  });
+
+  it("escalates the third failed Gate round to the Owner, then builds the next Ready Issue", async () => {
+    const escalated = MainLoop.readyIssue("FAC-1", 1);
+    const next = MainLoop.readyIssue("FAC-2", 2);
+    const loop = await MainLoop.create([escalated, next], NEXT_DAY_TICK_TIMES);
+    await loop.build();
+    await loop.passChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityFail());
+    await loop.build();
+    await loop.failChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityPass());
+    await loop.build();
+    await loop.passChecksOfHead(1);
+
+    const thirdGate = await loop.gate(1, MainLoop.reviewabilityFail());
+    const nextTick = await loop.build();
+
+    assert.equal(thirdGate.kind, "escalated");
+    assert.equal(loop.tracker.issue(escalated.id).status, "Backlog");
+    assert.deepEqual(loop.tracker.addedLabels, [{ issueId: escalated.id, label: "needs-owner" }]);
+    assert.equal((await loop.codeHost.readPullRequest(1)).state, "closed");
+    const escalation = loop.tracker.comments.filter((comment) => comment.issueId === escalated.id).at(-1);
+    assert.ok(escalation);
+    assert.ok(escalation.body.includes(`Round 1 at head-of-factory/FAC-1:\n\n${REVIEWABILITY_FAIL_REPORT}`));
+    assert.ok(escalation.body.includes(`:\n\n${CI_FAIL_REPORT}\n\nRound 3 at `));
+    assert.equal(nextTick.kind, "built");
+    assert.deepEqual(
+      loop.codeHost.openedPullRequests.map((draft) => draft.branch),
+      ["factory/FAC-1", "factory/FAC-2"],
+    );
   });
 });
