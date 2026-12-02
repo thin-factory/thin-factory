@@ -65,4 +65,12 @@ describe("ProjectConfigLoader.load", () => {
     assert.equal(result.problems.length, 1);
     assert.match(result.problems[0] ?? "", /^\.factory\/config\.yml: \S/);
   });
+
+  it("reports a file that is not a mapping of keys by the config path", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig("- caps\n");
+
+    const result = await ProjectConfigLoader.load(projectDirectory);
+
+    assert.deepEqual(result, { valid: false, problems: [".factory/config.yml: Invalid input: expected object, received array"] });
+  });
 });
