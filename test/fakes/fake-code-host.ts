@@ -47,6 +47,7 @@ export class FakeCodeHost implements CodeHost {
   private readonly checks = new Map<string, CheckSummary>();
   private readonly decisionEvents: OwnerDecisionEvent[] = [];
   private readonly closers = new Map<number, string>();
+  private readonly branchesConflictingWithMain = new Set<string>();
 
   openPullRequest(draft: PullRequestDraft): Promise<PullRequestReference> {
     this.openedPullRequests.push(draft);
@@ -83,6 +84,7 @@ export class FakeCodeHost implements CodeHost {
 
   pushPullRequestBranch(branchPush: BranchPush): Promise<void> {
     this.pushedBranches.push(branchPush);
+    this.branchesConflictingWithMain.delete(branchPush.branch);
     const pullRequest = [...this.pullRequests.values()].find((candidate) => candidate.branch === branchPush.branch && candidate.state === "open");
     if (pullRequest === undefined) return Promise.reject(new Error(`FakeCodeHost has no open PR on ${branchPush.branch}`));
     const headSha = `head-of-${branchPush.branch}-push-${String(this.pushedBranches.length)}`;
@@ -90,10 +92,15 @@ export class FakeCodeHost implements CodeHost {
     return Promise.resolve();
   }
 
+  conflictWithMain(branch: string): void {
+    this.branchesConflictingWithMain.add(branch);
+  }
+
   async updatePullRequestFromMain(pullRequest: PullRequest): Promise<UpdateFromMainOutcome> {
     const current = await this.readPullRequest(pullRequest.number);
     if (current.state !== "open") throw new Error(`FakeCodeHost PR #${String(pullRequest.number)} is not open`);
     if (current.headSha !== pullRequest.headSha) throw new Error(`FakeCodeHost PR #${String(pullRequest.number)} is at ${current.headSha}, not ${pullRequest.headSha}`);
+    if (this.branchesConflictingWithMain.has(current.branch)) return "conflicts";
     this.pullRequestsUpdatedFromMain.push(pullRequest.number);
     const headSha = `head-of-${current.branch}-update-${String(this.pullRequestsUpdatedFromMain.length)}`;
     this.pullRequests.set(pullRequest.number, { ...current, headSha });

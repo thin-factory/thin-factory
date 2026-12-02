@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { DEFAULT_CAPS } from "../../src/domain/caps.ts";
 import type { Issue } from "../../src/domain/issue.ts";
 import { RunComment } from "../../src/domain/run-comment.ts";
+import type { RunRecord } from "../../src/domain/run-record.ts";
 import type { PullRequest } from "../../src/ports/code-host.ts";
 import { MainMovedStep } from "../../src/steps/main-moved-step.ts";
 import { FakeCodeHost } from "../fakes/fake-code-host.ts";
@@ -34,6 +35,9 @@ const PULL_REQUEST: PullRequest = {
 };
 const OTHER_PULL_REQUEST: PullRequest = { ...PULL_REQUEST, number: 8, url: "https://code-host.test/pull/8", branch: "factory/FAC-2", headSha: "head-sha-2" };
 
+const CONFLICT_REPORT =
+  "PR #7 conflicts with the default branch, so the Factory could not merge it in. Merge the default branch into factory/FAC-1, resolve the conflicts and commit the merge; do not rebase the branch.";
+
 class MainMovedScenarios {
   static create(issues: readonly Issue[], pullRequests: readonly PullRequest[]) {
     const tracker = new FakeTracker(issues);
@@ -41,6 +45,19 @@ class MainMovedScenarios {
     for (const pullRequest of pullRequests) codeHost.addPullRequest(pullRequest);
     const step = new MainMovedStep({ tracker, codeHost }, { runLink: RUN_LINK, now: () => MOVED_AT, caps: DEFAULT_CAPS });
     return { tracker, codeHost, step };
+  }
+
+  static async seedFailedGateRounds(tracker: FakeTracker, failedRoundCount: number): Promise<void> {
+    const freshBuild: RunRecord = { step: "build", result: "succeeded", startedAt: "2026-12-02T06:00:00.000Z", endedAt: "2026-12-02T06:30:00.000Z", from: "ready" };
+    await tracker.comment(IN_REVIEW_ISSUE.id, RunComment.format(freshBuild));
+    for (let round = 1; round <= failedRoundCount; round++) {
+      const failedAt = `2026-12-02T0${String(round + 6)}:00:00.000Z`;
+      const failure: RunRecord = { step: "gate", result: "failed", startedAt: failedAt, endedAt: failedAt, headSha: `earlier-head-sha-${String(round)}`, report: `Round ${String(round)} failed.` };
+      await tracker.comment(IN_REVIEW_ISSUE.id, RunComment.format(failure));
+      const fixedAt = `2026-12-02T0${String(round + 6)}:30:00.000Z`;
+      const fixBuild: RunRecord = { step: "build", result: "succeeded", startedAt: fixedAt, endedAt: fixedAt, from: "gate" };
+      await tracker.comment(IN_REVIEW_ISSUE.id, RunComment.format(fixBuild));
+    }
   }
 }
 
@@ -50,7 +67,7 @@ describe("MainMovedStep.run", () => {
 
     const outcome = await step.run();
 
-    assert.deepEqual(outcome, { updated: [PULL_REQUEST, OTHER_PULL_REQUEST] });
+    assert.deepEqual(outcome, { updated: [PULL_REQUEST, OTHER_PULL_REQUEST], conflicted: [], escalated: [] });
     assert.deepEqual(codeHost.pullRequestsUpdatedFromMain, [PULL_REQUEST.number, OTHER_PULL_REQUEST.number]);
     assert.deepEqual(tracker.statusChanges, []);
     assert.deepEqual(
@@ -69,7 +86,7 @@ describe("MainMovedStep.run", () => {
 
     const outcome = await step.run();
 
-    assert.deepEqual(outcome, { updated: [] });
+    assert.deepEqual(outcome, { updated: [], conflicted: [], escalated: [] });
     assert.deepEqual(codeHost.pullRequestsUpdatedFromMain, []);
     assert.deepEqual(tracker.comments, []);
   });
@@ -80,7 +97,7 @@ describe("MainMovedStep.run", () => {
 
     const outcome = await step.run();
 
-    assert.deepEqual(outcome, { updated: [PULL_REQUEST] });
+    assert.deepEqual(outcome, { updated: [PULL_REQUEST], conflicted: [], escalated: [] });
     assert.deepEqual(codeHost.pullRequestsUpdatedFromMain, [PULL_REQUEST.number]);
     assert.deepEqual(tracker.statusChanges, []);
   });
@@ -91,7 +108,7 @@ describe("MainMovedStep.run", () => {
 
     const outcome = await step.run();
 
-    assert.deepEqual(outcome, { updated: [] });
+    assert.deepEqual(outcome, { updated: [], conflicted: [], escalated: [] });
     assert.deepEqual(codeHost.pullRequestsUpdatedFromMain, []);
     assert.deepEqual(tracker.comments, []);
   });
@@ -101,7 +118,46 @@ describe("MainMovedStep.run", () => {
 
     const outcome = await step.run();
 
-    assert.deepEqual(outcome, { updated: [OTHER_PULL_REQUEST] });
+    assert.deepEqual(outcome, { updated: [OTHER_PULL_REQUEST], conflicted: [], escalated: [] });
     assert.deepEqual(codeHost.pullRequestsUpdatedFromMain, [OTHER_PULL_REQUEST.number]);
+  });
+
+  it("fails the Gate round of a PR that conflicts with the default branch, returning its Issue to Ready with the PR open, and updates the others", async () => {
+    const { tracker, codeHost, step } = MainMovedScenarios.create([IN_REVIEW_ISSUE, OTHER_IN_REVIEW_ISSUE], [PULL_REQUEST, OTHER_PULL_REQUEST]);
+    codeHost.conflictWithMain(PULL_REQUEST.branch);
+
+    const outcome = await step.run();
+
+    assert.deepEqual(outcome, { updated: [OTHER_PULL_REQUEST], conflicted: [PULL_REQUEST], escalated: [] });
+    assert.deepEqual(tracker.statusChanges, [{ issueId: IN_REVIEW_ISSUE.id, status: "Ready" }]);
+    assert.deepEqual(await codeHost.readPullRequest(PULL_REQUEST.number), PULL_REQUEST);
+    const conflictComments = tracker.comments.filter((comment) => comment.issueId === IN_REVIEW_ISSUE.id);
+    assert.equal(conflictComments.length, 1);
+    assert.deepEqual(RunComment.parse(conflictComments[0]?.body ?? ""), {
+      step: "gate",
+      result: "failed",
+      startedAt: MOVED_AT.toISOString(),
+      endedAt: MOVED_AT.toISOString(),
+      runLink: RUN_LINK,
+      headSha: PULL_REQUEST.headSha,
+      report: CONFLICT_REPORT,
+    });
+  });
+
+  it("escalates a conflict on the third failed Gate round to the Owner, as a Gate failure does, and reports it as escalated", async () => {
+    const { tracker, codeHost, step } = MainMovedScenarios.create([IN_REVIEW_ISSUE], [PULL_REQUEST]);
+    await MainMovedScenarios.seedFailedGateRounds(tracker, 2);
+    codeHost.conflictWithMain(PULL_REQUEST.branch);
+    const commentsBefore = tracker.comments.length;
+
+    const outcome = await step.run();
+
+    assert.deepEqual(outcome, { updated: [], conflicted: [], escalated: [PULL_REQUEST] });
+    assert.deepEqual(tracker.statusChanges, [{ issueId: IN_REVIEW_ISSUE.id, status: "Backlog" }]);
+    assert.deepEqual(tracker.addedLabels, [{ issueId: IN_REVIEW_ISSUE.id, label: "needs-owner" }]);
+    assert.deepEqual(codeHost.closedPullRequests, [PULL_REQUEST.number]);
+    const escalation = tracker.comments.slice(commentsBefore);
+    assert.equal(escalation.length, 1);
+    assert.ok(escalation[0]?.body.includes(`Round 3 at ${PULL_REQUEST.headSha}:\n\n${CONFLICT_REPORT}`));
   });
 });
