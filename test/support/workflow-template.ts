@@ -1,14 +1,21 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 
 export class WorkflowTemplate {
   private static readonly JOB_HEADER = /^ {2}([a-z-]+):$/;
   private static readonly TEMPLATES_DIRECTORY = new URL("../../templates/workflows/", import.meta.url);
 
+  readonly fileName: string;
   private readonly templateUrl: URL;
 
   constructor(fileName: string) {
+    this.fileName = fileName;
     this.templateUrl = new URL(fileName, WorkflowTemplate.TEMPLATES_DIRECTORY);
+  }
+
+  static async all(): Promise<WorkflowTemplate[]> {
+    const fileNames = await readdir(WorkflowTemplate.TEMPLATES_DIRECTORY);
+    return fileNames.toSorted().map((fileName) => new WorkflowTemplate(fileName));
   }
 
   async text(): Promise<string> {
