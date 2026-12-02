@@ -22,6 +22,7 @@ const VALID_CONFIG: ProjectConfig = {
   checkCommands: ["pnpm test"],
   owners: ["mohasarc"],
   caps: { maxBuilding: 2, maxInReview: 4, maxBuildsPerDay: 5 },
+  priorities: ["Visitors first"],
 };
 
 class ProjectDirectories {
