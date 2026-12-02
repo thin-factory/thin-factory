@@ -823,6 +823,14 @@ describe("GitHubCodeHost.readOwnerDecision", () => {
     assert.deepEqual(gitHub.requestedPaths, [pullRequestPath, reviewsPath, commentsPath]);
   });
 
+  it("matches an Owner's login whatever its case, as GitHub logins ignore case", async () => {
+    const approval = codeHostWithReviews([review("MoHasarc", "APPROVED", headSha)]);
+    const reimplement = codeHostWithReviews([], [comment("MoHasarc", "/reimplement Start over.")]);
+
+    assert.deepEqual(await approval.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, ["mohasarc"]), { kind: "approve", headSha });
+    assert.deepEqual(await reimplement.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, ["MOHASARC"]), { kind: "reimplement", note: "Start over." });
+  });
+
   it("ignores approvals by others than the Owners and approvals of an earlier head", async () => {
     const gitHub = codeHostWithReviews([review("someone-else", "APPROVED", headSha), review("mohasarc", "APPROVED", "head-sha-1"), { user: null, state: "APPROVED", commit_id: headSha }]);
 
@@ -948,6 +956,10 @@ describe("GitHubCodeHost.readOwnerDecision on a closed PR", () => {
 
     assert.deepEqual(await closedBy({ closedBy: "mohasarc" }).codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), { kind: "reject" });
     assert.deepEqual(await closedBy({ closedBy: "mohasarc", reviews: [approval] }).codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), { kind: "reject" });
+  });
+
+  it("matches the closing Owner's login whatever its case", async () => {
+    assert.deepEqual(await closedBy({ closedBy: "MoHasarc" }).codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), { kind: "reject" });
   });
 
   it("reads no decision when someone who is not an Owner closed the PR", async () => {
