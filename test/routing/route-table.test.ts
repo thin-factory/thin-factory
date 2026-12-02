@@ -21,4 +21,10 @@ describe("RouteTable.parse", () => {
 
     assert.throws(() => RouteTable.parse(routeWithUnknownFilter), /branch/);
   });
+
+  it("reads a Route without filters as matching every event of its kind", () => {
+    const routeWithoutFilters = "- on: main.moved\n  step: gate\n";
+
+    assert.deepEqual(RouteTable.parse(routeWithoutFilters).routes, [{ on: "main.moved", step: "gate", when: {} }]);
+  });
 });
