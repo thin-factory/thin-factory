@@ -184,6 +184,27 @@ describe("BuildAgent.run", () => {
     assert.ok(!harness.requests[0]?.prompt.includes("## Project guidance"));
   });
 
+  it("puts the Issue comments in the prompt, oldest first, each with its time", async () => {
+    const { harness, agent } = await AgentScenarios.create(PULL_REQUEST_RESULT);
+    const issueComments = [
+      { body: "Kudos are public.", createdAt: "2026-12-01T08:00:00.000Z" },
+      { body: "Keep the kudos short.", createdAt: "2026-12-02T08:00:00.000Z" },
+    ];
+
+    await agent.run({ ...FRESH_BUILD, issueComments });
+
+    const prompt = harness.requests[0]?.prompt ?? "";
+    assert.ok(prompt.includes("## Issue comments\n\nComment at 2026-12-01T08:00:00.000Z:\n\nKudos are public.\n\nComment at 2026-12-02T08:00:00.000Z:\n\nKeep the kudos short."));
+  });
+
+  it("leaves the Issue comments out of the prompt when the Issue has none", async () => {
+    const { harness, agent } = await AgentScenarios.create(PULL_REQUEST_RESULT);
+
+    await agent.run(FRESH_BUILD);
+
+    assert.ok(!(harness.requests[0]?.prompt ?? "").includes("## Issue comments"));
+  });
+
   it("tells a fix Build to continue the PR's existing branch and puts the Gate report in the prompt", async () => {
     const { harness, agent } = await AgentScenarios.create(PULL_REQUEST_RESULT);
 
