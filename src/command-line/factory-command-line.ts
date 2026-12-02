@@ -6,11 +6,15 @@ import { GithubActionsEntry, type GithubActionsRun } from "../entries/github-act
 import { GithubPullRequestLookup } from "../entries/github-pull-request-lookup.ts";
 import { GithubWorkflowGenerator, type PinnedProjectConfig } from "../entries/github-workflow-generator.ts";
 import { LocalEntry, type LocalEventOptions } from "../entries/local-entry.ts";
+import { LinearGuardClient } from "../guards/linear-guard-client.ts";
+import { LinearIssueClaim } from "../guards/linear-issue-claim.ts";
+import { LinearPickSnapshotReader } from "../guards/linear-pick-snapshot-reader.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
 import { ProjectConfigLoader } from "../project-config/project-config-loader.ts";
 import { FACTORY_EVENT_KINDS, STEP_NAMES, type DispatchEvent, type FactoryEvent, type FactoryEventKind, type StepName } from "../routing/factory-event.ts";
 import { Router, type RoleDirectory, type RoutingDecision } from "../routing/router.ts";
-import { StepRunner } from "../step-run/step-runner.ts";
+import { BuildStepRunner, type BuildRunOutcome } from "../step-run/build-step-runner.ts";
+import { StepRunner, type StepRunContext } from "../step-run/step-runner.ts";
 
 export interface CommandLineOutput {
   write(text: string): void;
@@ -33,7 +37,9 @@ export class FactoryCommandLine {
 
   private static readonly HARNESS_NOT_FOUND_EXIT_CODE = 1;
 
-  private static readonly RUNNABLE_STEPS: readonly StepName[] = ["triage"];
+  private static readonly RUNNABLE_STEPS: readonly StepName[] = ["triage", "build"];
+
+  private static readonly LINEAR_API_KEY_VARIABLE = "LINEAR_API_KEY";
 
   private static readonly FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -116,7 +122,7 @@ export class FactoryCommandLine {
     const decision = await this.decideGithubEvent(run, config);
     if (decision === undefined) return;
     const selectedSteps = decision.steps.filter((selectedStep) => selectedStep === step);
-    await FactoryCommandLine.runSteps(selectedSteps, decision.event, config, command);
+    await this.runSteps(selectedSteps, decision.event, config, command);
   }
 
   private async decideGithubEvent(run: GithubActionsRun, config: ProjectConfig): Promise<RoutingDecision | undefined> {
@@ -140,18 +146,46 @@ export class FactoryCommandLine {
   private async runDispatchedStep(event: DispatchEvent, config: ProjectConfig, command: Command): Promise<void> {
     const decision = FactoryCommandLine.routerOf(config).select(event);
     this.output.write(`${decision.describe()}\n`);
-    await FactoryCommandLine.runSteps(decision.steps, event, config, command);
+    await this.runSteps(decision.steps, event, config, command);
   }
 
-  private static async runSteps(steps: readonly StepName[], event: FactoryEvent, config: ProjectConfig, command: Command): Promise<void> {
+  private async runSteps(steps: readonly StepName[], event: FactoryEvent, config: ProjectConfig, command: Command): Promise<void> {
     const stepRunner = new StepRunner(new AgentRunner(new ProcessRunner()));
     const context = { event, config, projectDirectory: process.cwd(), factoryDirectory: FactoryCommandLine.FACTORY_DIRECTORY, environment: process.env };
     const exitCodes: number[] = [];
     for (const selectedStep of steps) {
-      exitCodes.push(FactoryCommandLine.exitCodeOf(await stepRunner.run(selectedStep, context), command));
+      exitCodes.push(await this.runStep(selectedStep, stepRunner, context, command));
     }
     const firstFailedExitCode = exitCodes.find((exitCode) => exitCode !== FactoryCommandLine.SUCCESS_EXIT_CODE);
     if (firstFailedExitCode !== undefined) throw new CommanderError(firstFailedExitCode, "factory.stepFailed", `${steps.join(", ")} failed`);
+  }
+
+  private async runStep(step: StepName, stepRunner: StepRunner, context: StepRunContext, command: Command): Promise<number> {
+    if (step !== "build") return FactoryCommandLine.exitCodeOf(await stepRunner.run(step, context), command);
+    const buildStepRunner = FactoryCommandLine.buildStepRunnerOf(stepRunner, context, command);
+    return this.exitCodeOfBuild(await buildStepRunner.run(context), command);
+  }
+
+  private exitCodeOfBuild(outcome: BuildRunOutcome, command: Command): number {
+    if (outcome.kind !== "idle") return FactoryCommandLine.exitCodeOf(outcome.agentOutcome, command);
+    this.output.write(`build: idle, ${outcome.reason}\n`);
+    return FactoryCommandLine.SUCCESS_EXIT_CODE;
+  }
+
+  private static buildStepRunnerOf(stepRunner: StepRunner, context: StepRunContext, command: Command): BuildStepRunner {
+    const apiKey = context.environment[FactoryCommandLine.LINEAR_API_KEY_VARIABLE];
+    const team = context.config.tracker?.team;
+    const isBuildConfigured = apiKey !== undefined && team !== undefined;
+    if (!isBuildConfigured) {
+      const settings = [
+        { name: FactoryCommandLine.LINEAR_API_KEY_VARIABLE, isSet: apiKey !== undefined },
+        { name: "tracker.team", isSet: team !== undefined },
+      ];
+      const missingSettings = settings.filter((setting) => !setting.isSet).map((setting) => setting.name);
+      command.error(`error: build needs ${missingSettings.join(", ")}`, { code: "factory.buildUnconfigured" });
+    }
+    const client = new LinearGuardClient({ apiKey, fetchImplementation: fetch, factoryDirectory: context.factoryDirectory });
+    return new BuildStepRunner({ stepRunner, pickSnapshotReader: new LinearPickSnapshotReader(client, team), issueClaim: new LinearIssueClaim(client, team) });
   }
 
   private static dispatchEventOf(step: StepName, options: RunOptions): DispatchEvent {
