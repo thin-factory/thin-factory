@@ -73,3 +73,24 @@ describe("ReviewabilityAgent.run", () => {
     assert.deepEqual(await agent.run(STARTED_GATE), failResult);
   });
 });
+
+describe("ReviewabilityAgent.run on a Harness failure", () => {
+  it("fails the check with the Harness output when the Harness did not succeed", async () => {
+    const { agent } = ReviewabilityScenarios.create({ succeeded: false, output: "Rate limited." });
+
+    const result = await agent.run(STARTED_GATE);
+
+    assert.equal(result.verdict, "fail");
+    assert.match(result.report, /Rate limited\./);
+  });
+
+  it("fails the check naming the error when the Harness throws", async () => {
+    const throwingHarness = { run: () => Promise.reject(new Error("claude was killed by SIGKILL")) };
+    const agent = new ReviewabilityAgent(throwingHarness, { projectDirectory: PROJECT_DIRECTORY, pullRequestDirectory: PULL_REQUEST_DIRECTORY });
+
+    const result = await agent.run(STARTED_GATE);
+
+    assert.equal(result.verdict, "fail");
+    assert.match(result.report, /claude was killed by SIGKILL/);
+  });
+});
