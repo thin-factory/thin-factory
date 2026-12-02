@@ -1,6 +1,8 @@
 import { FactoryBranch } from "../domain/factory-branch.ts";
 import type { Issue } from "../domain/issue.ts";
-import type { PullRequest } from "../ports/code-host.ts";
+import { RunComment } from "../domain/run-comment.ts";
+import type { RunRecord, RunResult } from "../domain/run-record.ts";
+import type { CheckSummary, PullRequest } from "../ports/code-host.ts";
 import type { StepEnvironment, StepPorts } from "./step.ts";
 
 export interface StartedGate {
@@ -11,13 +13,28 @@ export interface StartedGate {
   readonly startedAt: string;
 }
 
-export type GateStartOutcome = { readonly kind: "started"; readonly startedGate: StartedGate };
+export type GateStartOutcome =
+  | { readonly kind: "failed"; readonly issue: Issue; readonly report: string }
+  | { readonly kind: "started"; readonly startedGate: StartedGate };
+
+export interface GateEnvironment extends StepEnvironment {
+  readonly ciWorkflow?: string;
+}
+
+interface GateFailure {
+  readonly pullRequestNumber: number;
+  readonly headSha: string;
+  readonly report: string;
+  readonly startedAt: string;
+}
 
 export class GateStep {
-  private readonly ports: StepPorts;
-  private readonly environment: StepEnvironment;
+  private static readonly NO_CI_CHECKS: CheckSummary = { state: "passed", summary: "The Project has no CI workflow." };
 
-  constructor(ports: StepPorts, environment: StepEnvironment) {
+  private readonly ports: StepPorts;
+  private readonly environment: GateEnvironment;
+
+  constructor(ports: StepPorts, environment: GateEnvironment) {
     this.ports = ports;
     this.environment = environment;
   }
@@ -26,8 +43,33 @@ export class GateStep {
     const startedAt = this.environment.now().toISOString();
     const pullRequest = await this.ports.codeHost.readPullRequest(pullRequestNumber);
     const issue = await this.issueOf(pullRequest);
-    const startedGate = { issue, pullRequestNumber, headSha: pullRequest.headSha, pullRequestBody: pullRequest.body, startedAt };
-    return { kind: "started", startedGate };
+    const { headSha } = pullRequest;
+    const checks = await this.readChecks(headSha);
+    if (checks.state === "failed") {
+      await this.recordFailure(issue, { pullRequestNumber, headSha, report: checks.summary, startedAt });
+      return { kind: "failed", issue, report: checks.summary };
+    }
+    return { kind: "started", startedGate: { issue, pullRequestNumber, headSha, pullRequestBody: pullRequest.body, startedAt } };
+  }
+
+  private async recordFailure(issue: Issue, failure: GateFailure): Promise<void> {
+    await this.ports.tracker.setStatus(issue.id, "Ready");
+    const record = { ...this.runRecord("failed", failure.startedAt, failure.headSha), report: failure.report };
+    const detail = `The Gate failed for PR #${String(failure.pullRequestNumber)} at ${failure.headSha}, so the Issue is back in Ready:\n\n${failure.report}`;
+    await this.ports.tracker.comment(issue.id, RunComment.format(record, detail));
+  }
+
+  private runRecord(result: RunResult, startedAt: string, headSha: string): RunRecord {
+    const runLink = this.environment.runLink;
+    const record: RunRecord = { step: "gate", result, startedAt, endedAt: this.environment.now().toISOString(), headSha };
+    if (runLink === undefined) return record;
+    return { ...record, runLink };
+  }
+
+  private async readChecks(headSha: string): Promise<CheckSummary> {
+    const ciWorkflow = this.environment.ciWorkflow;
+    if (ciWorkflow === undefined) return GateStep.NO_CI_CHECKS;
+    return this.ports.codeHost.readChecks(headSha, ciWorkflow);
   }
 
   private async issueOf(pullRequest: PullRequest): Promise<Issue> {
