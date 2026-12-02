@@ -14,6 +14,8 @@ export interface StepRunContext {
 export class StepRunner {
   private static readonly TRACKER_PROVIDER = "linear";
 
+  private static readonly CODE_HOST_PROVIDER = "github";
+
   private readonly agentRunner: AgentRunner;
 
   constructor(agentRunner: AgentRunner) {
@@ -25,7 +27,12 @@ export class StepRunner {
     const facts: KitPromptFacts = buildCall === undefined ? runFacts : { ...runFacts, buildCall };
     const prompt = await KitPrompt.compose(
       step,
-      { factoryDirectory: context.factoryDirectory, projectDirectory: context.projectDirectory, trackerProvider: StepRunner.TRACKER_PROVIDER },
+      {
+        factoryDirectory: context.factoryDirectory,
+        projectDirectory: context.projectDirectory,
+        trackerProvider: StepRunner.TRACKER_PROVIDER,
+        codeHostProvider: StepRunner.CODE_HOST_PROVIDER,
+      },
       facts,
     );
     return this.agentRunner.run({

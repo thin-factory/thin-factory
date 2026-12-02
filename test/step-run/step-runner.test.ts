@@ -27,7 +27,7 @@ class RecordingAgentRunner extends AgentRunner {
 }
 
 describe("StepRunner.run", () => {
-  it("runs the Step's agent with the Kit prompt for its Step, Linear and the default Status Lines", async () => {
+  it("runs the Step's agent with the Kit prompt for its Step, Linear, GitHub and the default Status Lines", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));
     await writeFile(path.join(projectDirectory, "AGENTS.md"), "# Project\n");
@@ -43,7 +43,7 @@ describe("StepRunner.run", () => {
 
     const expectedPrompt = await KitPrompt.compose(
       "triage",
-      { factoryDirectory: FACTORY_DIRECTORY, projectDirectory, trackerProvider: "linear" },
+      { factoryDirectory: FACTORY_DIRECTORY, projectDirectory, trackerProvider: "linear", codeHostProvider: "github" },
       { event, statusLines: true },
     );
     assert.deepEqual(outcome, { kind: "succeeded" });

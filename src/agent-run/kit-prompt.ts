@@ -6,6 +6,7 @@ export interface KitPromptSources {
   readonly factoryDirectory: string;
   readonly projectDirectory: string;
   readonly trackerProvider: string;
+  readonly codeHostProvider: string;
 }
 
 export type BuildCall = { readonly section: "pick" } | { readonly section: "build"; readonly issue: string };
@@ -37,7 +38,7 @@ export class KitPrompt {
 
   private static async kitFiles(step: StepName, sources: KitPromptSources): Promise<string[]> {
     const factoryFiles = await Promise.all(
-      [KitPrompt.SHARED_KIT_DIRECTORY, `kits/${step}`, `providers/${sources.trackerProvider}`].map((kitDirectory) =>
+      [KitPrompt.SHARED_KIT_DIRECTORY, `kits/${step}`, `providers/${sources.trackerProvider}`, `providers/${sources.codeHostProvider}`].map((kitDirectory) =>
         KitPrompt.markdownFilesIn(path.join(sources.factoryDirectory, kitDirectory)),
       ),
     );
