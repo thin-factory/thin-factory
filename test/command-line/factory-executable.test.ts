@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import { ProcessRunner, type ProcessOutcome } from "../../src/agent-run/process-runner.ts";
 import { GithubWorkflowGenerator } from "../../src/entries/github-workflow-generator.ts";
 import { HarnessStub } from "../support/harness-stub.ts";
+import { GithubApiPreload } from "../support/github-api-preload.ts";
 import { LinearApiPreload } from "../support/linear-api-preload.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
 
@@ -29,6 +30,13 @@ const CONFIG_WITH_WRONG_TYPE = "caps: { max_building: one }\n";
 const CONFIG_WITH_OWNER = "owners: [mohasarc]\n";
 
 const CONFIG_WITH_TRACKER = "tracker: { provider: linear, team: KUD }\n";
+
+const CONFIG_WITH_CODE_HOST = "code_host: { provider: github, repository: mohasarc/sandbox }\n";
+
+const ONE_FAILED_GATE_ROUND = {
+  "/repos/mohasarc/sandbox/pulls/57/commits?per_page=100&page=1": [{ sha: "1111111111111111111111111111111111111111" }],
+  "/repos/mohasarc/sandbox/commits/1111111111111111111111111111111111111111/statuses?per_page=100": [{ context: "factory/gate", state: "failure" }],
+};
 
 const NO_ISSUES = { data: { issues: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } };
 
@@ -351,13 +359,13 @@ describe("bin/factory run", () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));
 
-    const outcome = await FactoryExecutable.run(["run", "gate"], {
+    const outcome = await FactoryExecutable.run(["run", "owner-decision"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath() },
     });
 
     assert.notEqual(outcome.exitCode, 0);
-    assert.match(outcome.stderr, /gate/);
+    assert.match(outcome.stderr, /owner-decision/);
     assert.equal(outcome.stdout, "");
   });
 
@@ -417,6 +425,49 @@ describe("bin/factory run", () => {
     assert.notEqual(outcome.exitCode, 0);
     assert.match(outcome.stderr, /build needs LINEAR_API_KEY$/m);
     assert.equal(await harnessStub.recordedPickInput(), undefined);
+  });
+
+  it("runs the Gate for the PR named by --pr, stating its round counted from GitHub in the agent's prompt", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_CODE_HOST);
+
+    const outcome = await FactoryExecutable.run(["run", "gate", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), GH_TOKEN: "reviewer-token", ...GithubApiPreload.environmentOf(ONE_FAILED_GATE_ROUND) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (gate) → gate\n");
+    assert.match(await harnessStub.recordedInput(), /^- pullRequestNumber: 57$/m);
+    assert.match(await harnessStub.recordedInput(), /^Gate round: 2 of 3 \(normal\)$/m);
+  });
+
+  it("refuses to run the Gate without GH_TOKEN or code_host.repository, naming both, without calling an agent", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withoutConfig();
+
+    const outcome = await FactoryExecutable.run(["run", "gate", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath() },
+    });
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /GH_TOKEN.*code_host\.repository/);
+    await assert.rejects(harnessStub.recordedInput());
+  });
+
+  it("refuses to run the Gate with an empty GH_TOKEN, as a missing Reviewer secret gives, without calling an agent", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_CODE_HOST);
+
+    const outcome = await FactoryExecutable.run(["run", "gate", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), GH_TOKEN: "" },
+    });
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /GH_TOKEN/);
+    await assert.rejects(harnessStub.recordedInput());
   });
 
   it("shows the agent's output, so a failed run names its cause", async () => {
