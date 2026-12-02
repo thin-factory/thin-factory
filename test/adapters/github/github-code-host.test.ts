@@ -776,3 +776,68 @@ describe("GitHubCodeHost.readOwnerDecision", () => {
     assert.deepEqual(await reimplementedLast.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), { kind: "reimplement", note: "Start over." });
   });
 });
+
+describe("GitHubCodeHost.readOwnerDecision on a closed PR", () => {
+  const pullRequestPath = `/repos/${REPOSITORY}/pulls/${String(PULL_REQUEST_NUMBER)}`;
+  const issuePath = `/repos/${REPOSITORY}/issues/${String(PULL_REQUEST_NUMBER)}`;
+  const owners = ["mohasarc"];
+  const headSha = "head-sha-2";
+  const sameRepository = { full_name: REPOSITORY };
+  const closedPullRequest = {
+    number: PULL_REQUEST_NUMBER,
+    html_url: PULL_REQUEST_URL,
+    state: "closed",
+    merged: false,
+    body: "## Why\n",
+    head: { ref: BRANCH, sha: headSha, repo: sameRepository },
+    base: { repo: sameRepository },
+  };
+
+  interface ClosedPullRequestScript {
+    readonly closedBy: string;
+    readonly merged?: boolean;
+    readonly reviews?: readonly unknown[];
+    readonly comments?: readonly unknown[];
+  }
+
+  function closedBy(script: ClosedPullRequestScript): ScriptedGitHubReads {
+    return new ScriptedGitHubReads({
+      [pullRequestPath]: { ...closedPullRequest, merged: script.merged ?? false },
+      [`${pullRequestPath}/reviews`]: script.reviews ?? [],
+      [`${issuePath}/comments`]: script.comments ?? [],
+      [issuePath]: { number: PULL_REQUEST_NUMBER, state: "closed", closed_by: { login: script.closedBy } },
+    });
+  }
+
+  it("reads an Owner's close without merging as reject without a reason, even after an approval", async () => {
+    const approval = { user: { login: "mohasarc" }, state: "APPROVED", commit_id: headSha, submitted_at: "2026-12-02T10:00:00Z" };
+
+    assert.deepEqual(await closedBy({ closedBy: "mohasarc" }).codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), { kind: "reject" });
+    assert.deepEqual(await closedBy({ closedBy: "mohasarc", reviews: [approval] }).codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), { kind: "reject" });
+  });
+
+  it("reads no decision when someone who is not an Owner closed the PR", async () => {
+    assert.equal(await closedBy({ closedBy: "someone-else" }).codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), undefined);
+  });
+
+  it("follows the Owner's latest /reimplement or /reject over the close, which may be the Factory's own close under the Owner's token", async () => {
+    const reimplement = { user: { login: "mohasarc" }, body: "/reimplement Start over.", created_at: "2026-12-02T11:00:00Z" };
+    const reject = { user: { login: "mohasarc" }, body: "/reject Not needed.", created_at: "2026-12-02T11:00:00Z" };
+
+    assert.deepEqual(await closedBy({ closedBy: "mohasarc", comments: [reimplement] }).codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), {
+      kind: "reimplement",
+      note: "Start over.",
+    });
+    assert.deepEqual(await closedBy({ closedBy: "mohasarc", comments: [reject] }).codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), {
+      kind: "reject",
+      reason: "Not needed.",
+    });
+  });
+
+  it("reads no reject from a merged PR, whoever closed it", async () => {
+    const gitHub = closedBy({ closedBy: "mohasarc", merged: true });
+
+    assert.equal(await gitHub.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), undefined);
+    assert.ok(!gitHub.requestedPaths.includes(issuePath));
+  });
+});
