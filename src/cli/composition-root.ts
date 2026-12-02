@@ -7,9 +7,12 @@ import { ProjectConfigLoader, type LoadedProjectConfig, type ProjectConfig } fro
 import { ProcessRunner } from "../process/process-runner.ts";
 import { BuildAgent, type BuildAgentEnvironment } from "../steps/build-agent.ts";
 import { BuildStep } from "../steps/build-step.ts";
+import { GateStep, type GateEnvironment } from "../steps/gate-step.ts";
+import { ReviewabilityAgent, type ReviewabilityAgentEnvironment } from "../steps/reviewability-agent.ts";
 import type { StepEnvironment, StepPorts } from "../steps/step.ts";
 import { BuildHandoff } from "./build-handoff.ts";
 import { EnvironmentVariables } from "./environment-variables.ts";
+import { GateHandoff } from "./gate-handoff.ts";
 
 export class CompositionRoot {
   private static readonly GITHUB_URL = "https://github.com";
@@ -38,6 +41,20 @@ export class CompositionRoot {
     return new BuildHandoff({ directory, projectDirectory: this.projectDirectory, processRunner: new ProcessRunner() });
   }
 
+  async gateStep(): Promise<GateStep> {
+    const loaded = await ProjectConfigLoader.load(this.projectDirectory);
+    return new GateStep(this.ports(loaded.config), this.gateEnvironment(loaded));
+  }
+
+  async reviewabilityAgent(pullRequestDirectory: string): Promise<ReviewabilityAgent> {
+    const harness = new ClaudeCodeHarness(new ProcessRunner(), this.environment);
+    return new ReviewabilityAgent(harness, await this.reviewabilityAgentEnvironment(pullRequestDirectory));
+  }
+
+  gateHandoff(directory: string): GateHandoff {
+    return new GateHandoff(directory);
+  }
+
   agentEnvironment(loaded: LoadedProjectConfig): BuildAgentEnvironment {
     const environment = { projectDirectory: this.projectDirectory, checkCommands: loaded.config.checkCommands };
     const guidance = loaded.guidance;
@@ -50,6 +67,21 @@ export class CompositionRoot {
     const environment = { now: () => new Date(), caps: loaded.config.caps };
     if (runLink === undefined) return environment;
     return { ...environment, runLink };
+  }
+
+  gateEnvironment(loaded: LoadedProjectConfig): GateEnvironment {
+    const environment = this.stepEnvironment(loaded);
+    const ciWorkflow = loaded.config.ciWorkflow;
+    if (ciWorkflow === undefined) return environment;
+    return { ...environment, ciWorkflow };
+  }
+
+  async reviewabilityAgentEnvironment(pullRequestDirectory: string): Promise<ReviewabilityAgentEnvironment> {
+    const loaded = await ProjectConfigLoader.load(this.projectDirectory);
+    const environment = { projectDirectory: this.projectDirectory, pullRequestDirectory };
+    const guidance = loaded.guidance;
+    if (guidance === undefined) return environment;
+    return { ...environment, guidance };
   }
 
   private ports(config: ProjectConfig): StepPorts {
