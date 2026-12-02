@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { Argument, Command, CommanderError } from "commander";
 import { AgentRunner, type AgentRunOutcome } from "../agent-run/agent-runner.ts";
 import { ProcessRunner } from "../agent-run/process-runner.ts";
-import { STEP_NAMES, type DispatchEvent, type StepName } from "../routing/factory-event.ts";
+import type { DispatchEvent, StepName } from "../routing/factory-event.ts";
 import { RouteTable } from "../routing/route-table.ts";
 import { Router } from "../routing/router.ts";
 import { StepRunner } from "../step-run/step-runner.ts";
@@ -21,6 +21,8 @@ export class FactoryCommandLine {
   private static readonly TIMED_OUT_EXIT_CODE = 1;
 
   private static readonly ROUTABLE_EVENT_KINDS = ["schedule"];
+
+  private static readonly RUNNABLE_STEPS: readonly StepName[] = ["triage"];
 
   private static readonly FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -55,7 +57,7 @@ export class FactoryCommandLine {
     program
       .command("run")
       .description("dispatch a Step and run the Steps it selects in the Project in the current directory")
-      .addArgument(new Argument("<step>", "the Step to dispatch").choices(STEP_NAMES))
+      .addArgument(new Argument("<step>", "the Step to dispatch").choices(FactoryCommandLine.RUNNABLE_STEPS))
       .action(async (step: StepName) => {
         await this.runDispatchedStep(step);
       });
