@@ -55,4 +55,13 @@ describe("InitStep.run", () => {
 
     assert.equal(await readFile(path.join(projectDirectory, ProjectConfigLoader.GUIDANCE_PATH), "utf8"), "");
   });
+
+  it("creates the Statuses and Factory labels the Tracker lacks", async () => {
+    const { step } = await InitScenarios.create();
+
+    const outcome = await step.run(INIT_OPTIONS);
+
+    assert.deepEqual(outcome.createdStatuses, ["Idea", "Building"]);
+    assert.deepEqual(outcome.createdLabels, ["self-healing"]);
+  });
 });
