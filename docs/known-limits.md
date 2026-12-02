@@ -59,6 +59,13 @@ What the Factory doesn't handle yet, and what hasn't run against the real Provid
 - Owners are matched by GitHub login. Without `owners`, no review, comment or close reaches the Owner Decision.
 - A close with a comment sends both a `pr.comment` and a `pr.closed`. The second run skips a word that an Owner note Report already links to.
 
+### Upgrade
+
+- Upgrade replaces the whole `factory.yml`. It shows the diff of a hand edit and asks first, but a yes drops the edit.
+- A Project whose config has `routes` keeps its own route table, so it doesn't get the target's route changes. Upgrade names them.
+- Upgrade changes no Linear status or label and no repository rule itself. Doctor, at its end, creates missing statuses and labels and the Factory branch ruleset, and shows the rest.
+- A run already going when Upgrade pushes finishes on the pinned version. An open Factory PR that the pinned version built is judged by the target's Gate from then on.
+
 ### Credentials (spec §7.7)
 
 - Step agents hold the Project's Linear key and the Factory tokens. A misled agent can edit Issues or push to Factory branches. It can't merge past the default branch rules, change workflows or deploy.
@@ -100,6 +107,10 @@ Every test runs against recorded answers. None of these has run against the real
 - `pull_request_review`'s `pull_request.number` and `workflow_run`'s `pull_requests[0].number`.
 - A push with the Builder's token starting the Project's CI and the Factory workflow's `pull_request` run.
 - A finished run's `updated_at` changing only on a re-run.
+
+### Factory versions
+
+- An Upgrade between two Factory versions on a Project with an open Factory PR: the changes it shows, the regenerated workflow, the push's single Gate run, and the deploy key fetching the target. No Factory release exists yet, so the first one is the first target.
 
 ### Harnesses
 
