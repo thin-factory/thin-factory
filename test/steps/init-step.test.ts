@@ -81,4 +81,28 @@ describe("InitStep.run", () => {
     assert.deepEqual(outcome.createdStatuses, ["Idea", "Building"]);
     assert.deepEqual(outcome.createdLabels, ["self-healing"]);
   });
+
+  it("sets LINEAR_API_KEY and FACTORY_GITHUB_TOKEN in the factory Environment and CLAUDE_CODE_OAUTH_TOKEN in the repository's secrets", async () => {
+    const { step } = await InitScenarios.create();
+
+    const outcome = await step.run(INIT_OPTIONS);
+
+    const secretCommands = outcome.secretSetupCommands.filter((command) => command.startsWith("gh secret set "));
+    assert.deepEqual(secretCommands, [
+      "gh secret set LINEAR_API_KEY --env factory --repo mohasarc/kudospage",
+      "gh secret set FACTORY_GITHUB_TOKEN --env factory --repo mohasarc/kudospage",
+      "gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo mohasarc/kudospage",
+    ]);
+  });
+
+  it("creates the factory Environment with its deployment branches limited to the default branch, before setting its secrets", async () => {
+    const { step } = await InitScenarios.create();
+
+    const outcome = await step.run(INIT_OPTIONS);
+
+    assert.deepEqual(outcome.secretSetupCommands.slice(0, 2), [
+      'gh api --method PUT repos/mohasarc/kudospage/environments/factory -F "deployment_branch_policy[protected_branches]=false" -F "deployment_branch_policy[custom_branch_policies]=true"',
+      'gh api --method POST repos/mohasarc/kudospage/environments/factory/deployment-branch-policies -f type=branch -f name="$(gh repo view mohasarc/kudospage --json defaultBranchRef --jq .defaultBranchRef.name)"',
+    ]);
+  });
 });
