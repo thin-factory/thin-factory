@@ -1,0 +1,30 @@
+import type { CapsConfig } from "../project-config/project-config.ts";
+
+export interface CapsSnapshot {
+  readonly buildingCount: number;
+  readonly inReviewCount: number;
+  readonly buildsStartedToday: number;
+}
+
+export type CapsVerdict = { readonly kind: "within" } | { readonly kind: "idle"; readonly reason: string };
+
+interface CapCount {
+  readonly capName: string;
+  readonly count: number;
+  readonly limit: number;
+}
+
+export class CapsGuard {
+  static beforePick(snapshot: CapsSnapshot, caps: CapsConfig): CapsVerdict {
+    return CapsGuard.firstReached([
+      { capName: "max_in_review", count: snapshot.inReviewCount, limit: caps.maxInReview },
+      { capName: "max_builds_per_day", count: snapshot.buildsStartedToday, limit: caps.maxBuildsPerDay },
+    ]);
+  }
+
+  private static firstReached(capCounts: readonly CapCount[]): CapsVerdict {
+    const reachedCap = capCounts.find((capCount) => capCount.count >= capCount.limit);
+    if (reachedCap === undefined) return { kind: "within" };
+    return { kind: "idle", reason: `${reachedCap.capName} reached (${String(reachedCap.count)}/${String(reachedCap.limit)})` };
+  }
+}
