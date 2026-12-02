@@ -17,6 +17,8 @@ function readyIssue(identifier: string, priority: IssuePriority, rank: number): 
   };
 }
 
+const NO_OPEN_PULL_REQUESTS: ReadonlySet<string> = new Set();
+
 const OPEN_BLOCKER_STATUSES: readonly IssueStatus[] = ["Backlog", "Ready", "Building", "In Review"];
 
 function blockedReadyIssue(identifier: string, blockerStatuses: readonly IssueStatus[]): Issue {
@@ -26,7 +28,7 @@ function blockedReadyIssue(identifier: string, blockerStatuses: readonly IssueSt
 
 describe("NextIssueSelector.select", () => {
   it("returns undefined when there are no Issues", () => {
-    assert.equal(NextIssueSelector.select([]), undefined);
+    assert.equal(NextIssueSelector.select([], NO_OPEN_PULL_REQUESTS), undefined);
   });
 
   it("picks the higher priority", () => {
@@ -37,50 +39,70 @@ describe("NextIssueSelector.select", () => {
       readyIssue("FAC-4", "high", 4),
     ];
 
-    assert.equal(NextIssueSelector.select(issues)?.identifier, "FAC-3");
+    assert.equal(NextIssueSelector.select(issues, NO_OPEN_PULL_REQUESTS)?.identifier, "FAC-3");
   });
 
   it("falls back to the lower rank on equal priority", () => {
     const issues = [readyIssue("FAC-1", "high", 7), readyIssue("FAC-2", "high", 2)];
 
-    assert.equal(NextIssueSelector.select(issues)?.identifier, "FAC-2");
+    assert.equal(NextIssueSelector.select(issues, NO_OPEN_PULL_REQUESTS)?.identifier, "FAC-2");
   });
 
   it("sorts no priority after low", () => {
     const issues = [readyIssue("FAC-1", "none", 1), readyIssue("FAC-2", "low", 9)];
 
-    assert.equal(NextIssueSelector.select(issues)?.identifier, "FAC-2");
+    assert.equal(NextIssueSelector.select(issues, NO_OPEN_PULL_REQUESTS)?.identifier, "FAC-2");
   });
 
   it("never picks a Held Issue, even at the top priority", () => {
     const heldIssue = { ...readyIssue("FAC-1", "urgent", 1), held: true };
 
-    assert.equal(NextIssueSelector.select([heldIssue]), undefined);
+    assert.equal(NextIssueSelector.select([heldIssue], NO_OPEN_PULL_REQUESTS), undefined);
   });
 
   it("picks the next Issue when the top one is Held", () => {
     const issues = [{ ...readyIssue("FAC-1", "urgent", 1), held: true }, readyIssue("FAC-2", "low", 2)];
 
-    assert.equal(NextIssueSelector.select(issues)?.identifier, "FAC-2");
+    assert.equal(NextIssueSelector.select(issues, NO_OPEN_PULL_REQUESTS)?.identifier, "FAC-2");
   });
 
   for (const blockerStatus of OPEN_BLOCKER_STATUSES) {
     it(`skips an Issue with a Blocker in ${blockerStatus}`, () => {
       const blockedIssue = blockedReadyIssue("FAC-1", [blockerStatus]);
 
-      assert.equal(NextIssueSelector.select([blockedIssue]), undefined);
+      assert.equal(NextIssueSelector.select([blockedIssue], NO_OPEN_PULL_REQUESTS), undefined);
     });
   }
 
   it("picks an Issue whose Blockers are all Done or Canceled", () => {
     const unblockedIssue = blockedReadyIssue("FAC-1", ["Done", "Canceled"]);
 
-    assert.equal(NextIssueSelector.select([unblockedIssue])?.identifier, "FAC-1");
+    assert.equal(NextIssueSelector.select([unblockedIssue], NO_OPEN_PULL_REQUESTS)?.identifier, "FAC-1");
   });
 
   it("picks the next Issue when the top one is Blocked", () => {
     const issues = [blockedReadyIssue("FAC-1", ["Done", "Building"]), readyIssue("FAC-2", "low", 2)];
 
-    assert.equal(NextIssueSelector.select(issues)?.identifier, "FAC-2");
+    assert.equal(NextIssueSelector.select(issues, NO_OPEN_PULL_REQUESTS)?.identifier, "FAC-2");
+  });
+
+  it("picks an Issue with an open PR over a higher-priority one without", () => {
+    const issues = [readyIssue("FAC-1", "urgent", 1), readyIssue("FAC-2", "low", 2)];
+
+    assert.equal(NextIssueSelector.select(issues, new Set(["FAC-2"]))?.identifier, "FAC-2");
+  });
+
+  it("orders Issues with an open PR by priority, then rank", () => {
+    const issues = [readyIssue("FAC-1", "low", 1), readyIssue("FAC-2", "high", 3), readyIssue("FAC-3", "high", 2)];
+
+    assert.equal(NextIssueSelector.select(issues, new Set(["FAC-1", "FAC-2", "FAC-3"]))?.identifier, "FAC-3");
+  });
+
+  it("never picks a Held or Blocked Issue for its open PR", () => {
+    const held = { ...readyIssue("FAC-1", "urgent", 1), held: true };
+    const blocked = blockedReadyIssue("FAC-2", ["Building"]);
+    const issues = [held, blocked, readyIssue("FAC-3", "low", 3)];
+
+    assert.equal(NextIssueSelector.select(issues, new Set(["FAC-1", "FAC-2"]))?.identifier, "FAC-3");
   });
 });

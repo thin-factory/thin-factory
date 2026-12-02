@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { DEFAULT_CAPS, type Caps } from "../../src/domain/caps.ts";
 import type { Issue } from "../../src/domain/issue.ts";
 import { RunComment } from "../../src/domain/run-comment.ts";
+import type { PullRequest } from "../../src/ports/code-host.ts";
 import type { AgentBuildReport } from "../../src/steps/build-agent.ts";
 import { BuildStep, type StartedBuild } from "../../src/steps/build-step.ts";
 import { FakeCodeHost } from "../fakes/fake-code-host.ts";
@@ -28,6 +29,15 @@ const RUN_LINK = "https://github.com/mohasarc/kudospage/actions/runs/42";
 const STARTED_BUILD: StartedBuild = { issue: READY_ISSUE, branch: "factory/FAC-1", startedAt: STARTED_AT.toISOString() };
 const BUNDLE_PATH = "/handoff/branch.bundle";
 const PULL_REQUEST_REPORT: AgentBuildReport = { kind: "pull-request", branch: "factory/FAC-1", title: PULL_REQUEST_TITLE, decisionBrief: DECISION_BRIEF };
+const OPEN_PULL_REQUEST_OF_FAC_2: PullRequest = {
+  number: 3,
+  url: "https://code-host.test/pull/3",
+  branch: "factory/FAC-2",
+  headSha: "head-sha-3",
+  body: DECISION_BRIEF,
+  state: "open",
+  fromFork: false,
+};
 const SUGGESTED_SPLIT = "1. Store kudos.\n2. Show kudos on the page.";
 const FAILED_REPORT = { kind: "failed", report: "The schema is missing." } as const;
 const FAILED_RUN_RECORD = {
@@ -68,6 +78,16 @@ describe("BuildStep.start", () => {
 
     assert.deepEqual(tracker.statusChanges, [{ issueId: READY_ISSUE.id, status: "Building" }]);
     assert.deepEqual(outcome, { kind: "started", startedBuild: STARTED_BUILD });
+  });
+
+  it("moves a Ready Issue with an open PR to Building before a higher-priority one without", async () => {
+    const fixIssue: Issue = { ...READY_ISSUE, id: "issue-2", identifier: "FAC-2", priority: "low" };
+    const { tracker, codeHost, step } = StepScenarios.create([READY_ISSUE, fixIssue], STARTED_AT);
+    codeHost.addPullRequest(OPEN_PULL_REQUEST_OF_FAC_2);
+
+    await step.start();
+
+    assert.deepEqual(tracker.statusChanges, [{ issueId: fixIssue.id, status: "Building" }]);
   });
 
   it("idles without a Ready Issue", async () => {
