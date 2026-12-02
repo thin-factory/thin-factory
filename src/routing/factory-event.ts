@@ -15,3 +15,10 @@ export const FACTORY_EVENT_KINDS = [
 ] as const;
 
 export type FactoryEventKind = (typeof FACTORY_EVENT_KINDS)[number];
+
+export interface ScheduleEvent {
+  readonly kind: "schedule";
+  readonly schedule: string;
+}
+
+export type FactoryEvent = ScheduleEvent;
