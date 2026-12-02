@@ -1,8 +1,10 @@
 import { Command, InvalidArgumentError, Option } from "commander";
 import type { AgentBuildReport } from "../steps/build-agent.ts";
 import type { BuildFinishOutcome, BuildStartOutcome } from "../steps/build-step.ts";
-import type { GateStartOutcome } from "../steps/gate-step.ts";
+import type { GateFinishOutcome, GateStartOutcome, StartedGate } from "../steps/gate-step.ts";
+import type { ReviewabilityResult } from "../steps/reviewability-result.ts";
 import type { BuildHandoff } from "./build-handoff.ts";
+import type { GateHandoff } from "./gate-handoff.ts";
 import { StartedBuildFile } from "./started-build-file.ts";
 import { StartedGateFile } from "./started-gate-file.ts";
 import type { CompositionRoot } from "./composition-root.ts";
@@ -36,6 +38,10 @@ interface GateHandoffOptions extends StartedGateOptions {
 
 interface GateAgentOptions extends GateHandoffOptions {
   readonly pullRequestCheckout: string;
+}
+
+interface GateFinishOptions extends GateHandoffOptions {
+  readonly agentJobResult: AgentJobResult;
 }
 
 type BuildCompositionRoot = Pick<CompositionRoot, "buildStep" | "buildAgent" | "buildHandoff">;
@@ -78,6 +84,30 @@ export class FactoryProgram {
         await compositionRoot.gateHandoff(options.handoff).write(result);
         FactoryProgram.write(program, `Handed off the Reviewability Check of ${startedGate.issue.identifier}: ${result.verdict}`);
       });
+    gate
+      .command("finish")
+      .description("Record the Gate's verdict from the handed-off result, returning the Issue to Ready on a fail. Needs the Provider secrets.")
+      .requiredOption(FactoryProgram.STARTED_GATE_OPTION, "started Gate recorded by gate start")
+      .requiredOption(FactoryProgram.HANDOFF_OPTION, "directory written by gate agent")
+      .addOption(FactoryProgram.agentJobResultOption())
+      .action(async (options: GateFinishOptions) => {
+        const startedGate = await StartedGateFile.read(options.startedGate);
+        const result = await FactoryProgram.reviewabilityResult(options.agentJobResult, compositionRoot.gateHandoff(options.handoff));
+        const outcome = await (await compositionRoot.gateStep()).finish(startedGate, result);
+        FactoryProgram.write(program, FactoryProgram.describeGateFinish(startedGate, outcome));
+      });
+  }
+
+  private static async reviewabilityResult(agentJobResult: AgentJobResult, handoff: GateHandoff): Promise<ReviewabilityResult> {
+    if (agentJobResult !== "success") return { verdict: "fail", report: `The Reviewability Check did not complete: agent job ${agentJobResult}.` };
+    return handoff.readResult();
+  }
+
+  private static describeGateFinish(startedGate: StartedGate, outcome: GateFinishOutcome): string {
+    const pullRequest = `PR #${String(startedGate.pullRequestNumber)}`;
+    if (outcome.kind === "ignored") return `Gate of ${startedGate.issue.identifier} on ${pullRequest} ignored: ${outcome.reason}`;
+    if (outcome.kind === "failed") return `Gate failed ${outcome.issue.identifier} on ${pullRequest}; returned it to Ready`;
+    return `Gate passed ${outcome.issue.identifier} on ${pullRequest} at ${startedGate.headSha}`;
   }
 
   private static agentJobResultOption(): Option {
