@@ -86,7 +86,12 @@ export class GithubActionsEntry {
 
   private static readonly WORKFLOW_RUN_PAYLOAD_SCHEMA = z.object({
     action: z.literal("completed"),
-    workflow_run: z.object({ conclusion: z.string(), pull_requests: z.array(z.object({ head: z.object({ ref: z.string() }) })) }),
+    workflow_run: z.object({
+      conclusion: z.string(),
+      head_repository: GithubActionsEntry.REPOSITORY_SCHEMA.nullable(),
+      pull_requests: z.array(z.object({ head: z.object({ ref: z.string() }) })),
+    }),
+    repository: GithubActionsEntry.REPOSITORY_SCHEMA,
   });
 
   private static readonly BRANCH_REF_PREFIX = "refs/heads/";
@@ -176,10 +181,12 @@ export class GithubActionsEntry {
   private static checksCompletedEventOf(payload: unknown): ChecksCompletedEvent | undefined {
     const parsed = GithubActionsEntry.WORKFLOW_RUN_PAYLOAD_SCHEMA.safeParse(payload);
     if (!parsed.success) return undefined;
-    const { conclusion, pull_requests: pullRequests } = parsed.data.workflow_run;
+    const { workflow_run: workflowRun, repository } = parsed.data;
+    const { conclusion, head_repository: headRepository, pull_requests: pullRequests } = workflowRun;
     const [pullRequest] = pullRequests;
     const isCancelled = conclusion === GithubActionsEntry.CANCELLED_CONCLUSION;
     if (isCancelled || pullRequest === undefined) return undefined;
+    if (!GithubActionsEntry.isFromRepository(headRepository?.full_name, repository.full_name)) return undefined;
     return { kind: "checks.completed", pullRequest: { branch: pullRequest.head.ref }, conclusion };
   }
 
