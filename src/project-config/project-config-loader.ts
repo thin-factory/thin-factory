@@ -1,0 +1,100 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { parse as parseYaml } from "yaml";
+import { z } from "zod";
+import { HARNESS_NAMES, type HarnessSelection } from "../agent-run/harness-invocation.ts";
+import { HarnessConfig, type ProjectConfig } from "./project-config.ts";
+
+export class ProjectConfigLoader {
+  static readonly CONFIG_PATH = ".factory/config.yml";
+
+  private static readonly STEP_HARNESS_SCHEMA = z
+    .strictObject({
+      provider: z.enum(HARNESS_NAMES),
+      model: z.string().exactOptional(),
+    })
+    .transform((stepHarness) => ProjectConfigLoader.selectionOf(stepHarness.provider, stepHarness.model));
+
+  private static readonly HARNESS_SCHEMA = z
+    .strictObject({
+      default: z.enum(HARNESS_NAMES).default("claude-code"),
+      triage: ProjectConfigLoader.STEP_HARNESS_SCHEMA.exactOptional(),
+      build: ProjectConfigLoader.STEP_HARNESS_SCHEMA.exactOptional(),
+      gate: ProjectConfigLoader.STEP_HARNESS_SCHEMA.exactOptional(),
+      "owner-decision": ProjectConfigLoader.STEP_HARNESS_SCHEMA.exactOptional(),
+    })
+    .prefault({})
+    .transform(({ default: defaultHarness, ...perStep }) => new HarnessConfig({ harness: defaultHarness }, perStep));
+
+  private static readonly CAPS_SCHEMA = z
+    .strictObject({
+      max_building: z.number().int().nonnegative().default(1),
+      max_in_review: z.number().int().nonnegative().default(3),
+      max_builds_per_day: z.number().int().nonnegative().default(3),
+      max_gate_rounds: z.number().int().positive().default(3),
+    })
+    .prefault({})
+    .transform((caps) => ({
+      maxBuilding: caps.max_building,
+      maxInReview: caps.max_in_review,
+      maxBuildsPerDay: caps.max_builds_per_day,
+      maxGateRounds: caps.max_gate_rounds,
+    }));
+
+  private static readonly SCHEMA: z.ZodType<ProjectConfig> = z
+    .strictObject({
+      factory_version: z.string().exactOptional(),
+      tracker: z.strictObject({ provider: z.literal("linear"), team: z.string() }).exactOptional(),
+      code_host: z.strictObject({ provider: z.literal("github"), repository: z.string() }).exactOptional(),
+      owners: z.array(z.string()).default([]),
+      identities: z.strictObject({ builder: z.string(), reviewer: z.string() }).exactOptional(),
+      harness: ProjectConfigLoader.HARNESS_SCHEMA,
+      check_commands: z.array(z.string()).default([]),
+      ci_workflows: z.array(z.string()).default([]),
+      caps: ProjectConfigLoader.CAPS_SCHEMA,
+      schedules: z.record(z.string(), z.string()).default({ triage: "0 6 * * *", build: "0 * * * *" }),
+      status_lines: z.boolean().default(true),
+      agent_timeout_minutes: z.number().positive().default(60),
+    })
+    .transform((file) => ({
+      factoryVersion: file.factory_version,
+      tracker: file.tracker,
+      codeHost: file.code_host,
+      owners: file.owners,
+      identities: file.identities,
+      harness: file.harness,
+      checkCommands: file.check_commands,
+      ciWorkflows: file.ci_workflows,
+      caps: file.caps,
+      schedules: file.schedules,
+      statusLines: file.status_lines,
+      agentTimeoutMinutes: file.agent_timeout_minutes,
+    }));
+
+  private static readonly MISSING_FILE_ERROR_CODE = "ENOENT";
+
+  private static readonly NO_KEYS = {};
+
+  static async load(projectDirectory: string): Promise<ProjectConfig> {
+    const configFile = await ProjectConfigLoader.configFileContent(path.join(projectDirectory, ProjectConfigLoader.CONFIG_PATH));
+    return ProjectConfigLoader.SCHEMA.parse(configFile);
+  }
+
+  private static async configFileContent(configPath: string): Promise<unknown> {
+    try {
+      return parseYaml(await readFile(configPath, "utf8"));
+    } catch (error) {
+      if (ProjectConfigLoader.isMissingFile(error)) return ProjectConfigLoader.NO_KEYS;
+      throw error;
+    }
+  }
+
+  private static isMissingFile(error: unknown): boolean {
+    return error instanceof Error && "code" in error && error.code === ProjectConfigLoader.MISSING_FILE_ERROR_CODE;
+  }
+
+  private static selectionOf(harness: HarnessSelection["harness"], model: string | undefined): HarnessSelection {
+    if (model === undefined) return { harness };
+    return { harness, model };
+  }
+}

@@ -1,0 +1,49 @@
+import type { HarnessSelection } from "../agent-run/harness-invocation.ts";
+import type { StepName } from "../routing/factory-event.ts";
+
+export interface CapsConfig {
+  readonly maxBuilding: number;
+  readonly maxInReview: number;
+  readonly maxBuildsPerDay: number;
+  readonly maxGateRounds: number;
+}
+
+export class HarnessConfig {
+  readonly default: HarnessSelection;
+  readonly perStep: Partial<Record<StepName, HarnessSelection>>;
+
+  constructor(defaultSelection: HarnessSelection, perStep: Partial<Record<StepName, HarnessSelection>>) {
+    this.default = defaultSelection;
+    this.perStep = perStep;
+  }
+}
+
+export interface TrackerConfig {
+  readonly provider: "linear";
+  readonly team: string;
+}
+
+export interface CodeHostConfig {
+  readonly provider: "github";
+  readonly repository: string;
+}
+
+export interface IdentitiesConfig {
+  readonly builder: string;
+  readonly reviewer: string;
+}
+
+export interface ProjectConfig {
+  readonly factoryVersion: string | undefined;
+  readonly tracker: TrackerConfig | undefined;
+  readonly codeHost: CodeHostConfig | undefined;
+  readonly owners: readonly string[];
+  readonly identities: IdentitiesConfig | undefined;
+  readonly harness: HarnessConfig;
+  readonly checkCommands: readonly string[];
+  readonly ciWorkflows: readonly string[];
+  readonly caps: CapsConfig;
+  readonly schedules: Readonly<Record<string, string>>;
+  readonly statusLines: boolean;
+  readonly agentTimeoutMinutes: number;
+}
