@@ -153,16 +153,36 @@ describe("OwnerDecisionStep.run", () => {
     assert.deepEqual(tracker.statusChanges, []);
   });
 
-  it("decides nothing on an approved PR that is no longer open", async () => {
-    for (const state of ["closed", "merged"] as const) {
-      const { tracker, codeHost, step } = OwnerDecisionScenarios.create({ ...PULL_REQUEST, state });
-      await OwnerDecisionScenarios.recordGate(tracker, "succeeded", HEAD_SHA);
-      await codeHost.approve(PULL_REQUEST.number, OWNER);
+  it("decides nothing on an approved PR that is closed", async () => {
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create({ ...PULL_REQUEST, state: "closed" });
+    await OwnerDecisionScenarios.recordGate(tracker, "succeeded", HEAD_SHA);
+    await codeHost.approve(PULL_REQUEST.number, OWNER);
 
-      assert.deepEqual(await step.run(PULL_REQUEST.number), { kind: "no-decision" }, `on a ${state} PR`);
-      assert.deepEqual(codeHost.mergedPullRequests, []);
-      assert.deepEqual(codeHost.pullRequestComments, []);
-    }
+    assert.deepEqual(await step.run(PULL_REQUEST.number), { kind: "no-decision" });
+    assert.deepEqual(codeHost.mergedPullRequests, []);
+    assert.deepEqual(codeHost.pullRequestComments, []);
+    assert.deepEqual(tracker.statusChanges, []);
+  });
+
+  it("sets the Issue of a PR merged without the Factory recording it to Done and posts a run comment", async () => {
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create({ ...PULL_REQUEST, state: "merged" });
+
+    const outcome = await step.run(PULL_REQUEST.number);
+
+    assert.deepEqual(outcome, { kind: "merge-recorded", issue: IN_REVIEW_ISSUE });
+    assert.deepEqual(codeHost.mergedPullRequests, []);
+    assert.deepEqual(tracker.statusChanges, [{ issueId: IN_REVIEW_ISSUE.id, status: "Done" }]);
+    const [runComment, ...otherComments] = tracker.comments;
+    assert.deepEqual(otherComments, []);
+    assert.deepEqual(RunComment.parse(runComment?.body ?? ""), {
+      step: "owner-decision",
+      result: "succeeded",
+      startedAt: DECIDED_AT.toISOString(),
+      endedAt: DECIDED_AT.toISOString(),
+      runLink: RUN_LINK,
+      headSha: HEAD_SHA,
+    });
+    assert.ok(runComment?.body.includes("PR #7"));
   });
 
   it("decides nothing on approved PRs that are not Factory PRs, such as the Owner's own or a fork's", async () => {
