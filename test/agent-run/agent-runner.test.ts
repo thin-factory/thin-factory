@@ -8,12 +8,12 @@ import { ClaudeStub } from "../support/claude-stub.ts";
 const FAILING_EXIT_CODE = 3;
 
 class AgentRequests {
-  static triage(claudeStub: ClaudeStub): AgentRequest {
+  static triage(claudeStub: ClaudeStub, environment: NodeJS.ProcessEnv = {}): AgentRequest {
     return {
       selection: { harness: "claude-code" },
       prompt: "Triage the Backlog.",
       projectDirectory: tmpdir(),
-      environment: { PATH: claudeStub.searchPath() },
+      environment: { ...environment, PATH: claudeStub.searchPath() },
     };
   }
 }
@@ -34,5 +34,18 @@ describe("AgentRunner.run outcome", () => {
     const outcome = await new AgentRunner(new ProcessRunner()).run(AgentRequests.triage(claudeStub));
 
     assert.deepEqual(outcome, { kind: "failed", exitCode: FAILING_EXIT_CODE });
+  });
+});
+
+describe("AgentRunner.run environment", () => {
+  it("passes the agent only the variables on its allowlist", async () => {
+    const claudeStub = await ClaudeStub.install(0);
+    const environment = { HOME: "/home/factory", LINEAR_API_KEY: "linear-key", CLAUDE_CODE_OAUTH_TOKEN: "claude-token", FACTORY_UNLISTED_SECRET: "secret" };
+
+    await new AgentRunner(new ProcessRunner()).run(AgentRequests.triage(claudeStub, environment));
+
+    const variableNames = await claudeStub.recordedVariableNames();
+    assert.ok(["PATH", "HOME", "LINEAR_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"].every((name) => variableNames.includes(name)), variableNames.join(", "));
+    assert.ok(!variableNames.includes("FACTORY_UNLISTED_SECRET"), variableNames.join(", "));
   });
 });

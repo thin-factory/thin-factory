@@ -13,7 +13,7 @@ export class ClaudeStub {
 
   static async install(exitCode: number): Promise<ClaudeStub> {
     const directory = await mkdtemp(path.join(tmpdir(), "factory-claude-stub-"));
-    const script = ["#!/bin/sh", `cat > '${directory}/input'`, `exit ${String(exitCode)}`, ""].join("\n");
+    const script = ["#!/bin/sh", `cat > '${directory}/input'`, `env > '${directory}/environment'`, `exit ${String(exitCode)}`, ""].join("\n");
     await writeFile(path.join(directory, "claude"), script, { mode: ClaudeStub.EXECUTABLE_MODE });
     return new ClaudeStub(directory);
   }
@@ -24,5 +24,13 @@ export class ClaudeStub {
 
   recordedInput(): Promise<string> {
     return readFile(path.join(this.directory, "input"), "utf8");
+  }
+
+  async recordedVariableNames(): Promise<string[]> {
+    const environmentLines = await readFile(path.join(this.directory, "environment"), "utf8");
+    return environmentLines
+      .split("\n")
+      .filter((environmentLine) => environmentLine.includes("="))
+      .map((environmentLine) => environmentLine.slice(0, environmentLine.indexOf("=")));
   }
 }
