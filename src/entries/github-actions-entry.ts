@@ -8,6 +8,7 @@ import {
   type PullRequestClosedEvent,
   type PullRequestMergedEvent,
   type PullRequestOpenedEvent,
+  type PullRequestReviewEvent,
   type ScheduleEvent,
   type StepName,
 } from "../routing/factory-event.ts";
@@ -52,6 +53,13 @@ export class GithubActionsEntry {
     sender: GithubActionsEntry.SENDER_SCHEMA,
   });
 
+  private static readonly PULL_REQUEST_REVIEW_PAYLOAD_SCHEMA = z.object({
+    action: z.literal("submitted"),
+    review: z.object({ state: z.string() }),
+    pull_request: z.object({ head: z.object({ ref: z.string() }) }),
+    sender: GithubActionsEntry.SENDER_SCHEMA,
+  });
+
   private readonly config: ProjectConfig;
 
   constructor(config: ProjectConfig) {
@@ -91,6 +99,8 @@ export class GithubActionsEntry {
         return GithubActionsEntry.dispatchEventOf(nativeEvent.payload);
       case "pull_request":
         return GithubActionsEntry.pullRequestEventOf(nativeEvent.payload);
+      case "pull_request_review":
+        return GithubActionsEntry.pullRequestReviewEventOf(nativeEvent.payload);
       default:
         return undefined;
     }
@@ -124,5 +134,12 @@ export class GithubActionsEntry {
     if (action !== "closed") return undefined;
     if (pullRequest.merged === true) return { kind: "pr.merged", pullRequest: { branch, author } };
     return { kind: "pr.closed", pullRequest: { branch }, actor: sender.login };
+  }
+
+  private static pullRequestReviewEventOf(payload: unknown): PullRequestReviewEvent | undefined {
+    const parsed = GithubActionsEntry.PULL_REQUEST_REVIEW_PAYLOAD_SCHEMA.safeParse(payload);
+    if (!parsed.success) return undefined;
+    const { review, pull_request: pullRequest, sender } = parsed.data;
+    return { kind: "pr.review", pullRequest: { branch: pullRequest.head.ref }, actor: sender.login, state: review.state };
   }
 }
