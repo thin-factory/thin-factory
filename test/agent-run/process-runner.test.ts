@@ -8,6 +8,14 @@ const FAILING_EXIT_CODE = 3;
 
 const SIGNALLED_EXIT_CODE = -1;
 
+const SHORT_TIMEOUT_MILLISECONDS = 100;
+
+const LONG_TIMEOUT_MILLISECONDS = 2_000;
+
+const TEST_TIMEOUT_MILLISECONDS = 3_000;
+
+const SLOW_TEST_TIMEOUT_MILLISECONDS = 4_000;
+
 describe("ProcessRunner.run exit codes", () => {
   it("reports a non-zero exit code with the output", async () => {
     const outcome = await new ProcessRunner().run({
@@ -16,7 +24,7 @@ describe("ProcessRunner.run exit codes", () => {
       workingDirectory: tmpdir(),
     });
 
-    assert.deepEqual(outcome, { exitCode: FAILING_EXIT_CODE, stdout: "out", stderr: "broken" });
+    assert.deepEqual(outcome, { exitCode: FAILING_EXIT_CODE, stdout: "out", stderr: "broken", timedOut: false });
   });
 
   it("reports a process killed by a signal as exit code -1", async () => {
@@ -95,5 +103,43 @@ describe("ProcessRunner.run output forwarding", () => {
     });
 
     assert.deepEqual([stdout.text(), stderr.text()], ["progress", "reason"]);
+  });
+});
+
+describe("ProcessRunner.run timeout", () => {
+  it("kills a process still running at its timeout, even one whose child holds its output open", { timeout: TEST_TIMEOUT_MILLISECONDS }, async () => {
+    const outcome = await new ProcessRunner().run({
+      command: "/bin/sh",
+      args: ["-c", "sleep 30; true"],
+      workingDirectory: tmpdir(),
+      timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS,
+    });
+
+    assert.equal(outcome.timedOut, true);
+    assert.equal(outcome.exitCode, SIGNALLED_EXIT_CODE);
+  });
+
+  it("settles when the process exits while a background child still holds its output", { timeout: SLOW_TEST_TIMEOUT_MILLISECONDS }, async () => {
+    const outcome = await new ProcessRunner().run({
+      command: "/bin/sh",
+      args: ["-c", "sleep 30 & exit 0"],
+      workingDirectory: tmpdir(),
+      timeoutMilliseconds: LONG_TIMEOUT_MILLISECONDS,
+    });
+
+    assert.equal(outcome.timedOut, false);
+    assert.equal(outcome.exitCode, 0);
+  });
+
+  it("leaves a process that finishes before its timeout alone", async () => {
+    const outcome = await new ProcessRunner().run({
+      command: process.execPath,
+      args: ["-e", ""],
+      workingDirectory: tmpdir(),
+      timeoutMilliseconds: TEST_TIMEOUT_MILLISECONDS,
+    });
+
+    assert.equal(outcome.timedOut, false);
+    assert.equal(outcome.exitCode, 0);
   });
 });
