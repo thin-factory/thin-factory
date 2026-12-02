@@ -71,4 +71,49 @@ describe("RoutingDecision.describe", () => {
 
     assert.equal(decision.describe(), "event schedule (morning) → triage, build");
   });
+
+  it("names the PR branch and actor of a PR comment, as in spec §8.10", () => {
+    const decision = new RoutingDecision({ kind: "pr.comment", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc" }, ["owner-decision"]);
+
+    assert.equal(decision.describe(), "event pr.comment (pr factory/KUD-42, actor mohasarc) → owner-decision");
+  });
+
+  it("names the PR author and actor of an opened PR", () => {
+    const decision = new RoutingDecision(
+      { kind: "pr.opened", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" },
+      ["gate"],
+    );
+
+    assert.equal(decision.describe(), "event pr.opened (pr factory/KUD-42, author factory-builder, actor factory-builder) → gate");
+  });
+
+  it("names the review state of a PR review", () => {
+    const decision = new RoutingDecision({ kind: "pr.review", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc", state: "approved" }, []);
+
+    assert.equal(decision.describe(), "event pr.review (pr factory/KUD-42, actor mohasarc, state approved) → no route");
+  });
+
+  it("names the actor of a closed PR", () => {
+    const decision = new RoutingDecision({ kind: "pr.closed", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc" }, []);
+
+    assert.equal(decision.describe(), "event pr.closed (pr factory/KUD-42, actor mohasarc) → no route");
+  });
+
+  it("names the PR author of a merged PR", () => {
+    const decision = new RoutingDecision({ kind: "pr.merged", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" } }, []);
+
+    assert.equal(decision.describe(), "event pr.merged (pr factory/KUD-42, author factory-builder) → no route");
+  });
+
+  it("names the conclusion of completed checks", () => {
+    const decision = new RoutingDecision({ kind: "checks.completed", pullRequest: { branch: "factory/KUD-42" }, conclusion: "success" }, ["gate"]);
+
+    assert.equal(decision.describe(), "event checks.completed (pr factory/KUD-42, conclusion success) → gate");
+  });
+
+  it("prints no detail for an event without fields", () => {
+    const decision = new RoutingDecision({ kind: "main.moved" }, ["gate"]);
+
+    assert.equal(decision.describe(), "event main.moved → gate");
+  });
 });
