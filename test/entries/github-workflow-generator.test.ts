@@ -164,3 +164,32 @@ describe("GithubWorkflowGenerator.generate run job", () => {
     assert.equal(runStepEnvironment.LINEAR_API_KEY, "${{ secrets.LINEAR_API_KEY }}");
   });
 });
+
+describe("GithubWorkflowGenerator.generate run job Harnesses", () => {
+  it("installs a pinned Claude Code and passes its token when no Step selects another Harness", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    const run = workflow.jobs.run;
+    const installs = WorkflowSteps.mentioning(run, "npm install --global").map((step) => step.run);
+    const [runStep] = WorkflowSteps.mentioning(run, "entry github --run");
+    const runStepEnvironment = runStep?.env ?? {};
+    assert.equal(installs.length, 1);
+    assert.match(installs[0] ?? "", /^npm install --global @anthropic-ai\/claude-code@\d+\.\d+\.\d+$/);
+    assert.equal(runStepEnvironment.CLAUDE_CODE_OAUTH_TOKEN, "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}");
+    assert.equal(runStepEnvironment.CODEX_API_KEY, undefined);
+  });
+
+  it("installs a pinned version and passes the token of every Harness a Step selects", async () => {
+    const workflow = await GeneratedWorkflowOf.config(`${PINNED_CONFIG}harness: { triage: { provider: codex } }\n`);
+
+    const run = workflow.jobs.run;
+    const installs = WorkflowSteps.mentioning(run, "npm install --global").map((step) => step.run);
+    const [runStep] = WorkflowSteps.mentioning(run, "entry github --run");
+    const runStepEnvironment = runStep?.env ?? {};
+    assert.equal(installs.length, 2);
+    assert.match(installs[0] ?? "", /^npm install --global @anthropic-ai\/claude-code@\d+\.\d+\.\d+$/);
+    assert.match(installs[1] ?? "", /^npm install --global @openai\/codex@\d+\.\d+\.\d+$/);
+    assert.equal(runStepEnvironment.CLAUDE_CODE_OAUTH_TOKEN, "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}");
+    assert.equal(runStepEnvironment.CODEX_API_KEY, "${{ secrets.CODEX_API_KEY }}");
+  });
+});
