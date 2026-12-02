@@ -3,6 +3,7 @@ import { Argument, Command, CommanderError, Option } from "commander";
 import { AgentRunner, type AgentRunOutcome } from "../agent-run/agent-runner.ts";
 import { ProcessRunner } from "../agent-run/process-runner.ts";
 import { GithubActionsEntry, type GithubActionsRun } from "../entries/github-actions-entry.ts";
+import { GithubWorkflowGenerator, type PinnedProjectConfig } from "../entries/github-workflow-generator.ts";
 import { LocalEntry, type LocalEventOptions } from "../entries/local-entry.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
 import { ProjectConfigLoader } from "../project-config/project-config-loader.ts";
@@ -93,6 +94,15 @@ export class FactoryCommandLine {
         }
         await this.runGithubEventStep(options.run, run, config, command);
       });
+    program
+      .command("workflow")
+      .description("print the workflow an environment needs to run the Factory")
+      .command("github")
+      .description("print .github/workflows/factory.yml generated from the Project config")
+      .action(async (_options: unknown, command: Command) => {
+        const config = FactoryCommandLine.pinnedConfigOf(await FactoryCommandLine.projectConfig(command), command);
+        this.output.write(GithubWorkflowGenerator.generate(config));
+      });
     return program;
   }
 
@@ -151,6 +161,12 @@ export class FactoryCommandLine {
     const result = LocalEntry.eventOf(eventKind, options);
     if (result.built) return result.event;
     command.error(`error: ${eventKind} needs ${result.missingOptions.join(", ")}`, { code: "factory.missingEventOption" });
+  }
+
+  private static pinnedConfigOf(config: ProjectConfig, command: Command): PinnedProjectConfig {
+    const { factoryVersion } = config;
+    if (factoryVersion !== undefined) return { ...config, factoryVersion };
+    command.error(`error: factory workflow github needs factory_version in ${ProjectConfigLoader.CONFIG_PATH}`, { code: "factory.unpinnedFactoryVersion" });
   }
 
   private static githubActionsRun(command: Command): GithubActionsRun {
