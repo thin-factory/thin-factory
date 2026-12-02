@@ -617,6 +617,7 @@ describe("GitHubCodeHost.readChecks", () => {
 describe("GitHubCodeHost.readOwnerDecision", () => {
   const pullRequestPath = `/repos/${REPOSITORY}/pulls/${String(PULL_REQUEST_NUMBER)}`;
   const reviewsPath = `${pullRequestPath}/reviews`;
+  const commentsPath = `/repos/${REPOSITORY}/issues/${String(PULL_REQUEST_NUMBER)}/comments`;
   const sameRepository = { full_name: REPOSITORY };
   const owners = ["mohasarc"];
   const headSha = "head-sha-2";
@@ -630,19 +631,23 @@ describe("GitHubCodeHost.readOwnerDecision", () => {
     base: { repo: sameRepository },
   };
 
-  function review(login: string, state: string, commitId: string) {
-    return { user: { login }, state, commit_id: commitId };
+  function review(login: string, state: string, commitId: string, submittedAt = "2026-12-02T10:00:00Z") {
+    return { user: { login }, state, commit_id: commitId, submitted_at: submittedAt };
   }
 
-  function codeHostWithReviews(reviews: readonly unknown[]): ScriptedGitHubReads {
-    return new ScriptedGitHubReads({ [pullRequestPath]: pullRequest, [reviewsPath]: reviews });
+  function comment(login: string, body: string, createdAt = "2026-12-02T11:00:00Z") {
+    return { user: { login }, body, created_at: createdAt };
+  }
+
+  function codeHostWithReviews(reviews: readonly unknown[], comments: readonly unknown[] = []): ScriptedGitHubReads {
+    return new ScriptedGitHubReads({ [pullRequestPath]: pullRequest, [reviewsPath]: reviews, [commentsPath]: comments });
   }
 
   it("reads an Owner's approval of the PR's head as approve", async () => {
     const gitHub = codeHostWithReviews([review("mohasarc", "APPROVED", headSha)]);
 
     assert.deepEqual(await gitHub.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), { kind: "approve", headSha });
-    assert.deepEqual(gitHub.requestedPaths, [pullRequestPath, reviewsPath]);
+    assert.deepEqual(gitHub.requestedPaths, [pullRequestPath, reviewsPath, commentsPath]);
   });
 
   it("ignores approvals by others than the Owners and approvals of an earlier head", async () => {
@@ -661,5 +666,44 @@ describe("GitHubCodeHost.readOwnerDecision", () => {
 
   it("reads no decision without reviews", async () => {
     assert.equal(await codeHostWithReviews([]).codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), undefined);
+  });
+
+  it("reads an Owner's /reimplement comment as reimplement, with the rest of the comment as its note", async () => {
+    const gitHub = codeHostWithReviews([], [comment("mohasarc", "/reimplement Store kudos per page.\n\nNot globally.")]);
+
+    assert.deepEqual(await gitHub.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), { kind: "reimplement", note: "Store kudos per page.\n\nNot globally." });
+  });
+
+  it("reads a bare /reimplement as reimplement with an empty note", async () => {
+    const gitHub = codeHostWithReviews([], [comment("mohasarc", "/reimplement")]);
+
+    assert.deepEqual(await gitHub.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), { kind: "reimplement", note: "" });
+  });
+
+  it("ignores /reimplement comments by others than the Owners and comments that do not start with the command", async () => {
+    const gitHub = codeHostWithReviews(
+      [],
+      [
+        comment("someone-else", "/reimplement Start over."),
+        { user: null, body: "/reimplement Start over.", created_at: "2026-12-02T11:00:00Z" },
+        comment("mohasarc", "/reimplementation is not a command"),
+        comment("mohasarc", "Please /reimplement this."),
+        { user: { login: "mohasarc" }, created_at: "2026-12-02T11:00:00Z" },
+      ],
+    );
+
+    assert.equal(await gitHub.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), undefined);
+  });
+
+  it("follows the Owner's latest decision across approvals of the head and /reimplement comments", async () => {
+    const approval = review("mohasarc", "APPROVED", headSha, "2026-12-02T10:00:00Z");
+    const earlierReimplement = comment("mohasarc", "/reimplement Start over.", "2026-12-02T09:00:00Z");
+    const laterReimplement = comment("mohasarc", "/reimplement Start over.", "2026-12-02T11:00:00Z");
+
+    const approvedLast = codeHostWithReviews([approval], [earlierReimplement]);
+    const reimplementedLast = codeHostWithReviews([approval], [laterReimplement]);
+
+    assert.deepEqual(await approvedLast.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), { kind: "approve", headSha });
+    assert.deepEqual(await reimplementedLast.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), { kind: "reimplement", note: "Start over." });
   });
 });
