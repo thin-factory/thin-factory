@@ -76,6 +76,10 @@ export class FakeTracker implements Tracker {
     return Promise.resolve();
   }
 
+  addHumanComment(issueId: string, comment: IssueComment): void {
+    this.issueComments.push({ issueId, ...comment });
+  }
+
   listComments(issueId: string): Promise<IssueComment[]> {
     const commentsOnIssue = this.issueComments.filter((comment) => comment.issueId === issueId);
     return Promise.resolve(commentsOnIssue.map(({ body, createdAt }) => ({ body, createdAt })));

@@ -27,7 +27,7 @@ const PULL_REQUEST_TITLE = "Let visitors leave kudos";
 const STARTED_AT = new Date("2026-12-02T09:00:00.000Z");
 const ENDED_AT = new Date("2026-12-02T09:20:00.000Z");
 const RUN_LINK = "https://github.com/mohasarc/kudospage/actions/runs/42";
-const STARTED_BUILD: StartedBuild = { issue: READY_ISSUE, branch: "factory/FAC-1", startedAt: STARTED_AT.toISOString(), from: "ready" };
+const STARTED_BUILD: StartedBuild = { issue: READY_ISSUE, branch: "factory/FAC-1", startedAt: STARTED_AT.toISOString(), issueComments: [], from: "ready" };
 const BUNDLE_PATH = "/handoff/branch.bundle";
 const PULL_REQUEST_REPORT: AgentBuildReport = { kind: "pull-request", branch: "factory/FAC-1", title: PULL_REQUEST_TITLE, decisionBrief: DECISION_BRIEF };
 const OPEN_PULL_REQUEST_OF_FAC_2: PullRequest = {
@@ -101,6 +101,20 @@ describe("BuildStep.start", () => {
     assert.deepEqual(outcome, { kind: "started", startedBuild: STARTED_BUILD });
   });
 
+  it("puts the Issue's comments into the started Build, oldest first, leaving out run comments", async () => {
+    const { tracker, step } = StepScenarios.create([READY_ISSUE], STARTED_AT);
+    const ownerNote = { body: "Keep the kudos short.", createdAt: "2026-12-02T08:00:00.000Z" };
+    const earlierOwnerNote = { body: "Kudos are public.", createdAt: "2026-12-01T08:00:00.000Z" };
+    await tracker.comment(READY_ISSUE.id, RunComment.format(gateRecord("failed", "2026-12-02T07:00:00.000Z", "No before and after.")));
+    tracker.addHumanComment(READY_ISSUE.id, ownerNote);
+    tracker.addHumanComment(READY_ISSUE.id, earlierOwnerNote);
+    tracker.addHumanComment("issue-2", { body: "Another Issue's note.", createdAt: "2026-12-02T08:30:00.000Z" });
+
+    const outcome = await step.start();
+
+    assert.deepEqual(outcome, { kind: "started", startedBuild: { ...STARTED_BUILD, issueComments: [earlierOwnerNote, ownerNote] } });
+  });
+
   it("moves a Ready Issue with an open PR to Building before a higher-priority one without", async () => {
     const fixIssue: Issue = { ...READY_ISSUE, id: "issue-2", identifier: "FAC-2", priority: "low" };
     const { tracker, codeHost, step } = StepScenarios.create([READY_ISSUE, fixIssue], STARTED_AT);
@@ -128,6 +142,7 @@ describe("BuildStep.start", () => {
         issue: fixIssue,
         branch: "factory/FAC-2",
         startedAt: STARTED_AT.toISOString(),
+        issueComments: [],
         from: "gate",
         pullRequest: { number: OPEN_PULL_REQUEST_OF_FAC_2.number, url: OPEN_PULL_REQUEST_OF_FAC_2.url },
         gateReport: "No way to check it in a minute.",
