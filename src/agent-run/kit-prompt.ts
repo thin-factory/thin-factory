@@ -80,8 +80,15 @@ export class KitPrompt {
   }
 
   private static eventSection(event: FactoryEvent): string {
-    const fieldLines = Object.entries(event).map(([fieldName, fieldValue]: [string, unknown]) => `- ${fieldName}: ${String(fieldValue)}`);
+    const fieldLines = Object.entries(event).flatMap(([fieldName, fieldValue]: [string, unknown]) => KitPrompt.factLinesOf(fieldName, fieldValue));
     return ["Factory Event:", ...fieldLines].join("\n");
+  }
+
+  private static factLinesOf(factName: string, factValue: unknown): string[] {
+    if (typeof factValue === "object" && factValue !== null) {
+      return Object.entries(factValue).flatMap(([nestedName, nestedValue]: [string, unknown]) => KitPrompt.factLinesOf(`${factName}.${nestedName}`, nestedValue));
+    }
+    return [`- ${factName}: ${String(factValue)}`];
   }
 
   private static statusLinesSection(statusLines: boolean): string {
