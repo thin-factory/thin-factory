@@ -420,6 +420,27 @@ describe("Main Loop on fakes", () => {
     assert.match(loop.tracker.comments.at(-1)?.body ?? "", /No reason given/);
   });
 
+  it("keeps an escalated Issue in Backlog when the Gate's close of its PR, made with the Owner's token, runs the Owner Decision", async () => {
+    const escalated = MainLoop.readyIssue("FAC-1", 1);
+    const loop = await MainLoop.create([escalated], NEXT_DAY_TICK_TIMES);
+    loop.codeHost.tokenLogin = OWNER;
+    await loop.build();
+    await loop.passChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityFail());
+    await loop.build();
+    await loop.failChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityPass());
+    await loop.build();
+    await loop.passChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityFail());
+
+    const closeEventDecision = await loop.ownerDecision(1);
+
+    assert.deepEqual(closeEventDecision, { kind: "no-decision" });
+    assert.equal(loop.tracker.issue(escalated.id).status, "Backlog");
+    assert.deepEqual(loop.tracker.addedLabels, [{ issueId: escalated.id, label: "needs-owner" }]);
+  });
+
   it("rebuilds a PR the Owner sent back with /reimplement from Ready, with the note in the prompt and the Gate rounds reset", async () => {
     const issue = MainLoop.readyIssue("FAC-1", 1);
     const loop = await MainLoop.create([issue], REIMPLEMENT_TICK_TIMES);
