@@ -302,6 +302,35 @@ describe("GitHubCodeHost.updatePullRequest", () => {
   });
 });
 
+describe("GitHubCodeHost.closePullRequest", () => {
+  it("closes the PR through the pulls API without deleting its branch", async () => {
+    const requests: unknown[] = [];
+    const fetchClose: typeof fetch = (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input.toString());
+      const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      requests.push({ method: init?.method, path: url.pathname, body });
+      return Promise.resolve(Response.json({ number: PULL_REQUEST_NUMBER, html_url: PULL_REQUEST_URL, state: "closed" }));
+    };
+    const codeHost = new GitHubCodeHost({
+      octokit: new Octokit({ request: { fetch: fetchClose } }),
+      repository: REPOSITORY,
+      pushUrl: "https://github.com/mohasarc/kudospage.git",
+      token: TOKEN,
+      processRunner: new ProcessRunner(),
+    });
+
+    await codeHost.closePullRequest(PULL_REQUEST_NUMBER);
+
+    assert.deepEqual(requests, [
+      {
+        method: "PATCH",
+        path: `/repos/${REPOSITORY}/pulls/${String(PULL_REQUEST_NUMBER)}`,
+        body: { state: "closed" },
+      },
+    ]);
+  });
+});
+
 describe("GitHubCodeHost.readPullRequest", () => {
   const pullRequestPath = `/repos/${REPOSITORY}/pulls/${String(PULL_REQUEST_NUMBER)}`;
   const sameRepository = { full_name: REPOSITORY };
