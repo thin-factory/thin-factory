@@ -23,7 +23,13 @@ class KitFixture {
       trackerProvider: "linear",
     };
   }
+
+  static listedFiles(prompt: string): string[] {
+    return [...prompt.matchAll(/^\d+\. (.+)$/gm)].map((match) => match[1] ?? "");
+  }
 }
+
+const SCHEDULE_FACTS = { event: { kind: "schedule", schedule: "triage" }, statusLines: true } as const;
 
 describe("KitPrompt.compose run facts", () => {
   it("states each field of the Factory Event", async () => {
@@ -51,5 +57,38 @@ describe("KitPrompt.compose run facts", () => {
     });
 
     assert.match(prompt, /^Status Lines: off$/m);
+  });
+});
+
+describe("KitPrompt.compose Kit files", () => {
+  it("lists the Kit, Provider and Project files by absolute path in customisation order", async () => {
+    const factoryDirectory = await KitFixture.directoryWith([
+      "kits/shared/step-agent.md",
+      "kits/shared/reports.md",
+      "kits/shared/notes.txt",
+      "kits/triage/triage.md",
+      "kits/build/build.md",
+      "providers/linear/usage.md",
+      "providers/linear/mapping.md",
+    ]);
+    const projectDirectory = await KitFixture.directoryWith([
+      "AGENTS.md",
+      ".factory/project.md",
+      ".factory/steps/triage.md",
+      ".factory/steps/build.md",
+    ]);
+
+    const prompt = await KitPrompt.compose("triage", { factoryDirectory, projectDirectory, trackerProvider: "linear" }, SCHEDULE_FACTS);
+
+    assert.deepEqual(KitFixture.listedFiles(prompt), [
+      path.join(factoryDirectory, "kits/shared/reports.md"),
+      path.join(factoryDirectory, "kits/shared/step-agent.md"),
+      path.join(factoryDirectory, "kits/triage/triage.md"),
+      path.join(factoryDirectory, "providers/linear/mapping.md"),
+      path.join(factoryDirectory, "providers/linear/usage.md"),
+      path.join(projectDirectory, "AGENTS.md"),
+      path.join(projectDirectory, ".factory/project.md"),
+      path.join(projectDirectory, ".factory/steps/triage.md"),
+    ]);
   });
 });
