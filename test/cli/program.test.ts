@@ -7,6 +7,9 @@ import { BuildHandoff } from "../../src/cli/build-handoff.ts";
 import { GateHandoff } from "../../src/cli/gate-handoff.ts";
 import { StartedBuildFile } from "../../src/cli/started-build-file.ts";
 import { StartedGateFile } from "../../src/cli/started-gate-file.ts";
+import { StartedTriageFile } from "../../src/cli/started-triage-file.ts";
+import { TriageHandoff } from "../../src/cli/triage-handoff.ts";
+import { TriageInputFile } from "../../src/cli/triage-input-file.ts";
 import { FactoryProgram } from "../../src/cli/program.ts";
 import { DEFAULT_CAPS } from "../../src/domain/caps.ts";
 import type { Issue } from "../../src/domain/issue.ts";
@@ -18,6 +21,8 @@ import { BuildStep, type StartedBuild } from "../../src/steps/build-step.ts";
 import { GateStep, type StartedGate } from "../../src/steps/gate-step.ts";
 import { OwnerDecisionStep } from "../../src/steps/owner-decision-step.ts";
 import { ReviewabilityAgent } from "../../src/steps/reviewability-agent.ts";
+import { TriageAgent } from "../../src/steps/triage-agent.ts";
+import { TriageStep } from "../../src/steps/triage-step.ts";
 import { FakeCodeHost } from "../fakes/fake-code-host.ts";
 import { FakeHarness } from "../fakes/fake-harness.ts";
 import { FakeTracker } from "../fakes/fake-tracker.ts";
@@ -49,6 +54,9 @@ const STARTED_GATE: StartedGate = {
   startedAt: "2026-12-02T10:00:00.000Z",
 };
 const OWNER = "mohasarc";
+const BACKLOG_ISSUE: Issue = { ...READY_ISSUE, id: "issue-2", identifier: "FAC-2", status: "Backlog", priority: "none" };
+const PRIORITIES = ["Visitors first"];
+const TRIAGE_PROPOSAL = { issueId: BACKLOG_ISSUE.id, fieldWrites: { priority: "high" }, labels: [], rank: 2, ready: true } as const;
 const PULL_REQUEST = { number: 7, url: "https://code-host.test/pull/7", branch: BRANCH, headSha: HEAD_SHA, body: DECISION_BRIEF, state: "open", fromFork: false } as const;
 
 class EarlierGateRounds {
@@ -81,6 +89,8 @@ class ProgramScenarios {
     const filesDirectory = await mkdtemp(path.join(tmpdir(), "factory-program-"));
     const startedBuildPath = path.join(filesDirectory, "started-build.json");
     const startedGatePath = path.join(filesDirectory, "started-gate.json");
+    const startedTriagePath = path.join(filesDirectory, "started-triage.json");
+    const triageInputPath = path.join(filesDirectory, "triage-input.json");
     const handoffDirectory = path.join(filesDirectory, "handoff");
     const tracker = new FakeTracker(issues);
     const codeHost = new FakeCodeHost();
@@ -88,7 +98,11 @@ class ProgramScenarios {
     const buildResult = { kind: "pull-request", branch: BRANCH, title: READY_ISSUE.title, briefPath: BRIEF_PATH };
     const harness = new FakeHarness([{ succeeded: true, output: `\`\`\`json\n${JSON.stringify(buildResult)}\n\`\`\`` }]);
     const reviewabilityHarness = new FakeHarness([{ succeeded: true, output: `\`\`\`json\n${JSON.stringify({ verdict: "pass" })}\n\`\`\`` }]);
+    const triageHarness = new FakeHarness([{ succeeded: true, output: `\`\`\`json\n${JSON.stringify([TRIAGE_PROPOSAL])}\n\`\`\`` }]);
     const root = {
+      triageStep: () => Promise.resolve(new TriageStep({ tracker, codeHost }, { now: () => new Date(), caps: DEFAULT_CAPS, priorities: PRIORITIES })),
+      triageAgent: () => new TriageAgent(triageHarness, workingDirectory),
+      triageHandoff: (directory: string) => new TriageHandoff(directory),
       buildStep: () => Promise.resolve(new BuildStep({ tracker, codeHost }, { now: () => new Date(), caps: DEFAULT_CAPS })),
       buildAgent: () => Promise.resolve(new BuildAgent(harness, { projectDirectory: workingDirectory, checkCommands: [] })),
       buildHandoff: (directory: string) => new BuildHandoff({ directory, projectDirectory: workingDirectory, processRunner: new ProcessRunner() }),
@@ -100,7 +114,21 @@ class ProgramScenarios {
     };
     const output = new OutputCapture();
     const run = (args: readonly string[]) => FactoryProgram.create(root).configureOutput(output).parseAsync(args, { from: "user" });
-    return { tracker, codeHost, harness, reviewabilityHarness, startedBuildPath, startedGatePath, handoffDirectory, root, output, run };
+    return {
+      tracker,
+      codeHost,
+      harness,
+      reviewabilityHarness,
+      triageHarness,
+      startedBuildPath,
+      startedGatePath,
+      startedTriagePath,
+      triageInputPath,
+      handoffDirectory,
+      root,
+      output,
+      run,
+    };
   }
 }
 
@@ -128,6 +156,37 @@ describe("FactoryProgram", () => {
       buildCommand?.commands.map((command) => command.name()),
       ["start", "agent", "finish"],
     );
+  });
+});
+
+describe("FactoryProgram triage", () => {
+  it("lists the triage command in its help", async () => {
+    const { root } = await ProgramScenarios.create([]);
+
+    assert.match(FactoryProgram.create(root).helpInformation(), /^\s+triage\b/m);
+  });
+});
+
+describe("FactoryProgram triage start", () => {
+  it("records the started Triage and the Triage input of the Backlog Issues and prints it", async () => {
+    const { tracker, startedTriagePath, triageInputPath, output, run } = await ProgramScenarios.create([BACKLOG_ISSUE, READY_ISSUE]);
+
+    await run(["triage", "start", "--started-triage", startedTriagePath, "--input", triageInputPath]);
+
+    assert.deepEqual((await StartedTriageFile.read(startedTriagePath)).issueIds, [BACKLOG_ISSUE.id]);
+    assert.deepEqual(await TriageInputFile.read(triageInputPath), { issues: [BACKLOG_ISSUE], priorities: PRIORITIES });
+    assert.deepEqual(tracker.statusChanges, []);
+    assert.deepEqual(output.written, ["Started the Triage of 1 Backlog Issue\n"]);
+  });
+
+  it("prints why the Triage idled and records neither file", async () => {
+    const { startedTriagePath, triageInputPath, output, run } = await ProgramScenarios.create([READY_ISSUE]);
+
+    await run(["triage", "start", "--started-triage", startedTriagePath, "--input", triageInputPath]);
+
+    assert.deepEqual(output.written, ["Triage idle: no-backlog-issue\n"]);
+    await assert.rejects(access(startedTriagePath));
+    await assert.rejects(access(triageInputPath));
   });
 });
 
