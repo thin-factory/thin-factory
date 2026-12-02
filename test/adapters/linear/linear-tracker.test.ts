@@ -52,8 +52,8 @@ function linearIssue(fields: { readonly identifier: string; readonly priority: n
   return { id: `id-${fields.identifier}`, title: `Title ${fields.identifier}`, description: "Details.", labels: { nodes: [] }, inverseRelations: { nodes: [] }, ...fields };
 }
 
-function inverseRelation(type: string, issueId: string, stateName: string) {
-  return { type, issue: { id: issueId, state: { name: stateName } } };
+function inverseRelation(type: string, issueId: string, stateName: string, stateType = "started") {
+  return { type, issue: { id: issueId, state: { name: stateName, type: stateType } } };
 }
 
 interface StateCreationInput {
@@ -187,7 +187,7 @@ describe("LinearTracker.listIssues blockers", () => {
 
     const issues = await linear.tracker().listIssues("Ready");
 
-    assert.match(linear.request(1).query, /inverseRelations \{ nodes \{ type issue \{ id state \{ name \} \} \} \}/);
+    assert.match(linear.request(1).query, /inverseRelations \{ nodes \{ type issue \{ id state \{ name type \} \} \} \}/);
     assert.deepEqual(issues[0]?.blockers, [
       { id: "id-FAC-2", status: "In Review" },
       { id: "id-OPS-7", status: "Done" },
@@ -204,6 +204,23 @@ describe("LinearTracker.listIssues blockers", () => {
     const issues = await linear.tracker().listIssues("Ready");
 
     assert.deepEqual(issues[0]?.blockers, [{ id: "id-OPS-8", status: "Backlog" }]);
+  });
+
+  it("reads a blocker in a completed or canceled state outside the Factory's Statuses as Done or Canceled", async () => {
+    const blockedIssue = {
+      ...linearIssue({ identifier: "FAC-1", priority: 0, sortOrder: 0 }),
+      inverseRelations: {
+        nodes: [inverseRelation("blocks", "id-OPS-8", "Shipped", "completed"), inverseRelation("blocks", "id-OPS-9", "Duplicate", "canceled")],
+      },
+    };
+    const linear = new ScriptedLinear([WORKFLOW_STATES, { issues: { nodes: [blockedIssue] } }]);
+
+    const issues = await linear.tracker().listIssues("Ready");
+
+    assert.deepEqual(issues[0]?.blockers, [
+      { id: "id-OPS-8", status: "Done" },
+      { id: "id-OPS-9", status: "Canceled" },
+    ]);
   });
 });
 
