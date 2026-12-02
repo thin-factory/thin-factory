@@ -20,6 +20,8 @@ export class FactoryCommandLine {
 
   private static readonly CONFIG_INVALID_EXIT_CODE = 1;
 
+  private static readonly HARNESS_NOT_FOUND_EXIT_CODE = 1;
+
   private static readonly RUNNABLE_STEPS: readonly StepName[] = ["triage"];
 
   private static readonly FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
@@ -64,7 +66,7 @@ export class FactoryCommandLine {
       .description("dispatch a Step and run the Steps it selects in the Project in the current directory")
       .addArgument(new Argument("<step>", "the Step to dispatch").choices(FactoryCommandLine.RUNNABLE_STEPS))
       .action(async (step: StepName, _options: unknown, command: Command) => {
-        await this.runDispatchedStep(step, await FactoryCommandLine.projectConfig(command));
+        await this.runDispatchedStep(step, await FactoryCommandLine.projectConfig(command), command);
       });
     return program;
   }
@@ -74,7 +76,7 @@ export class FactoryCommandLine {
     this.output.write(`${decision.describe()}\n`);
   }
 
-  private async runDispatchedStep(step: StepName, config: ProjectConfig): Promise<void> {
+  private async runDispatchedStep(step: StepName, config: ProjectConfig, command: Command): Promise<void> {
     const event: DispatchEvent = { kind: "dispatch", step };
     const decision = new Router(config.routeTable, FactoryCommandLine.roleDirectoryOf(config)).select(event);
     this.output.write(`${decision.describe()}\n`);
@@ -82,7 +84,7 @@ export class FactoryCommandLine {
     const context = { event, projectDirectory: process.cwd(), factoryDirectory: FactoryCommandLine.FACTORY_DIRECTORY, environment: process.env, config };
     const exitCodes: number[] = [];
     for (const selectedStep of decision.steps) {
-      exitCodes.push(FactoryCommandLine.exitCodeOf(await stepRunner.run(selectedStep, context)));
+      exitCodes.push(FactoryCommandLine.exitCodeOf(await stepRunner.run(selectedStep, context), command));
     }
     const firstFailedExitCode = exitCodes.find((exitCode) => exitCode !== FactoryCommandLine.SUCCESS_EXIT_CODE);
     if (firstFailedExitCode !== undefined) throw new CommanderError(firstFailedExitCode, "factory.stepFailed", `${step} failed`);
@@ -106,7 +108,7 @@ export class FactoryCommandLine {
     return { owners: config.owners, builder: config.identities?.builder, continuousIntegration };
   }
 
-  private static exitCodeOf(outcome: AgentRunOutcome): number {
+  private static exitCodeOf(outcome: AgentRunOutcome, command: Command): number {
     switch (outcome.kind) {
       case "succeeded":
         return FactoryCommandLine.SUCCESS_EXIT_CODE;
@@ -114,6 +116,8 @@ export class FactoryCommandLine {
         return outcome.exitCode;
       case "timed-out":
         return FactoryCommandLine.TIMED_OUT_EXIT_CODE;
+      case "harness-not-found":
+        command.error(`error: ${outcome.command} not found on PATH`, { exitCode: FactoryCommandLine.HARNESS_NOT_FOUND_EXIT_CODE, code: "factory.harnessNotFound" });
     }
   }
 }

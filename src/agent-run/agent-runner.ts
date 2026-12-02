@@ -4,7 +4,8 @@ import type { ProcessOutcome, ProcessRunner } from "./process-runner.ts";
 export type AgentRunOutcome =
   | { readonly kind: "succeeded" }
   | { readonly kind: "failed"; readonly exitCode: number }
-  | { readonly kind: "timed-out" };
+  | { readonly kind: "timed-out" }
+  | { readonly kind: "harness-not-found"; readonly command: string };
 
 export interface AgentRequest {
   readonly selection: HarnessSelection;
@@ -38,6 +39,8 @@ export class AgentRunner {
 
   private static readonly SUCCESS_EXIT_CODE = 0;
 
+  private static readonly MISSING_EXECUTABLE_ERROR_CODE = "ENOENT";
+
   private static readonly MILLISECONDS_PER_MINUTE = 60_000;
 
   private readonly processRunner: ProcessRunner;
@@ -48,13 +51,22 @@ export class AgentRunner {
 
   async run(request: AgentRequest): Promise<AgentRunOutcome> {
     const invocation = HarnessInvocation.for(request.selection, request.prompt, request.projectDirectory);
-    const processOutcome = await this.processRunner.run({
-      ...invocation,
-      environment: AgentRunner.passedEnvironment(request.environment),
-      forwardOutputTo: { stdout: process.stdout, stderr: process.stderr },
-      timeoutMilliseconds: request.timeoutMinutes * AgentRunner.MILLISECONDS_PER_MINUTE,
-    });
-    return AgentRunner.outcomeOf(processOutcome);
+    try {
+      const processOutcome = await this.processRunner.run({
+        ...invocation,
+        environment: AgentRunner.passedEnvironment(request.environment),
+        forwardOutputTo: { stdout: process.stdout, stderr: process.stderr },
+        timeoutMilliseconds: request.timeoutMinutes * AgentRunner.MILLISECONDS_PER_MINUTE,
+      });
+      return AgentRunner.outcomeOf(processOutcome);
+    } catch (error) {
+      if (AgentRunner.isMissingExecutable(error)) return { kind: "harness-not-found", command: invocation.command };
+      throw error;
+    }
+  }
+
+  private static isMissingExecutable(error: unknown): boolean {
+    return error instanceof Error && "code" in error && error.code === AgentRunner.MISSING_EXECUTABLE_ERROR_CODE;
   }
 
   private static passedEnvironment(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
