@@ -35,13 +35,13 @@ Set up `git` and `gh` as `providers/github/usage.md` says. Then run the vendored
 
 The push or the new PR starts the Gate, which judges only Issues In Review. So everything the Gate reads is ready before you push, and the Issue is In Review when you do.
 
-1. Write the Decision Brief for the whole PR as it now stands (`kits/shared/decision-brief.md`), in a file outside the repository. For any change a user can see, save before and after images or a video as files outside the repository, reference each in the Brief's Before / After by its local path, and give the preview link when the Project has preview deploys. Without them the Gate fails the PR.
+1. Write the Decision Brief for the whole PR as it now stands (`kits/shared/decision-brief.md`), in a file outside the repository. For any change a user can see, save before and after images or a video as files outside the repository, reference each in the Brief's Before / After by its local path, and give the preview link when the Project has preview deploys. Without them the Gate fails the PR. With images or a video, check that `gh pr create --help` lists `--attach`, which uploads them. When it doesn't, stop with a Build failed Report ("When you stop without a PR"), so the PR never opens without them.
 2. Title the PR with a product-level summary ending with the identifier (`providers/github/mapping.md`).
 3. Read the Issue again, and for a fix its PR. The Owner may have decided while you built (`kits/owner-decision/owner-decision.md`):
    - When the Issue is no longer in Building, or the fix's PR was closed or merged, stop. Push nothing, and leave the Issue where it is.
    - An Owner note Report posted on the Issue since this run started is part of this Build. Address every point of it, and update the Decision Brief, before you go on.
 4. Move the Issue to In Review.
-5. **Fresh or reimplement**: make the Decision Brief, with its local image and video paths, and your title the part's proposed PR description in the work-to-prs run. Then run work-to-prs `publish` for the run, which pushes the branch and opens a ready-for-review PR with each local path passed to `--attach`, so the PR opens with its images in place. Check its title, its description and every image. When `publish` left a placeholder instead of an image, upload it at once with `gh pr edit --attach`. **Fix**: replace the open PR's description with the new Decision Brief, attaching the images or video, and its title when the change moved on. Then push the branch without force. A fix always pushes a new commit, so the Gate judges a new head: when the fix changed only the description, first add `git commit --allow-empty -m "<what changed in the description>"`.
+5. **Fresh or reimplement**: make the Decision Brief, with its local image and video paths, and your title the part's proposed PR description in the work-to-prs run. Then run work-to-prs `publish` for the run, which pushes the branch and opens a ready-for-review PR with each local path passed to `--attach`, so the PR opens with its images in place. Check its title, its description and every image. Never leave a placeholder where an image belongs. **Fix**: replace the open PR's description with the new Decision Brief, attaching the images or video, and its title when the change moved on. Then push the branch without force. A fix always pushes a new commit, so the Gate judges a new head: when the fix changed only the description, first add `git commit --allow-empty -m "<what changed in the description>"`.
 6. Enable auto-merge on the PR (`providers/github/usage.md`). It merges only after the Gate passes and an approval exists.
 
 When the push or the PR fails after step 4, follow "When you stop without a PR": the Issue leaves In Review.
@@ -53,6 +53,7 @@ When the push or the PR fails after step 4, follow "When you stop without a PR":
 | Too large for one PR | Too large, with a suggested split into Sub-Issues that each deploy to production on their own | to Backlog. Triage splits it next run |
 | Blocked by something the Issue didn't foresee | Build failed, naming the blocker and what the Owner needs to decide | to Backlog, with `needs-owner` |
 | The check commands fail and you can't fix them | Build failed, with the failing command and its output summarised | to Backlog, with `needs-owner` |
+| The change has images or a video and `gh` has no `--attach` | Build failed, naming the `gh` version (`gh --version`) | to Backlog, with `needs-owner` |
 | GitHub refuses the push, for example because the change touches the Project's workflows | Build failed, saying what was refused | to Backlog, with `needs-owner` |
 
 A fix Build that stops this way leaves the open PR as it was, and moves the Issue the same way.
