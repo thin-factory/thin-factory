@@ -4,7 +4,7 @@ You are running the Build step of the Factory: turn one Ready Issue into one PR.
 
 ## Do
 
-1. Create the branch named under "Branch" below from the current default branch, and keep all work on it.
+1. Create the branch named under "Branch" below from the current default branch, and keep all work on it. For a fix Build, follow "Fixing a PR" instead.
 2. Run the `work-to-prs` skill with the Issue below as its work description. Tell it:
    - to use the branch below as its only part branch, instead of its own branch naming;
    - to keep that branch name exactly as given when the part closes, with no slug rename;
@@ -20,6 +20,16 @@ You are running the Build step of the Factory: turn one Ready Issue into one PR.
    - how to check the change in under a minute;
    - the `work-to-prs` behaviour this run could not use: it has no single-PR grouping and no automatic publish, so the Factory opens the PR instead.
 6. End your output with exactly one fenced `json` block holding the result. Nothing after it.
+
+## Fixing a PR
+
+When the prompt has a "Fix Build" section, the Gate failed the PR named there, and this Build fixes that PR instead of starting over:
+
+1. Check out the existing remote branch as the local branch named under "Branch", for example with `git switch --create <branch> origin/<branch>`. Do not create it from the default branch.
+2. Run `work-to-prs` on that branch as "Do" says, with the Issue and the report under "Gate report" as its work description. Address every point of the report.
+3. Keep `origin/<branch>` an ancestor of the final head: add commits on top of it, and rewrite only commits this run added. The Factory pushes without force, so a rewritten branch fails the Build.
+4. Write the Decision Brief for the whole PR as it now stands, not only for this run's commits. It replaces the PR description, and the Gate checks it again.
+5. Report the same branch in a `pull-request` result.
 
 ## Result
 

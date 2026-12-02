@@ -76,10 +76,19 @@ export class BuildAgent {
       issue.description,
       "## Branch",
       branch,
+      ...BuildAgent.fixBuildSections(startedBuild),
       "## Check commands",
       this.checkCommandList(),
       ...this.guidanceSection(),
     ].join("\n\n");
+  }
+
+  private static fixBuildSections(startedBuild: StartedBuild): string[] {
+    if (startedBuild.from !== "gate") return [];
+    const { pullRequest, branch, gateReport } = startedBuild;
+    const pullRequestName = `PR #${String(pullRequest.number)} (${pullRequest.url})`;
+    const fixBuild = `The Gate failed ${pullRequestName}. Continue its existing branch origin/${branch} and address the Gate report, as "Fixing a PR" above says.`;
+    return ["## Fix Build", fixBuild, "## Gate report", gateReport];
   }
 
   private guidanceSection(): string[] {
