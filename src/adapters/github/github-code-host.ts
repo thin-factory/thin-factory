@@ -28,6 +28,15 @@ interface RepositoryName {
   readonly full_name: string;
 }
 
+interface PullRequestData {
+  readonly number: number;
+  readonly html_url: string;
+  readonly state: string;
+  readonly body: string | null;
+  readonly head: { readonly ref: string; readonly sha: string; readonly repo: RepositoryName | null };
+  readonly base: { readonly repo: RepositoryName };
+}
+
 export class GitHubCodeHost implements CodeHost {
   private static readonly TOKEN_USER = "x-access-token";
 
@@ -74,13 +83,17 @@ export class GitHubCodeHost implements CodeHost {
 
   async readPullRequest(pullRequestNumber: number): Promise<PullRequest> {
     const { data } = await this.octokit.rest.pulls.get({ ...this.coordinates, pull_number: pullRequestNumber });
+    return GitHubCodeHost.pullRequestOf(data, data.merged);
+  }
+
+  private static pullRequestOf(data: PullRequestData, merged: boolean): PullRequest {
     return {
       number: data.number,
       url: data.html_url,
       branch: data.head.ref,
       headSha: data.head.sha,
       body: data.body ?? "",
-      state: GitHubCodeHost.pullRequestStateOf(data.state, data.merged),
+      state: GitHubCodeHost.pullRequestStateOf(data.state, merged),
       fromFork: GitHubCodeHost.isFork(data.head.repo, data.base.repo),
     };
   }
