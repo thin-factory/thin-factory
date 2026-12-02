@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { devNull, tmpdir } from "node:os";
 import path from "node:path";
 import type { Octokit } from "@octokit/rest";
+import { z } from "zod";
 import { FactoryBranch } from "../../domain/factory-branch.ts";
 import type {
   BranchPush,
@@ -98,6 +99,15 @@ export class GitHubCodeHost implements CodeHost {
 
   private static readonly SUCCESS_EXIT_CODE = 0;
 
+  private static readonly MISSING_REFERENCE_STATUS = 422;
+
+  private static readonly MISSING_REFERENCE_MESSAGE = "Reference does not exist";
+
+  private static readonly MISSING_REFERENCE_ERROR = z.object({
+    status: z.literal(GitHubCodeHost.MISSING_REFERENCE_STATUS),
+    response: z.object({ data: z.object({ message: z.literal(GitHubCodeHost.MISSING_REFERENCE_MESSAGE) }) }),
+  });
+
   private static readonly TRANSFER_DIRECTORY_PREFIX = "factory-push-";
 
   private static readonly FORCE_REFSPEC_PREFIX = "+";
@@ -140,7 +150,20 @@ export class GitHubCodeHost implements CodeHost {
   async closePullRequest(pullRequestNumber: number, closing?: PullRequestClosing): Promise<void> {
     const { data } = await this.octokit.rest.pulls.update({ ...this.coordinates, pull_number: pullRequestNumber, state: GitHubCodeHost.CLOSED_STATE });
     if (closing?.deleteBranch !== true) return;
-    await this.octokit.rest.git.deleteRef({ ...this.coordinates, ref: `heads/${data.head.ref}` });
+    await this.deleteBranch(data.head.ref);
+  }
+
+  private async deleteBranch(branch: string): Promise<void> {
+    try {
+      await this.octokit.rest.git.deleteRef({ ...this.coordinates, ref: `heads/${branch}` });
+    } catch (error) {
+      if (GitHubCodeHost.isMissingReference(error)) return;
+      throw error;
+    }
+  }
+
+  private static isMissingReference(error: unknown): boolean {
+    return GitHubCodeHost.MISSING_REFERENCE_ERROR.safeParse(error).success;
   }
 
   async mergePullRequest(pullRequestNumber: number, headSha: string): Promise<void> {
