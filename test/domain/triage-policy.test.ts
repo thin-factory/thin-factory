@@ -108,3 +108,12 @@ describe("TriagePolicy.apply Ready", () => {
     assert.equal(TriagePolicy.apply(BACKLOG_ISSUE, PROPOSAL).makeReady, false);
   });
 });
+
+describe("TriagePolicy.apply rank", () => {
+  it("drops a proposed rank equal to the Issue's rank, so an unchanged Issue gets no write", () => {
+    const changes = TriagePolicy.apply(BACKLOG_ISSUE, { ...PROPOSAL, rank: BACKLOG_ISSUE.rank });
+
+    assert.equal(changes.rank, undefined);
+    assert.equal(TriagePolicy.apply(BACKLOG_ISSUE, { ...PROPOSAL, rank: BACKLOG_ISSUE.rank + 1 }).rank, BACKLOG_ISSUE.rank + 1);
+  });
+});
