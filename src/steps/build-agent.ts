@@ -74,6 +74,7 @@ export class BuildAgent {
       `Title: ${issue.title}`,
       "Description:",
       issue.description,
+      ...BuildAgent.issueCommentsSection(startedBuild),
       "## Branch",
       branch,
       ...BuildAgent.fixBuildSections(startedBuild),
@@ -81,6 +82,13 @@ export class BuildAgent {
       this.checkCommandList(),
       ...this.guidanceSection(),
     ].join("\n\n");
+  }
+
+  private static issueCommentsSection(startedBuild: StartedBuild): string[] {
+    const { issueComments } = startedBuild;
+    if (issueComments.length === 0) return [];
+    const comments = issueComments.map((comment) => `Comment at ${comment.createdAt}:\n\n${comment.body}`);
+    return ["## Issue comments", ...comments];
   }
 
   private static fixBuildSections(startedBuild: StartedBuild): string[] {

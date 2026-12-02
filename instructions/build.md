@@ -5,7 +5,7 @@ You are running the Build step of the Factory: turn one Ready Issue into one PR.
 ## Do
 
 1. Create the branch named under "Branch" below from the current default branch, and keep all work on it. For a fix Build, follow "Fixing a PR" instead.
-2. Run the `work-to-prs` skill with the Issue below as its work description. Tell it:
+2. Run the `work-to-prs` skill with the Issue below as its work description, including the comments under "Issue comments" when present. They can hold the Owner's notes, such as why an earlier PR was sent back to be reimplemented. Tell it:
    - to use the branch below as its only part branch, instead of its own branch naming;
    - to keep that branch name exactly as given when the part closes, with no slug rename;
    - to keep every phase in that one part: treat each grouping decision as `STACK` and close the single part only after the final phase, never with `CUT_AT` or a further part;
