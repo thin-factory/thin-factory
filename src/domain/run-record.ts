@@ -4,7 +4,7 @@ export type StepName = (typeof STEP_NAMES)[number];
 export const RUN_RESULTS = ["succeeded", "failed"] as const;
 export type RunResult = (typeof RUN_RESULTS)[number];
 
-export const BUILD_ORIGINS = ["ready"] as const;
+export const BUILD_ORIGINS = ["ready", "gate"] as const;
 export type BuildOrigin = (typeof BUILD_ORIGINS)[number];
 
 export interface RunRecord {

@@ -30,6 +30,10 @@ export type BuildFinishOutcome =
 
 type PullRequestReport = Extract<AgentBuildReport, { kind: "pull-request" }>;
 
+type FreshBuild = Extract<StartedBuild, { from: "ready" }>;
+
+type FixBuild = Extract<StartedBuild, { from: "gate" }>;
+
 export class BuildStep {
   private readonly ports: StepPorts;
   private readonly environment: StepEnvironment;
@@ -85,35 +89,55 @@ export class BuildStep {
 
 
   async finish(startedBuild: StartedBuild, agentReport: AgentBuildReport, branchSource: string): Promise<BuildFinishOutcome> {
-    const { issue, startedAt } = startedBuild;
     if (agentReport.kind === "failed") return this.returnFailed(startedBuild, agentReport.report);
     if (agentReport.kind === "too-large") return this.returnTooLarge(startedBuild, agentReport.suggestedSplit);
     if (agentReport.branch !== startedBuild.branch) {
       return this.returnFailed(startedBuild, `The Build reported branch ${agentReport.branch} instead of ${startedBuild.branch}.`);
     }
+    if (startedBuild.from === "gate") return this.finishFix(startedBuild, agentReport, branchSource);
+    return this.finishFresh(startedBuild, agentReport, branchSource);
+  }
+
+  private async finishFresh(freshBuild: FreshBuild, pullRequestReport: PullRequestReport, branchSource: string): Promise<BuildFinishOutcome> {
+    const { issue } = freshBuild;
     let pullRequest: PullRequestReference;
     try {
-      pullRequest = await this.openPullRequest(startedBuild, agentReport, branchSource);
+      pullRequest = await this.openPullRequest(freshBuild, pullRequestReport, branchSource);
     } catch (error) {
-      return this.returnFailed(startedBuild, `Opening the PR failed: ${BuildStep.messageOf(error)}`);
+      return this.returnFailed(freshBuild, `Opening the PR failed: ${BuildStep.messageOf(error)}`);
     }
     await this.ports.tracker.linkPullRequest(issue.id, pullRequest);
     await this.ports.tracker.setStatus(issue.id, "In Review");
-    await this.postRunComment(issue, startedAt, "succeeded", `Opened PR #${String(pullRequest.number)}: ${pullRequest.url}`);
+    await this.postRunComment(freshBuild, "succeeded", `Opened PR #${String(pullRequest.number)}: ${pullRequest.url}`);
+    return { kind: "built", issue, pullRequest };
+  }
+
+  private async finishFix(fixBuild: FixBuild, pullRequestReport: PullRequestReport, branchSource: string): Promise<BuildFinishOutcome> {
+    const { issue, pullRequest } = fixBuild;
+    const pullRequestName = `PR #${String(pullRequest.number)}`;
+    try {
+      await this.ports.codeHost.pushPullRequestBranch({ branch: fixBuild.branch, branchSource });
+      await this.ports.codeHost.updatePullRequest(pullRequest.number, { title: pullRequestReport.title, body: pullRequestReport.decisionBrief });
+    } catch (error) {
+      return this.returnFailed(fixBuild, `Pushing the fix to ${pullRequestName} failed: ${BuildStep.messageOf(error)}`);
+    }
+    await this.ports.tracker.linkPullRequest(issue.id, pullRequest);
+    await this.ports.tracker.setStatus(issue.id, "In Review");
+    await this.postRunComment(fixBuild, "succeeded", `Pushed the fix to ${pullRequestName}: ${pullRequest.url}`);
     return { kind: "built", issue, pullRequest };
   }
 
   private async returnTooLarge(startedBuild: StartedBuild, suggestedSplit: string): Promise<BuildFinishOutcome> {
-    const { issue, startedAt } = startedBuild;
+    const { issue } = startedBuild;
     await this.ports.tracker.setStatus(issue.id, "Backlog");
-    await this.postRunComment(issue, startedAt, "failed", `The Issue is too large for one PR. Suggested split:\n\n${suggestedSplit}`);
+    await this.postRunComment(startedBuild, "failed", `The Issue is too large for one PR. Suggested split:\n\n${suggestedSplit}`);
     return { kind: "returned", issue, reason: "too-large" };
   }
 
   private async returnFailed(startedBuild: StartedBuild, report: string): Promise<BuildFinishOutcome> {
-    const { issue, startedAt } = startedBuild;
+    const { issue } = startedBuild;
     await this.ports.tracker.setStatus(issue.id, "Backlog");
-    await this.postRunComment(issue, startedAt, "failed", `The Build failed:\n\n${report}`);
+    await this.postRunComment(startedBuild, "failed", `The Build failed:\n\n${report}`);
     await this.ports.tracker.addLabel(issue.id, "needs-owner");
     return { kind: "returned", issue, reason: "failed" };
   }
@@ -129,26 +153,26 @@ export class BuildStep {
     return BuildCapacity.check(snapshot, this.environment.caps);
   }
 
-  private async openPullRequest(startedBuild: StartedBuild, pullRequestReport: PullRequestReport, branchSource: string): Promise<PullRequestReference> {
+  private async openPullRequest(freshBuild: FreshBuild, pullRequestReport: PullRequestReport, branchSource: string): Promise<PullRequestReference> {
     return this.ports.codeHost.openPullRequest({
-      branch: startedBuild.branch,
+      branch: freshBuild.branch,
       title: pullRequestReport.title,
       body: pullRequestReport.decisionBrief,
       branchSource,
     });
   }
 
-  private async postRunComment(issue: Issue, startedAt: string, result: RunResult, detail: string): Promise<void> {
+  private async postRunComment(startedBuild: StartedBuild, result: RunResult, detail: string): Promise<void> {
     const runLink = this.environment.runLink;
     const record: RunRecord = {
       step: "build",
       result,
-      startedAt,
+      startedAt: startedBuild.startedAt,
       endedAt: this.environment.now().toISOString(),
       ...(runLink === undefined ? {} : { runLink }),
-      from: "ready",
+      from: startedBuild.from,
     };
-    await this.ports.tracker.comment(issue.id, RunComment.format(record, detail));
+    await this.ports.tracker.comment(startedBuild.issue.id, RunComment.format(record, detail));
   }
 
   private static messageOf(error: unknown): string {
