@@ -16,6 +16,10 @@ export class HarnessConfig {
     this.default = defaultSelection;
     this.perStep = perStep;
   }
+
+  harnessFor(step: StepName): HarnessSelection {
+    return this.perStep[step] ?? this.default;
+  }
 }
 
 export interface TrackerConfig {
