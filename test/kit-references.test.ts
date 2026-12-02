@@ -77,7 +77,7 @@ class KitReferences {
 }
 
 class HarnessNeutrality {
-  private static readonly AGENT_READ_DIRECTORIES = ["kits", "providers"].map((directory) => `${directory}${path.sep}`);
+  private static readonly AGENT_READ_DIRECTORIES = ["kits", "providers", "skills"].map((directory) => `${directory}${path.sep}`);
 
   private static readonly HARNESS_SPECIFIC_NAME = /\b(?:claude|codex)\b/gi;
 
@@ -112,7 +112,7 @@ describe("Kit references", () => {
 });
 
 describe("Harness neutrality", () => {
-  it("no Kit or Provider doc names a Harness", async () => {
+  it("no Kit, Provider doc or skill names a Harness", async () => {
     const agentReadFiles = HarnessNeutrality.agentReadFiles(await KitReferences.markdownFiles());
 
     const harnessSpecificNames = await HarnessNeutrality.harnessSpecificNames(agentReadFiles);
