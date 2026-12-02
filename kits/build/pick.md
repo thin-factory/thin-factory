@@ -3,7 +3,7 @@
 A Build runs as two calls. Your prompt says which one this is:
 
 - `Build call: pick`: follow this file. You choose which Issue to build next. You build nothing.
-- `Build call: build`: the Factory has claimed the Issue your prompt names, and you build it. This file doesn't apply.
+- `Build call: build`: follow `kits/build/build.md`. The Factory has claimed the Issue your prompt names, and you build it.
 
 In the pick call you return orphaned Builds, then write a ranked list of Issues to build. The Factory checks your list and claims the first Issue that may be built. You never move an Issue to Building yourself.
 

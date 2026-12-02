@@ -1,0 +1,63 @@
+# Build: build
+
+You turn one claimed Issue into one PR. Your prompt says `Build call: build` and names the `claimed Issue`. The Factory has checked that it is Ready, not Held, has no open Blocker and no Sub-Issues, and has moved it to Building. Nobody answers questions during the run.
+
+Every run ends with the Issue out of Building: In Review with its PR, or back in Backlog with a Report. An Issue you leave in Building is returned by the next Build as an Orphaned Build.
+
+## 1. Read
+
+1. The claimed Issue: title, description, labels, comments and history. Its Reports matter most: an Owner note or a Gate failed Report says what this Build must address.
+2. Its PRs: every PR on `factory/<identifier>`, open or closed (`providers/github/usage.md`).
+3. `.factory/project.md`, the Overlay `.factory/steps/build.md`, and the Project's `AGENTS.md`.
+
+Then write one Status Line, `Factory · Build started` (`kits/shared/status-line.md`).
+
+## 2. Choose the kind of Build
+
+| The Issue's `factory/<identifier>` PR | Build | Branch |
+| --- | --- | --- |
+| none | **fresh** | a new branch from the latest default branch |
+| open | **fix**: the Gate failed it, or the Owner asked for changes | the existing branch, checked out from GitHub |
+| closed without merging, with an Owner note asking to redo | **reimplement** | a new branch from the latest default branch, never the old PR's commits |
+
+For a fresh or reimplement Build, when `factory/<identifier>` still exists on GitHub and no open PR uses it, delete it first with `git push origin --delete factory/<identifier>`. Never force-push over it.
+
+## 3. Implement with work-to-prs
+
+Set up `git` and `gh` as `providers/github/usage.md` says. Then run the vendored work-to-prs skill: read `kits/build/work-to-prs/SKILL.md` and follow it, with `kits/build/work-to-prs/config.md` as its config. Its paths are relative to its own folder.
+
+- **Work description**: the Issue as you read it, with its acceptance criteria, and every point of the Owner note or Gate failed Report for a fix or reimplement.
+- **One part** on `factory/<identifier>`, kept under that exact name.
+- **Verification**: the Project's `check_commands` in `.factory/config.yml`. They must pass on the final head.
+- **Fix Build**: the part continues on the existing branch, based on its current head. Add commits on top of it and rewrite only commits this run added. When the PR conflicts with the default branch, merge the default branch in (`providers/github/usage.md`) and resolve the conflicts in that merge commit. Never rebase it.
+
+## 4. Open or update the PR
+
+1. Write the Decision Brief for the whole PR as it now stands (`kits/shared/decision-brief.md`), in a file outside the repository.
+2. Title the PR with a product-level summary ending with the identifier (`providers/github/mapping.md`).
+3. **Fresh or reimplement**: run work-to-prs `publish` for the run, which pushes the branch and opens a ready-for-review PR. Then set your title and replace its description with the Decision Brief. **Fix**: push the branch without force, then replace the open PR's description with the new Decision Brief, and its title when the change moved on.
+4. Attach before and after images or a video for any change a user can see, and give the preview link when the Project has preview deploys. Without them the Gate fails the PR.
+5. Enable auto-merge on the PR (`providers/github/usage.md`). It merges only after the Gate passes and an approval exists.
+6. Move the Issue to In Review.
+
+## When you stop without a PR
+
+| Case | Report (`kits/shared/reports.md`) | The Issue |
+| --- | --- | --- |
+| Too large for one PR | Too large, with a suggested split into Sub-Issues that each deploy to production on their own | to Backlog. Triage splits it next run |
+| Blocked by something the Issue didn't foresee | Build failed, naming the blocker and what the Owner needs to decide | to Backlog, with `needs-owner` |
+| The check commands fail and you can't fix them | Build failed, with the failing command and its output summarised | to Backlog, with `needs-owner` |
+| GitHub refuses the push, for example because the change touches the Project's workflows | Build failed, saying what was refused | to Backlog, with `needs-owner` |
+
+A fix Build that stops this way leaves the open PR as it was, and moves the Issue the same way.
+
+When you can't reach the Tracker at all, stop and exit with a non-zero exit code. The next Build returns the Issue.
+
+## Never
+
+- Open a second PR for the Issue, or push to any branch but `factory/<identifier>`.
+- Rebase or force-push a pushed Factory branch.
+- Merge, approve, or set `factory/gate`.
+- Commit the Decision Brief file, or any secret or `.env` file.
+- Change another Issue, or move this one anywhere but In Review or Backlog.
+- Ask the Owner anything. Record each choice you made where the Issue was silent in the Decision Brief's "Decisions made without you".
