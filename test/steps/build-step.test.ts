@@ -126,7 +126,7 @@ describe("BuildStep.start", () => {
     assert.deepEqual(tracker.statusChanges, [{ issueId: fixIssue.id, status: "Building" }]);
   });
 
-  it("starts a fix Build of a Ready Issue with an open PR, with the PR and the Issue's latest Gate failure report since its last pass", async () => {
+  it("starts a fix Build of a Ready Issue with an open PR, with the PR and the Issue's Gate failure reports since its last pass", async () => {
     const fixIssue: Issue = { ...READY_ISSUE, id: "issue-2", identifier: "FAC-2" };
     const { tracker, codeHost, step } = StepScenarios.create([fixIssue], STARTED_AT);
     codeHost.addPullRequest(OPEN_PULL_REQUEST_OF_FAC_2);
@@ -146,9 +146,47 @@ describe("BuildStep.start", () => {
         issueComments: [],
         from: "gate",
         pullRequest: { number: OPEN_PULL_REQUEST_OF_FAC_2.number, url: OPEN_PULL_REQUEST_OF_FAC_2.url },
-        gateReport: "No way to check it in a minute.",
+        gateReport: "No before and after.\n\nNo way to check it in a minute.",
       },
     });
+  });
+
+  it("gives a fix Build only the Gate failure reports since the Issue's latest succeeded Build, such as a failed Gate followed by a conflict with main", async () => {
+    const fixIssue: Issue = { ...READY_ISSUE, id: "issue-2", identifier: "FAC-2" };
+    const { tracker, codeHost, step } = StepScenarios.create([fixIssue], STARTED_AT);
+    codeHost.addPullRequest(OPEN_PULL_REQUEST_OF_FAC_2);
+    const earlierBuild: RunRecord = { step: "build", result: "succeeded", startedAt: "2026-12-02T05:00:00.000Z", endedAt: "2026-12-02T05:00:00.000Z", from: "ready" };
+    const latestBuild: RunRecord = { step: "build", result: "succeeded", startedAt: "2026-12-02T07:30:00.000Z", endedAt: "2026-12-02T07:30:00.000Z", from: "gate" };
+    await tracker.comment(fixIssue.id, RunComment.format(earlierBuild));
+    await tracker.comment(fixIssue.id, RunComment.format(gateRecord("failed", "2026-12-02T07:00:00.000Z", "Fixed by the latest Build.")));
+    await tracker.comment(fixIssue.id, RunComment.format(latestBuild));
+    await tracker.comment(fixIssue.id, RunComment.format(gateRecord("failed", "2026-12-02T08:00:00.000Z", "No way to check it in a minute.")));
+    await tracker.comment(fixIssue.id, RunComment.format(gateRecord("failed", "2026-12-02T09:00:00.000Z", "PR #3 conflicts with the default branch.")));
+
+    const outcome = await step.start();
+
+    assert.equal(outcome.kind, "started");
+    const { startedBuild } = outcome;
+    assert.equal(startedBuild.from, "gate");
+    assert.equal(startedBuild.gateReport, "No way to check it in a minute.\n\nPR #3 conflicts with the default branch.");
+  });
+
+  it("keeps giving a fix Build the Gate failure report a failed fix Build left open", async () => {
+    const fixIssue: Issue = { ...READY_ISSUE, id: "issue-2", identifier: "FAC-2" };
+    const { tracker, codeHost, step } = StepScenarios.create([fixIssue], STARTED_AT);
+    codeHost.addPullRequest(OPEN_PULL_REQUEST_OF_FAC_2);
+    const freshBuild: RunRecord = { step: "build", result: "succeeded", startedAt: "2026-12-02T05:00:00.000Z", endedAt: "2026-12-02T05:00:00.000Z", from: "ready" };
+    const failedFixBuild: RunRecord = { step: "build", result: "failed", startedAt: "2026-12-02T07:00:00.000Z", endedAt: "2026-12-02T07:30:00.000Z", from: "gate", report: "Pushing the fix to PR #3 failed." };
+    await tracker.comment(fixIssue.id, RunComment.format(freshBuild));
+    await tracker.comment(fixIssue.id, RunComment.format(gateRecord("failed", "2026-12-02T06:00:00.000Z", "Add tests.")));
+    await tracker.comment(fixIssue.id, RunComment.format(failedFixBuild));
+
+    const outcome = await step.start();
+
+    assert.equal(outcome.kind, "started");
+    const { startedBuild } = outcome;
+    assert.equal(startedBuild.from, "gate");
+    assert.equal(startedBuild.gateReport, "Add tests.");
   });
 
   it("starts a fix Build saying no open Gate failure is recorded when the Issue has none", async () => {
