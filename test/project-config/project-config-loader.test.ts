@@ -47,4 +47,12 @@ describe("ProjectConfigLoader.load", () => {
 
     assert.deepEqual(result, { valid: false, problems: ["caps.max_building: Invalid input: expected number, received string"] });
   });
+
+  it("reports each unknown key by its full path", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig("caps: { max_parallel: 2 }\ncolour: red\n");
+
+    const result = await ProjectConfigLoader.load(projectDirectory);
+
+    assert.deepEqual(result, { valid: false, problems: ["caps.max_parallel: unknown key", "colour: unknown key"] });
+  });
 });
