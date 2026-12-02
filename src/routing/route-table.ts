@@ -24,7 +24,7 @@ export class RouteTable {
       when: z.strictObject({
         schedule: z.string().exactOptional(),
         step: z.enum(STEP_NAMES).exactOptional(),
-      }),
+      }).prefault({}),
     }),
   );
 
