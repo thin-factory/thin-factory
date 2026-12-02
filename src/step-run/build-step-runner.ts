@@ -2,6 +2,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AgentRunOutcome } from "../agent-run/agent-runner.ts";
+import { CapsGuard } from "../guards/caps-guard.ts";
+import type { LinearCapsSnapshotReader } from "../guards/linear-caps-snapshot-reader.ts";
 import type { LinearIssueClaim } from "../guards/linear-issue-claim.ts";
 import type { LinearPickSnapshotReader } from "../guards/linear-pick-snapshot-reader.ts";
 import { PickGuard, type PickRejection } from "../guards/pick-guard.ts";
@@ -10,6 +12,7 @@ import type { StepRunContext, StepRunner } from "./step-runner.ts";
 
 export interface BuildStepRunnerCollaborators {
   readonly stepRunner: StepRunner;
+  readonly capsSnapshotReader: LinearCapsSnapshotReader;
   readonly pickSnapshotReader: LinearPickSnapshotReader;
   readonly issueClaim: LinearIssueClaim;
 }
@@ -31,6 +34,8 @@ export class BuildStepRunner {
   }
 
   async run(context: StepRunContext): Promise<BuildRunOutcome> {
+    const capsBeforePick = CapsGuard.beforePick(await this.collaborators.capsSnapshotReader.read(), context.config.caps);
+    if (capsBeforePick.kind === "idle") return capsBeforePick;
     const pickDirectory = await mkdtemp(path.join(tmpdir(), "factory-pick-"));
     try {
       return await this.runInPickDirectory(context, pickDirectory);

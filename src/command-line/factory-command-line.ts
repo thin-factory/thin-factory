@@ -6,6 +6,7 @@ import { GithubActionsEntry, type GithubActionsRun } from "../entries/github-act
 import { GithubPullRequestLookup } from "../entries/github-pull-request-lookup.ts";
 import { GithubWorkflowGenerator, type PinnedProjectConfig } from "../entries/github-workflow-generator.ts";
 import { LocalEntry, type LocalEventOptions } from "../entries/local-entry.ts";
+import { LinearCapsSnapshotReader } from "../guards/linear-caps-snapshot-reader.ts";
 import { LinearGuardClient } from "../guards/linear-guard-client.ts";
 import { LinearIssueClaim } from "../guards/linear-issue-claim.ts";
 import { LinearPickSnapshotReader } from "../guards/linear-pick-snapshot-reader.ts";
@@ -185,7 +186,12 @@ export class FactoryCommandLine {
       command.error(`error: build needs ${missingSettings.join(", ")}`, { code: "factory.buildUnconfigured" });
     }
     const client = new LinearGuardClient({ apiKey, fetchImplementation: fetch, factoryDirectory: context.factoryDirectory });
-    return new BuildStepRunner({ stepRunner, pickSnapshotReader: new LinearPickSnapshotReader(client, team), issueClaim: new LinearIssueClaim(client, team) });
+    return new BuildStepRunner({
+      stepRunner,
+      capsSnapshotReader: new LinearCapsSnapshotReader({ client, team, now: () => new Date() }),
+      pickSnapshotReader: new LinearPickSnapshotReader(client, team),
+      issueClaim: new LinearIssueClaim(client, team),
+    });
   }
 
   private static dispatchEventOf(step: StepName, options: RunOptions): DispatchEvent {

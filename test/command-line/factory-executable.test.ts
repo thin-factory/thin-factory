@@ -359,7 +359,7 @@ describe("bin/factory run", () => {
 
     const outcome = await FactoryExecutable.run(["run", "build"], {
       workingDirectory: projectDirectory,
-      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key" },
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf({ IssuesByStatus: NO_ISSUES, BuildsStartedToday: NO_ISSUES }) },
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
