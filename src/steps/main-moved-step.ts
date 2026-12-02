@@ -6,11 +6,9 @@ import type { PullRequest } from "../ports/code-host.ts";
 import { GateStep, type GateFailureOutcome } from "./gate-step.ts";
 import type { StepEnvironment, StepPorts } from "./step.ts";
 
-export interface MainMovedOutcome {
-  readonly updated: readonly PullRequest[];
-  readonly conflicted: readonly PullRequest[];
-  readonly escalated: readonly PullRequest[];
-}
+type PullRequestUpdateKind = "updated" | "conflicted" | "escalated";
+
+export type MainMovedOutcome = { readonly [kind in PullRequestUpdateKind]: readonly PullRequest[] };
 
 export class MainMovedStep {
   private static readonly WAITING_STATUSES: readonly IssueStatus[] = ["In Review", "Ready"];
@@ -27,23 +25,24 @@ export class MainMovedStep {
 
   async run(): Promise<MainMovedOutcome> {
     const startedAt = this.environment.now().toISOString();
-    const updated: PullRequest[] = [];
-    const conflicted: PullRequest[] = [];
-    const escalated: PullRequest[] = [];
+    const pullRequestsByKind: Record<PullRequestUpdateKind, PullRequest[]> = { updated: [], conflicted: [], escalated: [] };
     for (const pullRequest of await this.ports.codeHost.listOpenFactoryPullRequests()) {
       const issue = await this.waitingIssueOf(pullRequest);
       if (issue === undefined) continue;
-      const updateOutcome = await this.ports.codeHost.updatePullRequestFromMain(pullRequest);
-      if (updateOutcome === "updated") {
-        await this.recordUpdate(issue, pullRequest, startedAt);
-        updated.push(pullRequest);
-        continue;
-      }
-      const gateFailure = await this.failGateOnConflict(issue, pullRequest, startedAt);
-      if (gateFailure.kind === "escalated") escalated.push(pullRequest);
-      else conflicted.push(pullRequest);
+      pullRequestsByKind[await this.updateFromMain(issue, pullRequest, startedAt)].push(pullRequest);
     }
-    return { updated, conflicted, escalated };
+    return pullRequestsByKind;
+  }
+
+  private async updateFromMain(issue: Issue, pullRequest: PullRequest, startedAt: string): Promise<PullRequestUpdateKind> {
+    const updateOutcome = await this.ports.codeHost.updatePullRequestFromMain(pullRequest);
+    if (updateOutcome === "updated") {
+      await this.recordUpdate(issue, pullRequest, startedAt);
+      return "updated";
+    }
+    const gateFailure = await this.failGateOnConflict(issue, pullRequest, startedAt);
+    if (gateFailure.kind === "escalated") return "escalated";
+    return "conflicted";
   }
 
   private async failGateOnConflict(issue: Issue, pullRequest: PullRequest, startedAt: string): Promise<GateFailureOutcome> {
