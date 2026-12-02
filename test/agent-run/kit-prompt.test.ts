@@ -18,9 +18,10 @@ class KitFixture {
 
   static async triageSources(): Promise<KitPromptSources> {
     return {
-      factoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/triage/triage.md", "providers/linear/usage.md"]),
+      factoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/triage/triage.md", "providers/linear/usage.md", "providers/github/usage.md"]),
       projectDirectory: await KitFixture.directoryWith([]),
       trackerProvider: "linear",
+      codeHostProvider: "github",
     };
   }
 
@@ -51,7 +52,7 @@ describe("KitPrompt.compose run facts", () => {
   });
 
   it("names the Build call, and the claimed Issue for the build call", async () => {
-    const buildSources = { ...(await KitFixture.triageSources()), factoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/build/pick.md", "providers/linear/usage.md"]) };
+    const buildSources = { ...(await KitFixture.triageSources()), factoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/build/pick.md", "providers/linear/usage.md", "providers/github/usage.md"]) };
     const facts = { event: { kind: "schedule", schedule: "build" }, statusLines: true } as const;
 
     const pickPrompt = await KitPrompt.compose("build", buildSources, { ...facts, buildCall: { section: "pick" } });
@@ -83,7 +84,7 @@ describe("KitPrompt.compose run facts", () => {
 });
 
 describe("KitPrompt.compose Kit files", () => {
-  it("lists the Kit, Provider and Project files by absolute path in customisation order", async () => {
+  it("lists the Kit, Tracker and Code Host Provider, and Project files by absolute path in customisation order", async () => {
     const factoryDirectory = await KitFixture.directoryWith([
       "kits/shared/step-agent.md",
       "kits/shared/reports.md",
@@ -92,6 +93,8 @@ describe("KitPrompt.compose Kit files", () => {
       "kits/build/build.md",
       "providers/linear/usage.md",
       "providers/linear/mapping.md",
+      "providers/github/usage.md",
+      "providers/github/mapping.md",
     ]);
     const projectDirectory = await KitFixture.directoryWith([
       "AGENTS.md",
@@ -100,7 +103,7 @@ describe("KitPrompt.compose Kit files", () => {
       ".factory/steps/build.md",
     ]);
 
-    const prompt = await KitPrompt.compose("triage", { factoryDirectory, projectDirectory, trackerProvider: "linear" }, SCHEDULE_FACTS);
+    const prompt = await KitPrompt.compose("triage", { factoryDirectory, projectDirectory, trackerProvider: "linear", codeHostProvider: "github" }, SCHEDULE_FACTS);
 
     assert.deepEqual(KitFixture.listedFiles(prompt), [
       path.join(factoryDirectory, "kits/shared/reports.md"),
@@ -108,6 +111,8 @@ describe("KitPrompt.compose Kit files", () => {
       path.join(factoryDirectory, "kits/triage/triage.md"),
       path.join(factoryDirectory, "providers/linear/mapping.md"),
       path.join(factoryDirectory, "providers/linear/usage.md"),
+      path.join(factoryDirectory, "providers/github/mapping.md"),
+      path.join(factoryDirectory, "providers/github/usage.md"),
       path.join(projectDirectory, "AGENTS.md"),
       path.join(projectDirectory, ".factory/project.md"),
       path.join(projectDirectory, ".factory/steps/triage.md"),
@@ -126,6 +131,7 @@ describe("KitPrompt.compose missing Project files", () => {
       path.join(sources.factoryDirectory, "kits/shared/step-agent.md"),
       path.join(sources.factoryDirectory, "kits/triage/triage.md"),
       path.join(sources.factoryDirectory, "providers/linear/usage.md"),
+      path.join(sources.factoryDirectory, "providers/github/usage.md"),
       path.join(sources.projectDirectory, "AGENTS.md"),
     ]);
   });
