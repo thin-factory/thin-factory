@@ -57,9 +57,14 @@ export class GithubActionsEntry {
 
   private static readonly SENDER_SCHEMA = z.object({ login: z.string() });
 
+  private static readonly REPOSITORY_SCHEMA = z.object({ full_name: z.string() });
+
+  private static readonly PULL_REQUEST_HEAD_SCHEMA = z.object({ ref: z.string(), repo: GithubActionsEntry.REPOSITORY_SCHEMA.nullable() });
+
   private static readonly PULL_REQUEST_PAYLOAD_SCHEMA = z.object({
     action: z.string(),
-    pull_request: z.object({ head: z.object({ ref: z.string() }), user: z.object({ login: z.string() }), merged: z.boolean().nullable() }),
+    pull_request: z.object({ head: GithubActionsEntry.PULL_REQUEST_HEAD_SCHEMA, user: z.object({ login: z.string() }), merged: z.boolean().nullable() }),
+    repository: GithubActionsEntry.REPOSITORY_SCHEMA,
     sender: GithubActionsEntry.SENDER_SCHEMA,
   });
 
@@ -198,13 +203,18 @@ export class GithubActionsEntry {
   private static pullRequestEventOf(payload: unknown): PullRequestOpenedEvent | PullRequestClosedEvent | PullRequestMergedEvent | undefined {
     const parsed = GithubActionsEntry.PULL_REQUEST_PAYLOAD_SCHEMA.safeParse(payload);
     if (!parsed.success) return undefined;
-    const { action, pull_request: pullRequest, sender } = parsed.data;
+    const { action, pull_request: pullRequest, repository, sender } = parsed.data;
+    if (!GithubActionsEntry.isFromRepository(pullRequest.head.repo?.full_name, repository.full_name)) return undefined;
     const branch = pullRequest.head.ref;
     const author = pullRequest.user.login;
     if (GithubActionsEntry.OPENING_PULL_REQUEST_ACTIONS.includes(action)) return { kind: "pr.opened", pullRequest: { branch, author }, actor: sender.login };
     if (action !== "closed") return undefined;
     if (pullRequest.merged === true) return { kind: "pr.merged", pullRequest: { branch, author } };
     return { kind: "pr.closed", pullRequest: { branch }, actor: sender.login };
+  }
+
+  private static isFromRepository(headRepositoryName: string | undefined, repositoryName: string): boolean {
+    return headRepositoryName === repositoryName;
   }
 
   private static pullRequestReviewEventOf(payload: unknown): PullRequestReviewEvent | undefined {
