@@ -17,7 +17,7 @@ import type {
   PullRequestState,
   UpdateFromMainOutcome,
 } from "../../ports/code-host.ts";
-import type { ProcessRunner } from "../../process/process-runner.ts";
+import type { ProcessOutcome, ProcessRunner } from "../../process/process-runner.ts";
 
 export interface GitHubCodeHostOptions {
   readonly octokit: Octokit;
@@ -154,7 +154,7 @@ export class GitHubCodeHost implements CodeHost {
     const defaultBranchReference = `refs/remotes/origin/${defaultBranch}`;
     const branchReference = `refs/heads/${pullRequest.branch}`;
     const updating = `Updating ${pullRequest.branch}`;
-    await this.inTransferDirectory(async (transferDirectory) => {
+    return this.inTransferDirectory<UpdateFromMainOutcome>(async (transferDirectory) => {
       await this.git(transferDirectory, ["init", "--quiet"], updating);
       const fetchRefspecs = [`refs/heads/${defaultBranch}:${defaultBranchReference}`, `${branchReference}:${branchReference}`];
       await this.git(transferDirectory, ["fetch", "--quiet", "--no-tags", this.pushUrl, ...fetchRefspecs], updating);
@@ -162,8 +162,8 @@ export class GitHubCodeHost implements CodeHost {
       const mergeMessage = `Merge ${defaultBranch} into ${pullRequest.branch}`;
       await this.git(transferDirectory, [...GitHubCodeHost.HOOKLESS_CONFIG, ...GitHubCodeHost.COMMITTER_CONFIG, "merge", "--quiet", "--no-edit", "-m", mergeMessage, defaultBranchReference], updating);
       await this.git(transferDirectory, [...GitHubCodeHost.HOOKLESS_CONFIG, "push", "--no-verify", this.pushUrl, `${branchReference}:${branchReference}`], updating);
+      return "updated";
     });
-    return "updated";
   }
 
   async updatePullRequest(pullRequestNumber: number, description: PullRequestDescription): Promise<void> {
@@ -374,25 +374,29 @@ export class GitHubCodeHost implements CodeHost {
     });
   }
 
-  private async inTransferDirectory(work: (transferDirectory: string) => Promise<void>): Promise<void> {
+  private async inTransferDirectory<Result>(work: (transferDirectory: string) => Promise<Result>): Promise<Result> {
     const transferDirectory = await mkdtemp(path.join(tmpdir(), GitHubCodeHost.TRANSFER_DIRECTORY_PREFIX));
     try {
-      await work(transferDirectory);
+      return await work(transferDirectory);
     } finally {
       await rm(transferDirectory, { recursive: true, force: true });
     }
   }
 
   private async git(transferDirectory: string, args: readonly string[], gitAction: string): Promise<void> {
-    const outcome = await this.processRunner.run({
+    const outcome = await this.runGit(transferDirectory, args);
+    if (outcome.exitCode !== GitHubCodeHost.SUCCESS_EXIT_CODE) {
+      throw new Error(`${gitAction} failed:\n${outcome.stderr}`);
+    }
+  }
+
+  private async runGit(transferDirectory: string, args: readonly string[]): Promise<ProcessOutcome> {
+    return this.processRunner.run({
       command: "git",
       args,
       workingDirectory: transferDirectory,
       environment: this.pushEnvironment,
     });
-    if (outcome.exitCode !== GitHubCodeHost.SUCCESS_EXIT_CODE) {
-      throw new Error(`${gitAction} failed:\n${outcome.stderr}`);
-    }
   }
 
   private static pushEnvironmentFor(token: string): NodeJS.ProcessEnv {
