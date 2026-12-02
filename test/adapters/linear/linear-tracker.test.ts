@@ -176,6 +176,51 @@ describe("LinearTracker.listIssues blockers", () => {
   });
 });
 
+describe("LinearTracker.findIssue", () => {
+  it("finds the team's Issue by its number and reads its Status from its workflow state", async () => {
+    const linearNode = { ...linearIssue({ identifier: "FAC-12", priority: 2, sortOrder: 4 }), state: { name: "In Review" } };
+    const linear = new ScriptedLinear([{ issues: { nodes: [linearNode] } }]);
+
+    const issue = await linear.tracker().findIssue("FAC-12");
+
+    assert.match(linear.request(0).query, /issues\(filter: \{ team: \{ key: \{ eq: \$teamKey \} \}, number: \{ eq: \$number \} \}/);
+    assert.match(linear.request(0).query, /state \{ name \}/);
+    assert.deepEqual(linear.request(0).variables, { teamKey: TEAM_KEY, number: 12 });
+    assert.deepEqual(issue, {
+      id: "id-FAC-12",
+      identifier: "FAC-12",
+      title: "Title FAC-12",
+      description: "Details.",
+      status: "In Review",
+      priority: "high",
+      rank: 4,
+      held: false,
+      blockers: [],
+    });
+  });
+
+  it("finds nothing when the team has no Issue with that number", async () => {
+    const linear = new ScriptedLinear([{ issues: { nodes: [] } }]);
+
+    assert.equal(await linear.tracker().findIssue("FAC-404"), undefined);
+  });
+
+  it("finds nothing, without asking Linear, for an identifier outside the team", async () => {
+    const linear = new ScriptedLinear([]);
+
+    assert.equal(await linear.tracker().findIssue("OPS-12"), undefined);
+    assert.equal(await linear.tracker().findIssue("FAC-12-kudos"), undefined);
+    assert.equal(linear.requests.length, 0);
+  });
+
+  it("rejects an Issue in a workflow state outside the Factory's Statuses, naming both", async () => {
+    const linearNode = { ...linearIssue({ identifier: "FAC-12", priority: 0, sortOrder: 0 }), state: { name: "In Progress" } };
+    const linear = new ScriptedLinear([{ issues: { nodes: [linearNode] } }]);
+
+    await assert.rejects(linear.tracker().findIssue("FAC-12"), /FAC-12.*In Progress/);
+  });
+});
+
 describe("LinearTracker.setStatus", () => {
   it("moves the Issue to the workflow state named like the Status", async () => {
     const linear = new ScriptedLinear([WORKFLOW_STATES, { issueUpdate: { success: true } }]);
