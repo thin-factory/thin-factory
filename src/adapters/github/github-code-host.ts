@@ -343,24 +343,24 @@ export class GitHubCodeHost implements CodeHost {
   private async push(branchPush: BranchPush, options: PushOptions): Promise<void> {
     const branchReference = `refs/heads/${branchPush.branch}`;
     const pushRefspec = `${options.force ? GitHubCodeHost.FORCE_REFSPEC_PREFIX : ""}${branchReference}:${branchReference}`;
+    const pushing = `Pushing ${branchPush.branch}`;
+    await this.inTransferDirectory(async (transferDirectory) => {
+      await this.git(transferDirectory, ["init", "--bare", "--quiet"], pushing);
+      await this.git(transferDirectory, ["fetch", "--quiet", "--no-tags", branchPush.branchSource, `${branchReference}:${branchReference}`], pushing);
+      await this.git(transferDirectory, ["-c", `core.hooksPath=${devNull}`, "push", "--no-verify", this.pushUrl, pushRefspec], pushing);
+    });
+  }
+
+  private async inTransferDirectory(work: (transferDirectory: string) => Promise<void>): Promise<void> {
     const transferDirectory = await mkdtemp(path.join(tmpdir(), GitHubCodeHost.TRANSFER_DIRECTORY_PREFIX));
     try {
-      await this.git(branchPush.branch, transferDirectory, ["init", "--bare", "--quiet"]);
-      await this.git(branchPush.branch, transferDirectory, ["fetch", "--quiet", "--no-tags", branchPush.branchSource, `${branchReference}:${branchReference}`]);
-      await this.git(branchPush.branch, transferDirectory, [
-        "-c",
-        `core.hooksPath=${devNull}`,
-        "push",
-        "--no-verify",
-        this.pushUrl,
-        pushRefspec,
-      ]);
+      await work(transferDirectory);
     } finally {
       await rm(transferDirectory, { recursive: true, force: true });
     }
   }
 
-  private async git(branch: string, transferDirectory: string, args: readonly string[]): Promise<void> {
+  private async git(transferDirectory: string, args: readonly string[], gitAction: string): Promise<void> {
     const outcome = await this.processRunner.run({
       command: "git",
       args,
@@ -368,7 +368,7 @@ export class GitHubCodeHost implements CodeHost {
       environment: this.pushEnvironment,
     });
     if (outcome.exitCode !== GitHubCodeHost.SUCCESS_EXIT_CODE) {
-      throw new Error(`Pushing ${branch} failed:\n${outcome.stderr}`);
+      throw new Error(`${gitAction} failed:\n${outcome.stderr}`);
     }
   }
 
