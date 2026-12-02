@@ -27,6 +27,8 @@ const TICK_TIMES = [
   "2026-12-02T12:00:00.000Z",
 ];
 const NEXT_DAY_TICK_TIMES = [...TICK_TIMES, "2026-12-02T13:00:00.000Z", "2026-12-03T08:00:00.000Z"];
+const REIMPLEMENT_TICK_TIMES = [...TICK_TIMES, "2026-12-02T13:00:00.000Z", "2026-12-02T14:00:00.000Z", "2026-12-03T08:00:00.000Z", "2026-12-03T09:00:00.000Z"];
+const REIMPLEMENT_NOTE = "Store kudos per page, not globally.";
 const REVIEWABILITY_FAIL_REPORT = "The PR description has no before and after.";
 const CI_FAIL_REPORT = "The CI workflow CI failed.";
 const OWNER = "mohasarc";
@@ -361,5 +363,50 @@ describe("Main Loop on fakes", () => {
         ["owner-decision", "succeeded"],
       ],
     );
+  });
+
+  it("rebuilds a PR the Owner sent back with /reimplement from Ready, with the note in the prompt and the Gate rounds reset", async () => {
+    const issue = MainLoop.readyIssue("FAC-1", 1);
+    const loop = await MainLoop.create([issue], REIMPLEMENT_TICK_TIMES);
+    await loop.build();
+    await loop.passChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityFail());
+    await loop.build();
+    await loop.failChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityPass());
+    await loop.build();
+    await loop.passChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityPass());
+
+    await loop.codeHost.requestReimplement(1, OWNER, REIMPLEMENT_NOTE);
+    const decision = await loop.ownerDecision(1);
+    const freshBuild = await loop.build();
+    await loop.passChecksOfHead(2);
+    const gateOfFreshBuild = await loop.gate(2, MainLoop.reviewabilityFail());
+
+    assert.deepEqual(decision, { kind: "reimplemented", issue: { ...issue, status: "In Review" } });
+    assert.equal((await loop.codeHost.readPullRequest(1)).state, "closed");
+    assert.deepEqual(loop.codeHost.deletedBranches, ["factory/FAC-1"]);
+    assert.equal(freshBuild.kind, "built");
+    assert.deepEqual(
+      loop.codeHost.openedPullRequests.map((draft) => draft.branch),
+      ["factory/FAC-1", "factory/FAC-1"],
+    );
+    const freshPrompt = loop.buildHarnesses[3]?.requests[0]?.prompt ?? "";
+    assert.ok(freshPrompt.includes("## Issue comments"));
+    assert.ok(freshPrompt.includes(REIMPLEMENT_NOTE));
+    assert.ok(!freshPrompt.includes("## Fix Build"));
+    const runRecords = loop.tracker.comments.flatMap((comment) => RunComment.parse(comment.body) ?? []);
+    assert.deepEqual(
+      runRecords.slice(-3).map((record) => [record.step, record.result, record.from]),
+      [
+        ["owner-decision", "succeeded", undefined],
+        ["build", "succeeded", "ready"],
+        ["gate", "failed", undefined],
+      ],
+    );
+    assert.equal(gateOfFreshBuild.kind, "failed");
+    assert.equal(loop.tracker.issue(issue.id).status, "Ready");
+    assert.deepEqual(loop.tracker.addedLabels, []);
   });
 });
