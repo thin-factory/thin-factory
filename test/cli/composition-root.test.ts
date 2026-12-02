@@ -19,6 +19,7 @@ const VALID_CONFIG: ProjectConfig = {
   codeHost: { provider: "github", repository: "mohasarc/kudospage" },
   harness: { provider: "claude-code" },
   checkCommands: ["pnpm test"],
+  owners: ["mohasarc"],
   caps: { maxBuilding: 2, maxInReview: 4, maxBuildsPerDay: 5 },
 };
 

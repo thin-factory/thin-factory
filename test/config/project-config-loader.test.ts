@@ -11,6 +11,7 @@ const VALID_CONFIG = {
   codeHost: { provider: "github", repository: "mohasarc/kudospage" },
   harness: { provider: "claude-code" },
   checkCommands: ["pnpm typecheck", "pnpm test"],
+  owners: ["mohasarc"],
 };
 
 class ProjectDirectories {
@@ -100,4 +101,18 @@ describe("ProjectConfigLoader.load", () => {
 
     await assert.rejects(ProjectConfigLoader.load(projectDirectory), /ciWorkflow/);
   });
+
+  it("rejects a config without owners, naming the field", async () => {
+    const projectDirectory = await ProjectDirectories.withConfig({ ...VALID_CONFIG, owners: undefined });
+
+    await assert.rejects(ProjectConfigLoader.load(projectDirectory), /owners/);
+  });
+
+  for (const invalidOwners of [[], [""]]) {
+    it(`rejects owners of ${JSON.stringify(invalidOwners)}, naming the field`, async () => {
+      const projectDirectory = await ProjectDirectories.withConfig({ ...VALID_CONFIG, owners: invalidOwners });
+
+      await assert.rejects(ProjectConfigLoader.load(projectDirectory), /owners/);
+    });
+  }
 });

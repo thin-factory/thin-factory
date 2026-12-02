@@ -8,6 +8,7 @@ export interface ProjectConfig {
   readonly codeHost: { readonly provider: "github"; readonly repository: string };
   readonly harness: { readonly provider: "claude-code" };
   readonly checkCommands: readonly string[];
+  readonly owners: readonly string[];
   readonly caps: Caps;
   readonly ciWorkflow?: string;
 }
@@ -36,6 +37,7 @@ export class ProjectConfigLoader {
       codeHost: z.object({ provider: z.literal("github"), repository: z.string().regex(/^[^/]+\/[^/]+$/) }),
       harness: z.object({ provider: z.literal("claude-code") }),
       checkCommands: z.array(z.string().min(1)),
+      owners: z.array(z.string().min(1)).min(1),
       caps: ProjectConfigLoader.CAPS_SCHEMA,
       ciWorkflow: z.string().min(1).exactOptional(),
     })
