@@ -49,6 +49,13 @@ describe("GateRounds.failedRounds", () => {
     assert.deepEqual(GateRounds.failedRounds([FRESH_BUILD, FIRST_FAILURE, repeatedFailure]), [FIRST_FAILURE]);
   });
 
+  it("counts only failed Gate records as rounds, never failed records of other steps", () => {
+    const failedOwnerDecision: RunRecord = { step: "owner-decision", result: "failed", startedAt: "2026-12-02T09:00:00.000Z", endedAt: "2026-12-02T09:00:00.000Z" };
+    const laterFailure = RunRecords.gate("2026-12-02T09:30:00.000Z", "failed", "head-1");
+
+    assert.deepEqual(GateRounds.failedRounds([FRESH_BUILD, failedOwnerDecision, laterFailure]), [laterFailure]);
+  });
+
   it("counts a round after each fix Build even when the fix left the head unchanged", () => {
     const failureOnUnchangedHead = RunRecords.gate("2026-12-02T11:00:00.000Z", "failed", "head-1");
 
