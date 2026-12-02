@@ -13,6 +13,7 @@ interface WorkflowDispatchInput {
 
 interface WorkflowStep {
   readonly id?: string;
+  readonly env?: Readonly<Record<string, string>>;
   readonly uses?: string;
   readonly run?: string;
   readonly with?: Readonly<Record<string, string | number | boolean>>;
@@ -20,12 +21,17 @@ interface WorkflowStep {
 }
 
 interface WorkflowJob {
+  readonly needs?: string;
+  readonly if?: string;
+  readonly strategy?: { readonly "fail-fast": boolean; readonly matrix: { readonly step: string } };
+  readonly concurrency?: { readonly group: string; readonly "cancel-in-progress": boolean };
+  readonly "timeout-minutes": number;
   readonly outputs?: Readonly<Record<string, string>>;
   readonly steps: readonly WorkflowStep[];
 }
 
 interface GeneratedWorkflow {
-  readonly jobs: { readonly route: WorkflowJob };
+  readonly jobs: { readonly route: WorkflowJob; readonly run: WorkflowJob };
   readonly on: {
     readonly schedule: readonly { readonly cron: string }[];
     readonly workflow_dispatch: { readonly inputs: { readonly step: WorkflowDispatchInput; readonly issue: WorkflowDispatchInput } };
@@ -115,5 +121,46 @@ describe("GithubWorkflowGenerator.generate route job", () => {
     assert.equal(routeStep?.run, "node ../factory-core/bin/factory entry github");
     assert.equal(routeStep["working-directory"], "project");
     assert.equal(route.outputs?.steps, "${{ steps.route.outputs.steps }}");
+  });
+});
+
+describe("GithubWorkflowGenerator.generate run job", () => {
+  it("runs one job per Step the route job selects, and none when it selects nothing", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    const run = workflow.jobs.run;
+    assert.equal(run.needs, "route");
+    assert.equal(run.if, "needs.route.outputs.steps != '[]'");
+    assert.deepEqual(run.strategy, { "fail-fast": false, matrix: { step: "${{ fromJSON(needs.route.outputs.steps) }}" } });
+  });
+
+  it("lets one run per Step go at a time, without cancelling the running one", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    assert.deepEqual(workflow.jobs.run.concurrency, { group: "factory-${{ matrix.step }}", "cancel-in-progress": false });
+  });
+
+  it("ends the job in whole minutes after the agent's timeout", async () => {
+    const agentTimeoutMinutes = 45.5;
+    const workflow = await GeneratedWorkflowOf.config(`${PINNED_CONFIG}agent_timeout_minutes: ${String(agentTimeoutMinutes)}\n`);
+
+    const jobTimeoutMinutes = workflow.jobs.run["timeout-minutes"];
+    assert.ok(Number.isInteger(jobTimeoutMinutes), `${String(jobTimeoutMinutes)} is whole minutes`);
+    assert.ok(jobTimeoutMinutes > agentTimeoutMinutes, `${String(jobTimeoutMinutes)} is after the agent's timeout`);
+  });
+
+  it("routes the run's own event again and runs only its matrix Step, with the Linear key", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    const run = workflow.jobs.run;
+    WorkflowSteps.checkoutInto(run, "project");
+    WorkflowSteps.checkoutInto(run, "factory-core");
+    const [runStep] = WorkflowSteps.mentioning(run, "entry github --run");
+    assert.equal(runStep?.run, 'node ../factory-core/bin/factory entry github --run "$FACTORY_STEP"');
+    assert.equal(runStep["working-directory"], "project");
+    const runStepEnvironment = runStep.env ?? {};
+    assert.equal(runStepEnvironment.FACTORY_STEP, "${{ matrix.step }}");
+    assert.equal(runStepEnvironment.FACTORY_ISSUE, undefined);
+    assert.equal(runStepEnvironment.LINEAR_API_KEY, "${{ secrets.LINEAR_API_KEY }}");
   });
 });
