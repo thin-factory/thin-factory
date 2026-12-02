@@ -39,7 +39,12 @@ export class BuildStep {
     const startedAt = this.environment.now();
     const capacity = await this.checkCapacity(startedAt);
     if (!capacity.allowed) return { kind: "idle", reason: capacity.reason };
-    const issue = NextIssueSelector.select(await this.ports.tracker.listIssues("Ready"));
+    const [readyIssues, openPullRequests] = await Promise.all([
+      this.ports.tracker.listIssues("Ready"),
+      this.ports.codeHost.listOpenFactoryPullRequests(),
+    ]);
+    const issuesWithOpenPullRequest = new Set(openPullRequests.flatMap((pullRequest) => FactoryBranch.issueIdentifier(pullRequest.branch) ?? []));
+    const issue = NextIssueSelector.select(readyIssues, issuesWithOpenPullRequest);
     if (issue === undefined) return { kind: "idle", reason: "no-ready-issue" };
     await this.ports.tracker.setStatus(issue.id, "Building");
     return { kind: "started", startedBuild: { issue, branch: FactoryBranch.forIssue(issue.identifier), startedAt: startedAt.toISOString() } };

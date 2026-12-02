@@ -3,9 +3,11 @@ import { ISSUE_PRIORITIES, type Issue, type IssueBlocker, type IssueStatus } fro
 export class NextIssueSelector {
   private static readonly CLOSED_STATUSES: readonly IssueStatus[] = ["Done", "Canceled"];
 
-  static select(readyIssues: readonly Issue[]): Issue | undefined {
+  static select(readyIssues: readonly Issue[], issuesWithOpenPullRequest: ReadonlySet<string>): Issue | undefined {
     const eligibleIssues = readyIssues.filter((issue) => NextIssueSelector.isEligible(issue));
-    return eligibleIssues.toSorted((left, right) => NextIssueSelector.compare(left, right))[0];
+    const fixableIssues = eligibleIssues.filter((issue) => issuesWithOpenPullRequest.has(issue.identifier));
+    const candidates = fixableIssues.length > 0 ? fixableIssues : eligibleIssues;
+    return candidates.toSorted((left, right) => NextIssueSelector.compare(left, right))[0];
   }
 
   private static isEligible(issue: Issue): boolean {
