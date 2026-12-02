@@ -43,6 +43,8 @@ export class MissingTrackerSetupError extends Error {
 export class LinearTracker implements Tracker {
   private static readonly ISSUE_PAGE_SIZE = 250;
 
+  private static readonly ISSUE_NUMBER_PATTERN = /^[1-9]\d*$/;
+
   private static readonly HELD_LABEL: FactoryLabel = "owner-held";
 
   private static readonly BLOCKS_RELATION_TYPE = "blocks";
@@ -63,6 +65,13 @@ export class LinearTracker implements Tracker {
     query FactoryIssues($stateId: ID!) {
       issues(filter: { state: { id: { eq: $stateId } } }, first: ${String(LinearTracker.ISSUE_PAGE_SIZE)}) {
         nodes { ${LinearTracker.ISSUE_FIELDS} }
+      }
+    }`;
+
+  private static readonly FIND_ISSUE_QUERY = `
+    query FactoryFindIssue($teamKey: String!, $number: Float!) {
+      issues(filter: { team: { key: { eq: $teamKey } }, number: { eq: $number } }, first: 1) {
+        nodes { ${LinearTracker.ISSUE_FIELDS} state { name } }
       }
     }`;
 
@@ -124,6 +133,10 @@ export class LinearTracker implements Tracker {
 
   private static readonly ISSUES_SCHEMA = z.object({ issues: z.object({ nodes: z.array(LinearTracker.ISSUE_NODE_SCHEMA) }) });
 
+  private static readonly FIND_ISSUE_SCHEMA = z.object({
+    issues: z.object({ nodes: z.array(LinearTracker.ISSUE_NODE_SCHEMA.extend({ state: z.object({ name: z.string() }) })) }),
+  });
+
   private static readonly RUN_COMMENTS_SCHEMA = z.object({
     comments: z.object({
       nodes: z.array(z.object({ body: z.string(), issue: z.object({ id: z.string() }).nullable() })),
@@ -153,6 +166,15 @@ export class LinearTracker implements Tracker {
     const stateId = await this.stateId(status);
     const data = await this.client.request(LinearTracker.ISSUES_QUERY, { stateId }, LinearTracker.ISSUES_SCHEMA);
     return data.issues.nodes.map((node) => LinearTracker.issueOf(node, status));
+  }
+
+  async findIssue(identifier: string): Promise<Issue | undefined> {
+    const number = this.issueNumberOf(identifier);
+    if (number === undefined) return undefined;
+    const data = await this.client.request(LinearTracker.FIND_ISSUE_QUERY, { teamKey: this.teamKey, number }, LinearTracker.FIND_ISSUE_SCHEMA);
+    const node = data.issues.nodes[0];
+    if (node === undefined) return undefined;
+    return LinearTracker.issueOf(node, LinearTracker.statusOf(identifier, node.state.name));
   }
 
   async setStatus(issueId: string, status: IssueStatus): Promise<void> {
@@ -219,6 +241,20 @@ export class LinearTracker implements Tracker {
     const teamLabel = data.issueLabels.nodes[0];
     if (teamLabel === undefined) throw new MissingTrackerSetupError(this.teamKey, `label named ${label}`);
     return teamLabel.id;
+  }
+
+  private issueNumberOf(identifier: string): number | undefined {
+    const teamPrefix = `${this.teamKey}-`;
+    if (!identifier.startsWith(teamPrefix)) return undefined;
+    const numberText = identifier.slice(teamPrefix.length);
+    if (!LinearTracker.ISSUE_NUMBER_PATTERN.test(numberText)) return undefined;
+    return Number(numberText);
+  }
+
+  private static statusOf(identifier: string, stateName: string): IssueStatus {
+    const status = ISSUE_STATUSES.find((issueStatus) => issueStatus === stateName);
+    if (status === undefined) throw new Error(`The Issue ${identifier} is in the workflow state ${stateName}, which is not a Factory Status.`);
+    return status;
   }
 
   private static issueOf(node: IssueNode, status: IssueStatus): Issue {

@@ -46,6 +46,10 @@ export class FakeTracker implements Tracker {
     return Promise.resolve([...this.issues.values()].filter((issue) => issue.status === status));
   }
 
+  findIssue(identifier: string): Promise<Issue | undefined> {
+    return Promise.resolve([...this.issues.values()].find((issue) => issue.identifier === identifier));
+  }
+
   setStatus(issueId: string, status: IssueStatus): Promise<void> {
     this.issues.set(issueId, { ...this.issue(issueId), status });
     this.statusChanges.push({ issueId, status });

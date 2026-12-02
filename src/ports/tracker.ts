@@ -9,6 +9,7 @@ export interface RunRecordQuery {
 
 export interface Tracker {
   listIssues(status: IssueStatus): Promise<Issue[]>;
+  findIssue(identifier: string): Promise<Issue | undefined>;
   setStatus(issueId: string, status: IssueStatus): Promise<void>;
   addLabel(issueId: string, label: FactoryLabel): Promise<void>;
   comment(issueId: string, body: string): Promise<void>;
