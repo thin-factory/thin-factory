@@ -3,8 +3,9 @@ import { describe, it } from "node:test";
 import { DEFAULT_CAPS } from "../../src/domain/caps.ts";
 import type { Issue } from "../../src/domain/issue.ts";
 import { RunComment } from "../../src/domain/run-comment.ts";
+import type { RunRecord } from "../../src/domain/run-record.ts";
 import type { PullRequest } from "../../src/ports/code-host.ts";
-import { GateStep, type GateEnvironment, type StartedGate } from "../../src/steps/gate-step.ts";
+import { GateStep, type GateEnvironment, type GateFinishOutcome, type GateStartOutcome, type StartedGate } from "../../src/steps/gate-step.ts";
 import { FakeCodeHost } from "../fakes/fake-code-host.ts";
 import { FakeTracker } from "../fakes/fake-tracker.ts";
 
@@ -42,18 +43,80 @@ const STARTED_GATE: StartedGate = {
 
 const CI_WORKFLOW = "CI";
 
+const FIRST_ROUND_REPORT = "The CI workflow CI failed on head-sha-1.";
+const SECOND_ROUND_REPORT = "The PR description has no acceptance criteria.";
+
+interface GateScenario {
+  readonly tracker: FakeTracker;
+  readonly codeHost: FakeCodeHost;
+  readonly step: GateStep;
+}
+
+class StatusRejectingTracker extends FakeTracker {
+  override setStatus(): Promise<void> {
+    return Promise.reject(new Error("The Tracker is unavailable."));
+  }
+}
+
+class CloseRejectingCodeHost extends FakeCodeHost {
+  override closePullRequest(): Promise<void> {
+    return Promise.reject(new Error("The Code Host is unavailable."));
+  }
+}
+
 class GateScenarios {
-  static create(pullRequest: PullRequest = PULL_REQUEST, issue: Issue = IN_REVIEW_ISSUE) {
-    return GateScenarios.withEnvironment(pullRequest, issue, { runLink: RUN_LINK, now: () => STARTED_AT, caps: DEFAULT_CAPS, ciWorkflow: CI_WORKFLOW });
+  static create(pullRequest: PullRequest = PULL_REQUEST, issue: Issue = IN_REVIEW_ISSUE): GateScenario {
+    return GateScenarios.withFakes(new FakeTracker([issue]), new FakeCodeHost(), pullRequest);
+  }
+
+  static withFakes(tracker: FakeTracker, codeHost: FakeCodeHost, pullRequest: PullRequest = PULL_REQUEST): GateScenario {
+    return GateScenarios.withEnvironment({ tracker, codeHost }, pullRequest, { runLink: RUN_LINK, now: () => STARTED_AT, caps: DEFAULT_CAPS, ciWorkflow: CI_WORKFLOW });
   }
 
   static withoutCiWorkflow() {
-    return GateScenarios.withEnvironment(PULL_REQUEST, IN_REVIEW_ISSUE, { runLink: RUN_LINK, now: () => STARTED_AT, caps: DEFAULT_CAPS });
+    const fakes = { tracker: new FakeTracker([IN_REVIEW_ISSUE]), codeHost: new FakeCodeHost() };
+    return GateScenarios.withEnvironment(fakes, PULL_REQUEST, { runLink: RUN_LINK, now: () => STARTED_AT, caps: DEFAULT_CAPS });
   }
 
-  private static withEnvironment(pullRequest: PullRequest, issue: Issue, environment: GateEnvironment) {
-    const tracker = new FakeTracker([issue]);
-    const codeHost = new FakeCodeHost();
+  static async afterFailedRoundsOnTheSameHead(reports: readonly string[], scenario: GateScenario = GateScenarios.create()): Promise<GateScenario> {
+    await GateScenarios.record(scenario.tracker, { step: "build", result: "succeeded", startedAt: "2026-12-02T06:00:00.000Z", endedAt: "2026-12-02T06:30:00.000Z", from: "ready" });
+    for (const [index, report] of reports.entries()) {
+      const failedAt = `2026-12-02T0${String(index + 7)}:00:00.000Z`;
+      await GateScenarios.record(scenario.tracker, { step: "gate", result: "failed", startedAt: failedAt, endedAt: failedAt, headSha: HEAD_SHA, report });
+      const fixedAt = `2026-12-02T0${String(index + 7)}:30:00.000Z`;
+      await GateScenarios.record(scenario.tracker, { step: "build", result: "succeeded", startedAt: fixedAt, endedAt: fixedAt, from: "gate" });
+    }
+    return scenario;
+  }
+
+  static assertEscalated(scenario: GateScenario, lastReport: string, outcome: GateStartOutcome | GateFinishOutcome): void {
+    const { tracker, codeHost } = scenario;
+    assert.deepEqual(codeHost.closedPullRequests, [PULL_REQUEST.number]);
+    assert.deepEqual(tracker.addedLabels, [{ issueId: IN_REVIEW_ISSUE.id, label: "needs-owner" }]);
+    assert.deepEqual(tracker.statusChanges, [{ issueId: IN_REVIEW_ISSUE.id, status: "Backlog" }]);
+    const escalation = tracker.comments.at(-1);
+    assert.ok(escalation);
+    assert.match(escalation.body, new RegExp(`${FIRST_ROUND_REPORT}[\\s\\S]*${SECOND_ROUND_REPORT}[\\s\\S]*${lastReport}`));
+    assert.deepEqual(RunComment.parse(escalation.body), {
+      step: "gate",
+      result: "failed",
+      startedAt: STARTED_AT.toISOString(),
+      endedAt: STARTED_AT.toISOString(),
+      runLink: RUN_LINK,
+      headSha: HEAD_SHA,
+      report: lastReport,
+    });
+    assert.ok("report" in outcome);
+    assert.ok(escalation.body.includes(outcome.report));
+    assert.equal(outcome.kind, "escalated");
+  }
+
+  private static async record(tracker: FakeTracker, record: RunRecord): Promise<void> {
+    await tracker.comment(IN_REVIEW_ISSUE.id, RunComment.format(record));
+  }
+
+  private static withEnvironment(fakes: { readonly tracker: FakeTracker; readonly codeHost: FakeCodeHost }, pullRequest: PullRequest, environment: GateEnvironment): GateScenario {
+    const { tracker, codeHost } = fakes;
     codeHost.addPullRequest(pullRequest);
     const step = new GateStep({ tracker, codeHost }, environment);
     return { tracker, codeHost, step };
@@ -152,6 +215,54 @@ describe("GateStep.start", () => {
     assert.deepEqual(tracker.statusChanges, [{ issueId: IN_REVIEW_ISSUE.id, status: "Ready" }]);
   });
 
+  it("escalates the third failed Gate round from CI to the Owner, even when the fix Builds left the head unchanged: closes the PR, adds needs-owner, returns the Issue to Backlog and posts every round's report", async () => {
+    const scenario = await GateScenarios.afterFailedRoundsOnTheSameHead([FIRST_ROUND_REPORT, SECOND_ROUND_REPORT]);
+    const checkSummary = "The CI workflow CI failed on head-sha-1 again.";
+    scenario.codeHost.setChecks(HEAD_SHA, { state: "failed", summary: checkSummary });
+
+    const outcome = await scenario.step.start(PULL_REQUEST.number);
+
+    GateScenarios.assertEscalated(scenario, checkSummary, outcome);
+  });
+
+  it("leaves the PR open when a Tracker write fails while escalating", async () => {
+    const fakes = GateScenarios.withFakes(new StatusRejectingTracker([IN_REVIEW_ISSUE]), new FakeCodeHost());
+    const scenario = await GateScenarios.afterFailedRoundsOnTheSameHead([FIRST_ROUND_REPORT, SECOND_ROUND_REPORT], fakes);
+    scenario.codeHost.setChecks(HEAD_SHA, { state: "failed", summary: "The CI workflow CI failed." });
+
+    await assert.rejects(scenario.step.start(PULL_REQUEST.number), /Tracker is unavailable/);
+
+    assert.deepEqual(scenario.codeHost.closedPullRequests, []);
+    assert.equal((await scenario.codeHost.readPullRequest(PULL_REQUEST.number)).state, "open");
+  });
+
+  it("leaves the Issue in Backlog with needs-owner and every round's report when closing the PR fails while escalating", async () => {
+    const fakes = GateScenarios.withFakes(new FakeTracker([IN_REVIEW_ISSUE]), new CloseRejectingCodeHost());
+    const scenario = await GateScenarios.afterFailedRoundsOnTheSameHead([FIRST_ROUND_REPORT, SECOND_ROUND_REPORT], fakes);
+    const checkSummary = "The CI workflow CI failed on head-sha-1 again.";
+    scenario.codeHost.setChecks(HEAD_SHA, { state: "failed", summary: checkSummary });
+
+    await assert.rejects(scenario.step.start(PULL_REQUEST.number), /Code Host is unavailable/);
+
+    assert.deepEqual(scenario.tracker.statusChanges, [{ issueId: IN_REVIEW_ISSUE.id, status: "Backlog" }]);
+    assert.deepEqual(scenario.tracker.addedLabels, [{ issueId: IN_REVIEW_ISSUE.id, label: "needs-owner" }]);
+    const escalation = scenario.tracker.comments.at(-1);
+    assert.ok(escalation);
+    for (const report of [FIRST_ROUND_REPORT, SECOND_ROUND_REPORT, checkSummary]) assert.ok(escalation.body.includes(report));
+  });
+
+  it("returns the Issue to Ready on the second failed Gate round", async () => {
+    const scenario = await GateScenarios.afterFailedRoundsOnTheSameHead([FIRST_ROUND_REPORT]);
+    scenario.codeHost.setChecks(HEAD_SHA, { state: "failed", summary: "The CI workflow CI failed." });
+
+    const outcome = await scenario.step.start(PULL_REQUEST.number);
+
+    assert.equal(outcome.kind, "failed");
+    assert.deepEqual(scenario.tracker.statusChanges, [{ issueId: IN_REVIEW_ISSUE.id, status: "Ready" }]);
+    assert.deepEqual(scenario.codeHost.closedPullRequests, []);
+    assert.deepEqual(scenario.tracker.addedLabels, []);
+  });
+
   it("ignores a PR whose CI checks are still pending", async () => {
     const { tracker, codeHost, step } = GateScenarios.create();
     codeHost.setChecks(HEAD_SHA, { state: "pending", summary: "The CI workflow CI is still running on head-sha-1." });
@@ -213,6 +324,15 @@ describe("GateStep.finish", () => {
       headSha: HEAD_SHA,
       report,
     });
+  });
+
+  it("escalates the third failed Gate round from the Reviewability Check to the Owner the same way", async () => {
+    const scenario = await GateScenarios.afterFailedRoundsOnTheSameHead([FIRST_ROUND_REPORT, SECOND_ROUND_REPORT]);
+    const report = "The PR description still has no before and after.";
+
+    const outcome = await scenario.step.finish(STARTED_GATE, { verdict: "fail", report });
+
+    GateScenarios.assertEscalated(scenario, report, outcome);
   });
 
   const staleGates = [
