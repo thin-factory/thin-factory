@@ -397,6 +397,20 @@ describe("bin/factory run", () => {
     assert.equal(await harnessStub.recordedPickInput(), undefined);
   });
 
+  it("refuses to run the Build with an empty LINEAR_API_KEY, as an unset Actions secret gives, without calling an agent", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: [] });
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
+
+    const outcome = await FactoryExecutable.run(["run", "build"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "", ...LinearApiPreload.environmentOf({ IssuesByStatus: NO_ISSUES, BuildsStartedToday: NO_ISSUES }) },
+    });
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /build needs LINEAR_API_KEY$/m);
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+  });
+
   it("shows the agent's output, so a failed run names its cause", async () => {
     const harnessStub = await HarnessStub.installFailing(FAILING_EXIT_CODE, "Invalid API key");
     const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));
