@@ -33,4 +33,10 @@ describe("RouteTable.parse", () => {
 
     assert.throws(() => RouteTable.parse(routeWithMisspelledFilters), /wen/);
   });
+
+  it("reads the pr.branch filter", () => {
+    const branchFilteredRoute = "- on: checks.completed\n  step: gate\n  when: { pr.branch: 'factory/*' }\n";
+
+    assert.deepEqual(RouteTable.parse(branchFilteredRoute).routes, [{ on: "checks.completed", step: "gate", when: { pullRequestBranch: "factory/*" } }]);
+  });
 });

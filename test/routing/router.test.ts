@@ -35,6 +35,42 @@ describe("Router.select step filter", () => {
   });
 });
 
+describe("Router.select pr.branch filter", () => {
+  const branchFilteredTable = RouteTable.parse(
+    "- on: pr.comment\n  step: owner-decision\n  when: { pr.branch: 'factory/*' }\n" +
+      "- on: pr.comment\n  step: gate\n  when: { pr.branch: release/1 }\n",
+  );
+  const router = new Router(branchFilteredTable);
+
+  it("matches every branch under factory/ against the factory/* glob", () => {
+    const decision = router.select({ kind: "pr.comment", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc" });
+
+    assert.deepEqual(decision.steps, ["owner-decision"]);
+  });
+
+  it("matches a branch outside factory/ against no glob", () => {
+    const decision = router.select({ kind: "pr.comment", pullRequest: { branch: "feature/x" }, actor: "mohasarc" });
+
+    assert.deepEqual(decision.steps, []);
+  });
+
+  it("matches an exact branch only by its full name", () => {
+    const exactDecision = router.select({ kind: "pr.comment", pullRequest: { branch: "release/1" }, actor: "mohasarc" });
+    const longerDecision = router.select({ kind: "pr.comment", pullRequest: { branch: "release/10" }, actor: "mohasarc" });
+
+    assert.deepEqual(exactDecision.steps, ["gate"]);
+    assert.deepEqual(longerDecision.steps, []);
+  });
+
+  it("never matches a pr.branch filter against an event without a PR", () => {
+    const filteredMainTable = RouteTable.parse("- on: main.moved\n  step: gate\n  when: { pr.branch: 'factory/*' }\n");
+
+    const decision = new Router(filteredMainTable).select({ kind: "main.moved" });
+
+    assert.deepEqual(decision.steps, []);
+  });
+});
+
 describe("Router.select with overlapping Routes", () => {
   it("selects each Step once when several of its Routes match", () => {
     const overlappingTable = RouteTable.parse(
