@@ -7,7 +7,6 @@ import { describe, it } from "node:test";
 import { AgentRunner, type AgentRequest, type AgentRunOutcome } from "../../src/agent-run/agent-runner.ts";
 import { KitPrompt } from "../../src/agent-run/kit-prompt.ts";
 import { ProcessRunner } from "../../src/agent-run/process-runner.ts";
-import { ProjectConfigLoader } from "../../src/project-config/project-config-loader.ts";
 import { StepRunner } from "../../src/step-run/step-runner.ts";
 import { ClaudeStub } from "../support/claude-stub.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
@@ -39,7 +38,7 @@ describe("StepRunner.run", () => {
       projectDirectory,
       factoryDirectory: FACTORY_DIRECTORY,
       environment: { PATH: claudeStub.searchPath() },
-      config: await ProjectConfigLoader.load(projectDirectory),
+      config: await ConfiguredProject.validConfigOf(projectDirectory),
     });
 
     const expectedPrompt = await KitPrompt.compose(
@@ -63,7 +62,7 @@ describe("StepRunner.run", () => {
       projectDirectory,
       factoryDirectory: FACTORY_DIRECTORY,
       environment: {},
-      config: await ProjectConfigLoader.load(projectDirectory),
+      config: await ConfiguredProject.validConfigOf(projectDirectory),
     });
 
     const request = agentRunner.requests[0];

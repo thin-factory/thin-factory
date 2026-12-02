@@ -18,6 +18,10 @@ const TIMED_OUT_EXIT_CODE = 1;
 
 const TEST_TIMEOUT_MILLISECONDS = 10_000;
 
+const CONFIG_INVALID_EXIT_CODE = 1;
+
+const CONFIG_WITH_WRONG_TYPE = "caps: { max_building: one }\n";
+
 interface FactoryExecutableRun {
   readonly workingDirectory: string;
   readonly environment: NodeJS.ProcessEnv;
@@ -63,6 +67,16 @@ describe("bin/factory route", () => {
 
     assert.notEqual(outcome.exitCode, 0);
     assert.match(outcome.stderr, /pr\.comment/);
+  });
+
+  it("refuses an invalid Project config, naming the bad key, and prints no decision", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_WRONG_TYPE);
+
+    const outcome = await FactoryExecutable.run(["route", "schedule", "--schedule", "triage"], { workingDirectory: projectDirectory, environment: process.env });
+
+    assert.equal(outcome.exitCode, CONFIG_INVALID_EXIT_CODE);
+    assert.match(outcome.stderr, /^config invalid: caps\.max_building: .*expected number/m);
+    assert.equal(outcome.stdout, "");
   });
 
   it("rejects a schedule event without --schedule", async () => {
@@ -138,5 +152,20 @@ describe("bin/factory run", () => {
     });
 
     assert.equal(outcome.exitCode, TIMED_OUT_EXIT_CODE, outcome.stderr);
+  });
+
+  it("refuses an invalid Project config, naming the bad key, without calling an agent", async () => {
+    const claudeStub = await ClaudeStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_WRONG_TYPE);
+
+    const outcome = await FactoryExecutable.run(["run", "triage"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: claudeStub.searchPath() },
+    });
+
+    assert.equal(outcome.exitCode, CONFIG_INVALID_EXIT_CODE);
+    assert.match(outcome.stderr, /^config invalid: caps\.max_building: .*expected number/m);
+    assert.equal(outcome.stdout, "");
+    await assert.rejects(claudeStub.recordedInput());
   });
 });

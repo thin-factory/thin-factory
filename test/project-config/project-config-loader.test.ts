@@ -7,7 +7,7 @@ describe("ProjectConfigLoader.load", () => {
   it("returns the core defaults when the Project has no config file", async () => {
     const projectDirectory = await ConfiguredProject.withoutConfig();
 
-    const config = await ProjectConfigLoader.load(projectDirectory);
+    const config = await ConfiguredProject.validConfigOf(projectDirectory);
 
     assert.deepEqual(config.caps, { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3 });
     assert.deepEqual(config.schedules, { triage: "0 6 * * *", build: "0 * * * *" });
@@ -29,7 +29,7 @@ describe("ProjectConfigLoader.load", () => {
       "caps: { max_building: 2 }\nstatus_lines: false\nowners: [mohasarc]\nharness: { triage: { provider: claude-code, model: claude-haiku } }\nschedules: { triage: '0 7 * * *' }\n",
     );
 
-    const config = await ProjectConfigLoader.load(projectDirectory);
+    const config = await ConfiguredProject.validConfigOf(projectDirectory);
 
     assert.deepEqual(config.caps, { maxBuilding: 2, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3 });
     assert.equal(config.statusLines, false);
@@ -38,5 +38,13 @@ describe("ProjectConfigLoader.load", () => {
     assert.deepEqual(config.harness.default, { harness: "claude-code" });
     assert.deepEqual(config.schedules, { triage: "0 7 * * *" });
     assert.equal(config.agentTimeoutMinutes, 60);
+  });
+
+  it("reports a key of the wrong type by its path", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig("caps: { max_building: one }\n");
+
+    const result = await ProjectConfigLoader.load(projectDirectory);
+
+    assert.deepEqual(result, { valid: false, problems: ["caps.max_building: Invalid input: expected number, received string"] });
   });
 });
