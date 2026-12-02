@@ -1,0 +1,8 @@
+query IssueStatus($identifier: String!) {
+  issue(id: $identifier) {
+    identifier
+    state {
+      name
+    }
+  }
+}
