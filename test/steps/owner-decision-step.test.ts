@@ -394,3 +394,56 @@ describe("OwnerDecisionStep.run on a closed PR", () => {
     }
   });
 });
+
+describe("OwnerDecisionStep.run on the Factory's own closes under the Owner's token", () => {
+  class FailingOnce {
+    static setStatus(tracker: FakeTracker): void {
+      const setStatus = tracker.setStatus.bind(tracker);
+      let hasFailed = false;
+      tracker.setStatus = (issueId, status) => {
+        if (hasFailed) return setStatus(issueId, status);
+        hasFailed = true;
+        return Promise.reject(new Error("Linear is down"));
+      };
+    }
+  }
+
+  it("decides nothing on the close of an escalated PR, whose Issue the Gate returned to Backlog", async () => {
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create(PULL_REQUEST, { ...IN_REVIEW_ISSUE, status: "Backlog" });
+    codeHost.tokenLogin = OWNER;
+    await codeHost.closePullRequest(PULL_REQUEST.number);
+
+    assert.deepEqual(await step.run(PULL_REQUEST.number), { kind: "no-decision" });
+    assert.deepEqual(tracker.statusChanges, []);
+    assert.deepEqual(tracker.comments, []);
+  });
+
+  it("finishes a /reimplement whose run closed the PR but failed to return the Issue to Ready, and never cancels the Issue", async () => {
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create();
+    codeHost.tokenLogin = OWNER;
+    await codeHost.requestReimplement(PULL_REQUEST.number, OWNER, "Start over.");
+    FailingOnce.setStatus(tracker);
+    await assert.rejects(step.run(PULL_REQUEST.number), /Linear is down/);
+
+    const retriggered = await step.run(PULL_REQUEST.number);
+
+    assert.deepEqual(retriggered, { kind: "reimplemented", issue: IN_REVIEW_ISSUE });
+    assert.deepEqual(tracker.statusChanges, [{ issueId: IN_REVIEW_ISSUE.id, status: "Ready" }]);
+    assert.deepEqual(codeHost.deletedBranches, [PULL_REQUEST.branch, PULL_REQUEST.branch]);
+  });
+
+  it("finishes a /reject whose run closed the PR but failed to cancel the Issue, keeping the Owner's reason", async () => {
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create();
+    codeHost.tokenLogin = OWNER;
+    await codeHost.requestReject(PULL_REQUEST.number, OWNER, "Not needed.");
+    FailingOnce.setStatus(tracker);
+    await assert.rejects(step.run(PULL_REQUEST.number), /Linear is down/);
+
+    const retriggered = await step.run(PULL_REQUEST.number);
+
+    assert.deepEqual(retriggered, { kind: "rejected", issue: IN_REVIEW_ISSUE });
+    assert.deepEqual(codeHost.closedPullRequests, [PULL_REQUEST.number]);
+    assert.deepEqual(tracker.statusChanges, [{ issueId: IN_REVIEW_ISSUE.id, status: "Canceled" }]);
+    assert.match(tracker.comments.at(-1)?.body ?? "", /Not needed\./);
+  });
+});
