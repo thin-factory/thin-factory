@@ -85,3 +85,57 @@ describe("GithubActionsEntry.toFactoryEvent for workflow_dispatch", () => {
     assert.equal(event, undefined);
   });
 });
+
+class PullRequestEventFixture {
+  static async with(changes: { readonly action: string; readonly merged?: boolean; readonly sender?: string }): Promise<GithubNativeEvent> {
+    const opened = await GithubEventFixture.read("pull_request", "pull-request.json");
+    const payload = opened.payload as { readonly pull_request: object; readonly sender: object };
+    const pullRequest = { ...payload.pull_request, merged: changes.merged ?? false };
+    const sender = changes.sender === undefined ? payload.sender : { login: changes.sender };
+    return { name: "pull_request", payload: { ...payload, action: changes.action, pull_request: pullRequest, sender } };
+  }
+}
+
+describe("GithubActionsEntry.toFactoryEvent for pull_request", () => {
+  it("converts an opened PR to pr.opened with its branch, author and actor", async () => {
+    const entry = await DefaultEntry.create();
+
+    const event = entry.toFactoryEvent(await GithubEventFixture.read("pull_request", "pull-request.json"));
+
+    assert.deepEqual(event, { kind: "pr.opened", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" });
+  });
+
+  it("converts a reopened PR and a pushed PR to pr.opened, so the Gate runs again without CI", async () => {
+    const entry = await DefaultEntry.create();
+
+    const reopened = entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "reopened", sender: "mohasarc" }));
+    const pushed = entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "synchronize" }));
+
+    assert.deepEqual(reopened, { kind: "pr.opened", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" }, actor: "mohasarc" });
+    assert.deepEqual(pushed, { kind: "pr.opened", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" });
+  });
+
+  it("converts a merged PR to pr.merged with its branch and author", async () => {
+    const entry = await DefaultEntry.create();
+
+    const event = entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "closed", merged: true, sender: "mohasarc" }));
+
+    assert.deepEqual(event, { kind: "pr.merged", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" } });
+  });
+
+  it("converts a PR closed without merging to pr.closed with who closed it", async () => {
+    const entry = await DefaultEntry.create();
+
+    const event = entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "closed", sender: "mohasarc" }));
+
+    assert.deepEqual(event, { kind: "pr.closed", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc" });
+  });
+
+  it("converts no event for a PR action the Router has no kind for", async () => {
+    const entry = await DefaultEntry.create();
+
+    const event = entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "labeled" }));
+
+    assert.equal(event, undefined);
+  });
+});
