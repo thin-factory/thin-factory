@@ -37,6 +37,8 @@ type FreshBuild = Extract<StartedBuild, { from: "ready" }>;
 type FixBuild = Extract<StartedBuild, { from: "gate" }>;
 
 export class BuildStep {
+  private static readonly GATE_REPORT_SEPARATOR = "\n\n";
+
   private readonly ports: StepPorts;
   private readonly environment: StepEnvironment;
 
@@ -66,7 +68,7 @@ export class BuildStep {
     const freshBuild = { issue, branch: FactoryBranch.forIssue(issue.identifier), startedAt: startedAt.toISOString(), issueComments, from: "ready" } as const;
     if (openPullRequest === undefined) return freshBuild;
     const pullRequest = { number: openPullRequest.number, url: openPullRequest.url };
-    const gateReport = await this.latestGateReport(issue, pullRequest);
+    const gateReport = await this.openGateFailureReport(issue, pullRequest);
     return { ...freshBuild, from: "gate", pullRequest, gateReport };
   }
 
@@ -87,16 +89,18 @@ export class BuildStep {
     );
   }
 
-  private async latestGateReport(issue: Issue, pullRequest: PullRequestReference): Promise<string> {
+  private async openGateFailureReport(issue: Issue, pullRequest: PullRequestReference): Promise<string> {
     const runRecords = await this.ports.tracker.listRunRecords({ issueId: issue.id });
-    const latestGateRecord = runRecords
-      .filter((record) => record.step === "gate")
-      .toSorted((left, right) => Date.parse(right.endedAt) - Date.parse(left.endedAt))[0];
-    const openGateFailureReport = latestGateRecord?.result === "failed" ? latestGateRecord.report : undefined;
-    if (openGateFailureReport !== undefined) return openGateFailureReport;
+    const chronological = runRecords.toSorted((left, right) => Date.parse(left.endedAt) - Date.parse(right.endedAt));
+    const latestResetIndex = chronological.findLastIndex((record) => record.result === "succeeded" && (record.step === "build" || record.step === "gate"));
+    const openFailureReports = chronological.slice(latestResetIndex + 1).flatMap((record) => {
+      const isGateFailure = record.step === "gate" && record.result === "failed";
+      if (!isGateFailure || record.report === undefined) return [];
+      return [record.report];
+    });
+    if (openFailureReports.length > 0) return openFailureReports.join(BuildStep.GATE_REPORT_SEPARATOR);
     return `No open Gate failure is recorded for PR #${String(pullRequest.number)}: the Gate has not failed it since it last passed, if ever. Check that the PR meets the Issue and that its description lets the Owner decide.`;
   }
-
 
   async finish(startedBuild: StartedBuild, agentReport: AgentBuildReport, branchSource: string): Promise<BuildFinishOutcome> {
     if (agentReport.kind === "failed") return this.returnFailed(startedBuild, agentReport.report);
