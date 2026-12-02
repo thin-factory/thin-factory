@@ -314,7 +314,9 @@ export class GitHubCodeHost implements CodeHost {
   }
 
   private static isOwner(login: string | undefined, owners: readonly string[]): boolean {
-    return login !== undefined && owners.includes(login);
+    if (login === undefined) return false;
+    const caseFreeLogin = login.toLowerCase();
+    return owners.some((owner) => owner.toLowerCase() === caseFreeLogin);
   }
 
   private static isOwnerVerdictOn(review: Review, headSha: string, owners: readonly string[]): boolean {
