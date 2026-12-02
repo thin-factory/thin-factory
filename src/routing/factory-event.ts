@@ -25,6 +25,7 @@ export interface DispatchEvent {
   readonly kind: "dispatch";
   readonly step: StepName;
   readonly issue?: string;
+  readonly pullRequestNumber?: number;
 }
 
 export interface PullRequestFacts {
