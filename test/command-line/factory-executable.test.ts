@@ -525,6 +525,20 @@ describe("bin/factory run", () => {
     await assert.rejects(harnessStub.recordedInput());
   });
 
+  it("names a failed Provider read in one line, without a stack trace or an agent call", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_FOR_GATE);
+
+    const outcome = await FactoryExecutable.run(["run", "gate", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf({}) },
+    });
+
+    assert.equal(outcome.exitCode, 1);
+    assert.equal(outcome.stderr, "error: GitHub answered GET /repos/mohasarc/sandbox/pulls/57 with 404\n");
+    await assert.rejects(harnessStub.recordedInput());
+  });
+
   it("refuses to run the Gate without GH_TOKEN, code_host.repository, LINEAR_API_KEY or tracker.team, naming each, without calling an agent", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withoutConfig();
