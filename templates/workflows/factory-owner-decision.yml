@@ -1,0 +1,68 @@
+# Secrets setup (ADR 0003), as in factory-build.yml:
+# - Put LINEAR_API_KEY and FACTORY_GITHUB_TOKEN in the GitHub Environment "factory", limited to the default branch.
+# - FACTORY_GITHUB_TOKEN merges and comments on PRs, so it needs pull request and contents write access.
+# - List the Owners' GitHub logins under owners in .factory/config.json; reviews and comments by anyone else are ignored.
+# Triggers:
+# - A submitted review reaches this workflow through factory-owner-review.yml, its secretless relay.
+# - PR comments that start with "/" and closed PRs run it directly.
+# - Every trigger runs in the default branch's context. The job never checks out or runs PR code.
+name: Factory Owner Decision
+
+on:
+  workflow_run:
+    workflows: ["Factory Owner Review"]
+    types: [completed]
+  issue_comment:
+    types: [created]
+  pull_request_target:
+    types: [closed]
+
+concurrency: factory-owner-decision-${{ github.event.workflow_run.pull_requests[0].number || github.event.issue.number || github.event.pull_request.number }}
+
+permissions:
+  contents: read
+
+jobs:
+  decide:
+    if: github.event.workflow_run.pull_requests[0].number || (github.event.issue.pull_request && startsWith(github.event.comment.body, '/')) || github.event.pull_request.number
+    runs-on: ubuntu-latest
+    environment: factory
+    timeout-minutes: 15
+    steps:
+      - name: Require a pinned Factory ref
+        env:
+          FACTORY_REF: ${{ vars.FACTORY_REF }}
+        run: |
+          if [ -z "$FACTORY_REF" ]; then
+            echo "::error::Set the FACTORY_REF repository variable to the Factory ref this Project runs."
+            exit 1
+          fi
+      - name: Check out the Project
+        uses: actions/checkout@v4
+        with:
+          path: project
+          persist-credentials: false
+      - name: Check out the Factory
+        uses: actions/checkout@v4
+        with:
+          repository: mohasarc/factory
+          ref: ${{ vars.FACTORY_REF }}
+          path: factory-core
+          persist-credentials: false
+          token: ${{ secrets.FACTORY_GITHUB_TOKEN }}
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: factory-core/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install the Factory
+        working-directory: factory-core
+        run: pnpm install --frozen-lockfile --prod
+      - name: Act on the Owner Decision
+        working-directory: project
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          FACTORY_GITHUB_TOKEN: ${{ secrets.FACTORY_GITHUB_TOKEN }}
+          FACTORY_PULL_REQUEST: ${{ github.event.workflow_run.pull_requests[0].number || github.event.issue.number || github.event.pull_request.number }}
+        run: node ../factory-core/bin/factory owner-decision --pull-request "$FACTORY_PULL_REQUEST"
