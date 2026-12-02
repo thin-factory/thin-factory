@@ -22,6 +22,8 @@ export interface GithubActionsRun {
   readonly eventName: string;
   readonly eventPath: string;
   readonly outputPath: string;
+  readonly repository: string;
+  readonly token: string;
 }
 
 export type GithubActionsRunResult =
@@ -34,6 +36,10 @@ export class GithubActionsEntry {
   private static readonly EVENT_PATH_VARIABLE = "GITHUB_EVENT_PATH";
 
   private static readonly OUTPUT_VARIABLE = "GITHUB_OUTPUT";
+
+  private static readonly REPOSITORY_VARIABLE = "GITHUB_REPOSITORY";
+
+  private static readonly TOKEN_VARIABLE = "GH_TOKEN";
 
   private static readonly SELECTED_STEPS_OUTPUT = "steps";
 
@@ -70,11 +76,17 @@ export class GithubActionsEntry {
     const eventName = environment[GithubActionsEntry.EVENT_NAME_VARIABLE];
     const eventPath = environment[GithubActionsEntry.EVENT_PATH_VARIABLE];
     const outputPath = environment[GithubActionsEntry.OUTPUT_VARIABLE];
-    const isEveryVariableSet = eventName !== undefined && eventPath !== undefined && outputPath !== undefined;
-    if (isEveryVariableSet) return { found: true, run: { eventName, eventPath, outputPath } };
-    const missingVariables = [GithubActionsEntry.EVENT_NAME_VARIABLE, GithubActionsEntry.EVENT_PATH_VARIABLE, GithubActionsEntry.OUTPUT_VARIABLE].filter(
-      (variableName) => environment[variableName] === undefined,
-    );
+    const repository = environment[GithubActionsEntry.REPOSITORY_VARIABLE];
+    const token = environment[GithubActionsEntry.TOKEN_VARIABLE];
+    const isEveryVariableSet = eventName !== undefined && eventPath !== undefined && outputPath !== undefined && repository !== undefined && token !== undefined;
+    if (isEveryVariableSet) return { found: true, run: { eventName, eventPath, outputPath, repository, token } };
+    const missingVariables = [
+      GithubActionsEntry.EVENT_NAME_VARIABLE,
+      GithubActionsEntry.EVENT_PATH_VARIABLE,
+      GithubActionsEntry.OUTPUT_VARIABLE,
+      GithubActionsEntry.REPOSITORY_VARIABLE,
+      GithubActionsEntry.TOKEN_VARIABLE,
+    ].filter((variableName) => environment[variableName] === undefined);
     return { found: false, missingVariables };
   }
 
