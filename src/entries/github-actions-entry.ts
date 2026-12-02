@@ -6,6 +6,7 @@ import {
   type ChecksCompletedEvent,
   type DispatchEvent,
   type FactoryEvent,
+  type MainMovedEvent,
   type PullRequestClosedEvent,
   type PullRequestCommentEvent,
   type PullRequestMergedEvent,
@@ -82,6 +83,10 @@ export class GithubActionsEntry {
     workflow_run: z.object({ conclusion: z.string(), pull_requests: z.array(z.object({ head: z.object({ ref: z.string() }) })) }),
   });
 
+  private static readonly BRANCH_REF_PREFIX = "refs/heads/";
+
+  private static readonly PUSH_PAYLOAD_SCHEMA = z.object({ ref: z.string(), repository: z.object({ default_branch: z.string() }) });
+
   private readonly config: ProjectConfig;
 
   private readonly pullRequestLookup: PullRequestLookup;
@@ -136,6 +141,8 @@ export class GithubActionsEntry {
         return await this.pullRequestCommentEventOf(nativeEvent.payload);
       case "workflow_run":
         return GithubActionsEntry.checksCompletedEventOf(nativeEvent.payload);
+      case "push":
+        return GithubActionsEntry.mainMovedEventOf(nativeEvent.payload);
       default:
         return undefined;
     }
@@ -168,6 +175,15 @@ export class GithubActionsEntry {
     const isCancelled = conclusion === GithubActionsEntry.CANCELLED_CONCLUSION;
     if (isCancelled || pullRequest === undefined) return undefined;
     return { kind: "checks.completed", pullRequest: { branch: pullRequest.head.ref }, conclusion };
+  }
+
+  private static mainMovedEventOf(payload: unknown): MainMovedEvent | undefined {
+    const parsed = GithubActionsEntry.PUSH_PAYLOAD_SCHEMA.safeParse(payload);
+    if (!parsed.success) return undefined;
+    const { ref, repository } = parsed.data;
+    const isDefaultBranch = ref === `${GithubActionsEntry.BRANCH_REF_PREFIX}${repository.default_branch}`;
+    if (!isDefaultBranch) return undefined;
+    return { kind: "main.moved" };
   }
 
   private static dispatchEventOf(payload: unknown): DispatchEvent | undefined {
