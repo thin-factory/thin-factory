@@ -1,6 +1,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { ProjectConfigLoader } from "../config/project-config.ts";
+import type { FactoryLabel } from "../domain/factory-label.ts";
+import type { IssueStatus } from "../domain/issue.ts";
 import type { Tracker } from "../ports/tracker.ts";
 
 export interface InitOptions {
@@ -10,6 +12,8 @@ export interface InitOptions {
 
 export interface InitOutcome {
   readonly configWritten: boolean;
+  readonly createdStatuses: readonly IssueStatus[];
+  readonly createdLabels: readonly FactoryLabel[];
 }
 
 export class InitStep {
@@ -30,7 +34,9 @@ export class InitStep {
   async run(options: InitOptions): Promise<InitOutcome> {
     await this.writeConfig(options);
     await writeFile(path.join(this.projectDirectory, ProjectConfigLoader.GUIDANCE_PATH), "");
-    return { configWritten: true };
+    const statuses = await this.tracker.ensureStatuses();
+    const labels = await this.tracker.ensureLabels();
+    return { configWritten: true, createdStatuses: statuses.created, createdLabels: labels.created };
   }
 
   private async writeConfig(options: InitOptions): Promise<void> {
