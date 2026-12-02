@@ -8,11 +8,15 @@ import type { PullRequestReference } from "../ports/code-host.ts";
 import type { AgentBuildReport } from "./build-agent.ts";
 import type { StepEnvironment, StepPorts } from "./step.ts";
 
-export interface StartedBuild {
+interface StartedBuildBase {
   readonly issue: Issue;
   readonly branch: string;
   readonly startedAt: string;
 }
+
+export type StartedBuild =
+  | (StartedBuildBase & { readonly from: "ready" })
+  | (StartedBuildBase & { readonly from: "gate"; readonly pullRequest: PullRequestReference; readonly gateReport: string });
 
 type CapReason = Extract<CapacityVerdict, { allowed: false }>["reason"];
 
@@ -47,7 +51,7 @@ export class BuildStep {
     const issue = NextIssueSelector.select(readyIssues, issuesWithOpenPullRequest);
     if (issue === undefined) return { kind: "idle", reason: "no-ready-issue" };
     await this.ports.tracker.setStatus(issue.id, "Building");
-    return { kind: "started", startedBuild: { issue, branch: FactoryBranch.forIssue(issue.identifier), startedAt: startedAt.toISOString() } };
+    return { kind: "started", startedBuild: { issue, branch: FactoryBranch.forIssue(issue.identifier), startedAt: startedAt.toISOString(), from: "ready" } };
   }
 
   async finish(startedBuild: StartedBuild, agentReport: AgentBuildReport, branchSource: string): Promise<BuildFinishOutcome> {

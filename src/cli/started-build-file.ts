@@ -4,11 +4,21 @@ import { IssueSchema } from "./issue-schema.ts";
 import { JobOutputFile } from "./job-output-file.ts";
 
 export class StartedBuildFile {
-  private static readonly SCHEMA: z.ZodType<StartedBuild> = z.object({
+  private static readonly BASE_SHAPE = {
     issue: IssueSchema.SCHEMA,
     branch: z.string().min(1),
     startedAt: z.iso.datetime(),
-  });
+  };
+
+  private static readonly SCHEMA: z.ZodType<StartedBuild> = z.discriminatedUnion("from", [
+    z.object({ ...StartedBuildFile.BASE_SHAPE, from: z.literal("ready") }),
+    z.object({
+      ...StartedBuildFile.BASE_SHAPE,
+      from: z.literal("gate"),
+      pullRequest: z.object({ number: z.number().int().positive(), url: z.string().min(1) }),
+      gateReport: z.string().min(1),
+    }),
+  ]);
 
   private static readonly FILE = new JobOutputFile(StartedBuildFile.SCHEMA, "started Build");
 
