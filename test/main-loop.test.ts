@@ -632,4 +632,30 @@ describe("Main Loop on fakes", () => {
       ],
     );
   });
+
+  it("escalates to the Owner when main moves into a conflict on the third Gate round", async () => {
+    const issue = MainLoop.readyIssue("FAC-1", 1);
+    const loop = await MainLoop.create([issue], NEXT_DAY_TICK_TIMES);
+    await loop.build();
+    loop.codeHost.conflictWithMain("factory/FAC-1");
+    await loop.mainMoved();
+    await loop.build();
+    loop.codeHost.conflictWithMain("factory/FAC-1");
+    await loop.mainMoved();
+    await loop.build();
+    loop.codeHost.conflictWithMain("factory/FAC-1");
+
+    const thirdConflict = await loop.mainMoved();
+
+    assert.deepEqual(
+      thirdConflict.escalated.map((pullRequest) => pullRequest.number),
+      [1],
+    );
+    assert.equal(loop.tracker.issue(issue.id).status, "Backlog");
+    assert.deepEqual(loop.tracker.addedLabels, [{ issueId: issue.id, label: "needs-owner" }]);
+    assert.equal((await loop.codeHost.readPullRequest(1)).state, "closed");
+    const escalation = loop.tracker.comments.at(-1)?.body ?? "";
+    assert.ok(escalation.includes("Round 1 at head-of-factory/FAC-1:\n\nPR #1 conflicts with the default branch"));
+    assert.ok(escalation.includes("Round 3 at head-of-factory/FAC-1-push-2:\n\nPR #1 conflicts with the default branch"));
+  });
 });
