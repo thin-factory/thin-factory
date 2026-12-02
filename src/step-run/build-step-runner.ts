@@ -1,0 +1,61 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import type { AgentRunOutcome } from "../agent-run/agent-runner.ts";
+import type { LinearIssueClaim } from "../guards/linear-issue-claim.ts";
+import type { LinearPickSnapshotReader } from "../guards/linear-pick-snapshot-reader.ts";
+import { PickGuard, type PickRejection } from "../guards/pick-guard.ts";
+import { PickFile } from "./pick-file.ts";
+import type { StepRunContext, StepRunner } from "./step-runner.ts";
+
+export interface BuildStepRunnerCollaborators {
+  readonly stepRunner: StepRunner;
+  readonly pickSnapshotReader: LinearPickSnapshotReader;
+  readonly issueClaim: LinearIssueClaim;
+}
+
+export type BuildRunOutcome =
+  | { readonly kind: "idle"; readonly reason: string }
+  | { readonly kind: "built"; readonly identifier: string; readonly agentOutcome: AgentRunOutcome }
+  | { readonly kind: "pick-failed"; readonly agentOutcome: AgentRunOutcome };
+
+export class BuildStepRunner {
+  private static readonly PICK_FILE_VARIABLE = "FACTORY_PICK_FILE";
+
+  private static readonly PICK_FILE_NAME = "pick";
+
+  private readonly collaborators: BuildStepRunnerCollaborators;
+
+  constructor(collaborators: BuildStepRunnerCollaborators) {
+    this.collaborators = collaborators;
+  }
+
+  async run(context: StepRunContext): Promise<BuildRunOutcome> {
+    const pickDirectory = await mkdtemp(path.join(tmpdir(), "factory-pick-"));
+    try {
+      return await this.runInPickDirectory(context, pickDirectory);
+    } finally {
+      await rm(pickDirectory, { recursive: true, force: true });
+    }
+  }
+
+  private async runInPickDirectory(context: StepRunContext, pickDirectory: string): Promise<BuildRunOutcome> {
+    const pickFilePath = path.join(pickDirectory, BuildStepRunner.PICK_FILE_NAME);
+    const pickContext = { ...context, environment: { ...context.environment, [BuildStepRunner.PICK_FILE_VARIABLE]: pickFilePath } };
+    const pickOutcome = await this.collaborators.stepRunner.run("build", pickContext, { section: "pick" });
+    if (pickOutcome.kind !== "succeeded") return { kind: "pick-failed", agentOutcome: pickOutcome };
+    const pickedIdentifiers = await PickFile.read(pickFilePath);
+    const pickResult = PickGuard.firstEligible(await this.collaborators.pickSnapshotReader.read(pickedIdentifiers));
+    if (pickResult.kind === "idle") return { kind: "idle", reason: BuildStepRunner.idleReasonOf(pickResult.rejections) };
+    const { candidate } = pickResult;
+    await this.collaborators.issueClaim.moveToBuilding(candidate.issueId);
+    const agentOutcome = await this.collaborators.stepRunner.run("build", context, { section: "build", issue: candidate.identifier });
+    return { kind: "built", identifier: candidate.identifier, agentOutcome };
+  }
+
+  private static idleReasonOf(rejections: readonly PickRejection[]): string {
+    if (rejections.length === 0) return "nothing picked";
+    const rejectionDescriptions = rejections.map((rejection) => `${rejection.identifier} ${rejection.reason}`);
+    return `no eligible pick (${rejectionDescriptions.join(", ")})`;
+  }
+}
