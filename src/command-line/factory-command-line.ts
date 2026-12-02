@@ -12,6 +12,7 @@ import { GithubPullRequestHeadReader } from "../guards/github-pull-request-head-
 import { LinearCapsSnapshotReader } from "../guards/linear-caps-snapshot-reader.ts";
 import { LinearGuardClient } from "../guards/linear-guard-client.ts";
 import { LinearIssueClaim } from "../guards/linear-issue-claim.ts";
+import { LinearIssueStatusReader } from "../guards/linear-issue-status-reader.ts";
 import { LinearPickSnapshotReader } from "../guards/linear-pick-snapshot-reader.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
 import { ProjectConfigLoader } from "../project-config/project-config-loader.ts";
@@ -218,20 +219,27 @@ export class FactoryCommandLine {
     const tokenValue = context.environment[FactoryCommandLine.GITHUB_TOKEN_VARIABLE];
     const token = tokenValue === "" ? undefined : tokenValue;
     const repository = context.config.codeHost?.repository;
-    const isGateConfigured = token !== undefined && repository !== undefined;
+    const apiKeyValue = context.environment[FactoryCommandLine.LINEAR_API_KEY_VARIABLE];
+    const apiKey = apiKeyValue === "" ? undefined : apiKeyValue;
+    const team = context.config.tracker?.team;
+    const isGateConfigured = token !== undefined && repository !== undefined && apiKey !== undefined && team !== undefined;
     if (!isGateConfigured) {
       const settings = [
         { name: FactoryCommandLine.GITHUB_TOKEN_VARIABLE, isSet: token !== undefined },
         { name: "code_host.repository", isSet: repository !== undefined },
+        { name: FactoryCommandLine.LINEAR_API_KEY_VARIABLE, isSet: apiKey !== undefined },
+        { name: "tracker.team", isSet: team !== undefined },
       ];
       const missingSettings = settings.filter((setting) => !setting.isSet).map((setting) => setting.name);
       command.error(`error: gate needs ${missingSettings.join(", ")}`, { code: "factory.gateUnconfigured" });
     }
-    const client = new GithubGuardClient({ repository, token, fetchImplementation: fetch });
+    const githubClient = new GithubGuardClient({ repository, token, fetchImplementation: fetch });
+    const linearClient = new LinearGuardClient({ apiKey, fetchImplementation: fetch, factoryDirectory: context.factoryDirectory });
     return new GateStepRunner({
       stepRunner,
-      gateRoundReader: new GithubGateRoundReader(client),
-      pullRequestHeadReader: new GithubPullRequestHeadReader(client),
+      gateRoundReader: new GithubGateRoundReader(githubClient),
+      pullRequestHeadReader: new GithubPullRequestHeadReader(githubClient),
+      issueStatusReader: new LinearIssueStatusReader(linearClient),
     });
   }
 
