@@ -39,6 +39,14 @@ const OPEN_PULL_REQUEST_OF_FAC_2: PullRequest = {
   state: "open",
   fromFork: false,
 };
+const OPEN_PULL_REQUEST_OF_FAC_1: PullRequest = { ...OPEN_PULL_REQUEST_OF_FAC_2, number: 2, url: "https://code-host.test/pull/2", branch: "factory/FAC-1" };
+const FIX_PULL_REQUEST = { number: OPEN_PULL_REQUEST_OF_FAC_1.number, url: OPEN_PULL_REQUEST_OF_FAC_1.url };
+const FIX_BUILD: StartedBuild = {
+  ...STARTED_BUILD,
+  from: "gate",
+  pullRequest: FIX_PULL_REQUEST,
+  gateReport: "The PR description has no before and after.",
+};
 const SUGGESTED_SPLIT = "1. Store kudos.\n2. Show kudos on the page.";
 const FAILED_REPORT = { kind: "failed", report: "The schema is missing." } as const;
 const FAILED_RUN_RECORD = {
@@ -73,6 +81,12 @@ class StepScenarios {
 
   static finishing() {
     return StepScenarios.create([{ ...READY_ISSUE, status: "Building" }], ENDED_AT);
+  }
+
+  static finishingFix() {
+    const scenario = StepScenarios.finishing();
+    scenario.codeHost.addPullRequest(OPEN_PULL_REQUEST_OF_FAC_1);
+    return scenario;
   }
 }
 
@@ -335,5 +349,54 @@ describe("BuildStep.finish", () => {
     assert.deepEqual(tracker.addedLabels, [{ issueId: READY_ISSUE.id, label: "needs-owner" }]);
     assert.match(tracker.comments[0]?.body ?? "", /main.*factory\/FAC-1/s);
     assert.deepEqual(codeHost.openedPullRequests, []);
+  });
+});
+
+describe("BuildStep.finish of a fix Build", () => {
+  it("pushes the fix to the PR's branch and replaces the PR's title and description, opening no PR", async () => {
+    const { codeHost, step } = StepScenarios.finishingFix();
+
+    await step.finish(FIX_BUILD, PULL_REQUEST_REPORT, BUNDLE_PATH);
+
+    assert.deepEqual(codeHost.pushedBranches, [{ branch: "factory/FAC-1", branchSource: BUNDLE_PATH }]);
+    assert.deepEqual(codeHost.updatedPullRequests, [{ pullRequestNumber: 2, title: PULL_REQUEST_TITLE, body: DECISION_BRIEF }]);
+    assert.deepEqual(codeHost.openedPullRequests, []);
+  });
+
+  it("returns the Issue to In Review with a run comment from the Gate, linking the PR again in case an earlier Build could not", async () => {
+    const { tracker, step } = StepScenarios.finishingFix();
+
+    const outcome = await step.finish(FIX_BUILD, PULL_REQUEST_REPORT, BUNDLE_PATH);
+
+    assert.deepEqual(outcome, { kind: "built", issue: READY_ISSUE, pullRequest: FIX_PULL_REQUEST });
+    assert.deepEqual(tracker.statusChanges, [{ issueId: READY_ISSUE.id, status: "In Review" }]);
+    assert.deepEqual(tracker.pullRequestLinks, [{ issueId: READY_ISSUE.id, pullRequest: FIX_PULL_REQUEST }]);
+    assert.deepEqual(
+      tracker.comments.map((comment) => RunComment.parse(comment.body)),
+      [{ step: "build", result: "succeeded", startedAt: STARTED_AT.toISOString(), endedAt: ENDED_AT.toISOString(), runLink: RUN_LINK, from: "gate" }],
+    );
+  });
+
+  it("returns a fix Build that reported another branch as failed without pushing", async () => {
+    const { tracker, codeHost, step } = StepScenarios.finishingFix();
+
+    const outcome = await step.finish(FIX_BUILD, { ...PULL_REQUEST_REPORT, branch: "main" }, BUNDLE_PATH);
+
+    assert.deepEqual(outcome, { kind: "returned", issue: READY_ISSUE, reason: "failed" });
+    assert.deepEqual(tracker.addedLabels, [{ issueId: READY_ISSUE.id, label: "needs-owner" }]);
+    assert.deepEqual(RunComment.parse(tracker.comments[0]?.body ?? ""), { ...FAILED_RUN_RECORD, from: "gate" });
+    assert.deepEqual(codeHost.pushedBranches, []);
+  });
+
+  it("returns a fix Build whose push the code host refuses as failed, naming the error", async () => {
+    const { tracker, codeHost, step } = StepScenarios.finishingFix();
+    codeHost.pushPullRequestBranch = () => Promise.reject(new Error("Pushing factory/FAC-1 failed: ! [rejected] (non-fast-forward)"));
+
+    const outcome = await step.finish(FIX_BUILD, PULL_REQUEST_REPORT, BUNDLE_PATH);
+
+    assert.deepEqual(outcome, { kind: "returned", issue: READY_ISSUE, reason: "failed" });
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "Backlog");
+    assert.match(tracker.comments[0]?.body ?? "", /non-fast-forward/);
+    assert.deepEqual(codeHost.updatedPullRequests, []);
   });
 });
