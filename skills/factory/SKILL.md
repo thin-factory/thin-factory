@@ -18,17 +18,19 @@ The Factory (`mohasarc/factory`) runs this Project's Main Loop from GitHub Actio
    - When it exists, `git -C <factory> rev-parse HEAD` must equal `git -C <factory> rev-parse "<version>^{commit}"`. Otherwise delete it and clone it again.
    - Then, every time, run `pnpm install --prod --frozen-lockfile` inside `<factory>`. It finishes at once when nothing is missing, and repairs an install that stopped halfway.
 
-Never change a file in `<factory>`. A change to the Factory is a PR to `mohasarc/factory`.
+Upgrade needs a second checkout, `<target>`, of the version it moves to: the version the Owner names, or else the latest release's tag, or the default branch head's full SHA while there is no release, found as in 1. Make it exactly as in 2 and 3, at `${XDG_CACHE_HOME:-$HOME/.cache}/factory/<target version>`. When `<target>` has no `kits/upgrade/upgrade.md`, the target is older than Upgrade itself, and Upgrade can't move the Project to it: say so, read nothing else from `<target>`, and stop. Change nothing in the Project.
+
+Never change a file in `<factory>` or `<target>`. A change to the Factory is a PR to `mohasarc/factory`.
 
 ## Owner-run Steps
 
-Run them here, with the Owner, from the Project root. Read the Step's Kit in `<factory>` in full and follow it. The Kit names everything else to read, and the Step's Overlay `.factory/steps/<step>.md` wins over it on conflict.
+Run them here, with the Owner, from the Project root. Read the Step's Kit in full and follow it. The Kit names everything else to read, and the Step's Overlay `.factory/steps/<step>.md` wins over it on conflict.
 
-| The Owner asks | Step | Kit in `<factory>` |
+| The Owner asks | Step | Kit, in `<factory>` unless it says otherwise |
 | --- | --- | --- |
 | "install the factory" | Install | `kits/install/install.md` |
 | "run the factory doctor" | Doctor | `kits/doctor/doctor.md` |
-| "upgrade the factory" | Upgrade | none in this Factory version yet: say so, and stop |
+| "upgrade the factory", optionally naming a version | Upgrade | `kits/upgrade/upgrade.md`, read from `<target>` |
 
 ## Main Loop Steps by hand
 
