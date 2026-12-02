@@ -38,6 +38,8 @@ interface CommentOnIssue extends IssueComment {
 export class FakeTracker implements Tracker {
   private static readonly FIRST_COMMENT_TIME = Date.parse("2026-12-02T00:00:00.000Z");
   private static readonly COMMENT_INTERVAL_MILLISECONDS = 1000;
+  private static readonly HELD_LABEL: FactoryLabel = "owner-held";
+  private static readonly NEEDS_OWNER_LABEL: FactoryLabel = "needs-owner";
 
   readonly statusChanges: StatusChange[] = [];
   readonly fieldUpdates: FieldUpdate[] = [];
@@ -82,12 +84,15 @@ export class FakeTracker implements Tracker {
     return Promise.resolve();
   }
 
-  addLabel(issueId: string, label: FactoryLabel): Promise<void> {
-    this.addedLabels.push({ issueId, label });
-    return Promise.resolve();
+  async addLabel(issueId: string, label: FactoryLabel): Promise<void> {
+    await this.addLabels(issueId, [label]);
   }
 
   addLabels(issueId: string, labels: readonly string[]): Promise<string[]> {
+    const issue = this.issue(issueId);
+    const held = issue.held || labels.includes(FakeTracker.HELD_LABEL);
+    const needsOwner = issue.needsOwner || labels.includes(FakeTracker.NEEDS_OWNER_LABEL);
+    this.issues.set(issueId, { ...issue, held, needsOwner });
     this.addedLabels.push(...labels.map((label) => ({ issueId, label })));
     return Promise.resolve([]);
   }
