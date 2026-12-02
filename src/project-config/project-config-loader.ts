@@ -5,6 +5,10 @@ import { z } from "zod";
 import { HARNESS_NAMES, type HarnessSelection } from "../agent-run/harness-invocation.ts";
 import { HarnessConfig, type ProjectConfig } from "./project-config.ts";
 
+export type ProjectConfigResult =
+  | { readonly valid: true; readonly config: ProjectConfig }
+  | { readonly valid: false; readonly problems: readonly string[] };
+
 export class ProjectConfigLoader {
   static readonly CONFIG_PATH = ".factory/config.yml";
 
@@ -75,9 +79,17 @@ export class ProjectConfigLoader {
 
   private static readonly NO_KEYS = {};
 
-  static async load(projectDirectory: string): Promise<ProjectConfig> {
+  private static readonly KEY_PATH_SEPARATOR = ".";
+
+  static async load(projectDirectory: string): Promise<ProjectConfigResult> {
     const configFile = await ProjectConfigLoader.configFileContent(path.join(projectDirectory, ProjectConfigLoader.CONFIG_PATH));
-    return ProjectConfigLoader.SCHEMA.parse(configFile);
+    const parsed = ProjectConfigLoader.SCHEMA.safeParse(configFile);
+    if (parsed.success) return { valid: true, config: parsed.data };
+    return { valid: false, problems: parsed.error.issues.map((issue) => ProjectConfigLoader.describeIssue(issue)) };
+  }
+
+  private static describeIssue(issue: z.core.$ZodIssue): string {
+    return `${issue.path.join(ProjectConfigLoader.KEY_PATH_SEPARATOR)}: ${issue.message}`;
   }
 
   private static async configFileContent(configPath: string): Promise<unknown> {

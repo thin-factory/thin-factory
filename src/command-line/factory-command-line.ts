@@ -22,6 +22,8 @@ export class FactoryCommandLine {
 
   private static readonly TIMED_OUT_EXIT_CODE = 1;
 
+  private static readonly CONFIG_INVALID_EXIT_CODE = 1;
+
   private static readonly ROUTABLE_EVENT_KINDS = ["schedule"];
 
   private static readonly RUNNABLE_STEPS: readonly StepName[] = ["triage"];
@@ -53,15 +55,16 @@ export class FactoryCommandLine {
       .description("print which Steps an event selects, without running them")
       .addArgument(new Argument("<event>", "Factory Event kind").choices(FactoryCommandLine.ROUTABLE_EVENT_KINDS))
       .requiredOption("--schedule <name>", "the schedule that fired")
-      .action((_eventKind: string, options: RouteOptions) => {
+      .action(async (_eventKind: string, options: RouteOptions, command: Command) => {
+        await FactoryCommandLine.projectConfig(command);
         this.printRoute(options);
       });
     program
       .command("run")
       .description("dispatch a Step and run the Steps it selects in the Project in the current directory")
       .addArgument(new Argument("<step>", "the Step to dispatch").choices(FactoryCommandLine.RUNNABLE_STEPS))
-      .action(async (step: StepName) => {
-        await this.runDispatchedStep(step, await ProjectConfigLoader.load(process.cwd()));
+      .action(async (step: StepName, _options: unknown, command: Command) => {
+        await this.runDispatchedStep(step, await FactoryCommandLine.projectConfig(command));
       });
     return program;
   }
@@ -83,6 +86,13 @@ export class FactoryCommandLine {
     }
     const firstFailedExitCode = exitCodes.find((exitCode) => exitCode !== FactoryCommandLine.SUCCESS_EXIT_CODE);
     if (firstFailedExitCode !== undefined) throw new CommanderError(firstFailedExitCode, "factory.stepFailed", `${step} failed`);
+  }
+
+  private static async projectConfig(command: Command): Promise<ProjectConfig> {
+    const result = await ProjectConfigLoader.load(process.cwd());
+    if (result.valid) return result.config;
+    const problemLines = result.problems.map((problem) => `config invalid: ${problem}`);
+    command.error(problemLines.join("\n"), { exitCode: FactoryCommandLine.CONFIG_INVALID_EXIT_CODE, code: "factory.configInvalid" });
   }
 
   private static exitCodeOf(outcome: AgentRunOutcome): number {
