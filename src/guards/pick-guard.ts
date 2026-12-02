@@ -2,6 +2,7 @@ export interface PickCandidate {
   readonly identifier: string;
   readonly issueId: string;
   readonly statusName: string;
+  readonly labelNames: readonly string[];
 }
 
 export interface PickRejection {
@@ -16,6 +17,8 @@ export type PickResult =
 export class PickGuard {
   static readonly READY_STATUS = "Ready";
 
+  static readonly HELD_LABEL = "owner-held";
+
   static firstEligible(candidates: readonly PickCandidate[]): PickResult {
     const rejections: PickRejection[] = [];
     for (const candidate of candidates) {
@@ -28,6 +31,7 @@ export class PickGuard {
 
   private static rejectionReasonOf(candidate: PickCandidate): string | undefined {
     if (candidate.statusName !== PickGuard.READY_STATUS) return `not ready (${candidate.statusName})`;
+    if (candidate.labelNames.includes(PickGuard.HELD_LABEL)) return "held";
     return undefined;
   }
 }
