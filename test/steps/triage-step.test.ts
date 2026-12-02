@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { DEFAULT_CAPS } from "../../src/domain/caps.ts";
 import type { Issue } from "../../src/domain/issue.ts";
-import { TriageStep, type TriageEnvironment } from "../../src/steps/triage-step.ts";
+import type { TriageProposal } from "../../src/domain/triage-proposal.ts";
+import { TriageStep, type StartedTriage, type TriageEnvironment } from "../../src/steps/triage-step.ts";
 import { FakeCodeHost } from "../fakes/fake-code-host.ts";
 import { FakeTracker } from "../fakes/fake-tracker.ts";
 
@@ -24,6 +25,8 @@ const BACKLOG_ISSUE: Issue = {
   blockers: [],
 };
 
+const ACCEPTANCE_CRITERIA = "## Acceptance criteria\n\n- A kudos shows on the page after posting.";
+
 class TriageScenarios {
   static create(issues: readonly Issue[], guidance?: string) {
     const tracker = new FakeTracker(issues);
@@ -34,6 +37,14 @@ class TriageScenarios {
 
   static backlogIssue(identifier: string): Issue {
     return { ...BACKLOG_ISSUE, id: `id-${identifier}`, identifier };
+  }
+
+  static startedTriage(issues: readonly Issue[]): StartedTriage {
+    return { issueIds: issues.map((issue) => issue.id), startedAt: STARTED_AT.toISOString() };
+  }
+
+  static proposal(issue: Issue, proposal: Partial<Omit<TriageProposal, "issueId">>): TriageProposal {
+    return { issueId: issue.id, fieldWrites: {}, labels: [], ready: false, ...proposal };
   }
 }
 
@@ -68,5 +79,49 @@ describe("TriageStep.start", () => {
     const { step } = TriageScenarios.create([{ ...BACKLOG_ISSUE, status: "Idea" }]);
 
     assert.deepEqual(await step.start(), { kind: "idle", reason: "no-backlog-issue" });
+  });
+});
+
+describe("TriageStep.finish", () => {
+  it("applies writes to empty fields, labels, rank and Ready, judging fields on a fresh Tracker read", async () => {
+    const first = TriageScenarios.backlogIssue("FAC-1");
+    const second = TriageScenarios.backlogIssue("FAC-2");
+    const { tracker, step } = TriageScenarios.create([first, second]);
+    const startedTriage = TriageScenarios.startedTriage([first, second]);
+    await tracker.updateFields(first.id, { priority: "low" });
+
+    const outcome = await step.finish(startedTriage, {
+      kind: "proposals",
+      proposals: [
+        TriageScenarios.proposal(first, { fieldWrites: { description: ACCEPTANCE_CRITERIA, priority: "high" }, labels: ["frontend"], rank: 1, ready: true }),
+        TriageScenarios.proposal(second, { rank: 2 }),
+      ],
+    });
+
+    assert.deepEqual(tracker.fieldUpdates.slice(1), [{ issueId: first.id, fields: { description: ACCEPTANCE_CRITERIA } }]);
+    assert.deepEqual(tracker.addedLabels, [{ issueId: first.id, label: "frontend" }]);
+    assert.deepEqual(tracker.issue(first.id), { ...first, description: ACCEPTANCE_CRITERIA, priority: "low", rank: 1, status: "Ready" });
+    assert.deepEqual(tracker.issue(second.id), { ...second, rank: 2 });
+    assert.deepEqual(
+      outcome.triaged.map((issue) => issue.identifier),
+      ["FAC-1", "FAC-2"],
+    );
+  });
+
+  it("keeps Held and needs-owner Issues in Backlog while ranking them", async () => {
+    const held: Issue = { ...TriageScenarios.backlogIssue("FAC-1"), held: true };
+    const needsOwner: Issue = { ...TriageScenarios.backlogIssue("FAC-2"), needsOwner: true };
+    const { tracker, step } = TriageScenarios.create([held, needsOwner]);
+
+    await step.finish(TriageScenarios.startedTriage([held, needsOwner]), {
+      kind: "proposals",
+      proposals: [TriageScenarios.proposal(held, { rank: 1, ready: true }), TriageScenarios.proposal(needsOwner, { rank: 2, ready: true })],
+    });
+
+    assert.deepEqual(tracker.statusChanges, []);
+    assert.deepEqual(
+      [tracker.issue(held.id).rank, tracker.issue(needsOwner.id).rank],
+      [1, 2],
+    );
   });
 });
