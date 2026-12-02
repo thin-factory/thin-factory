@@ -77,6 +77,11 @@ export class FakeTracker implements Tracker {
     return Promise.resolve();
   }
 
+  setRank(issueId: string, rank: number): Promise<void> {
+    this.issues.set(issueId, { ...this.issue(issueId), rank });
+    return Promise.resolve();
+  }
+
   addLabel(issueId: string, label: FactoryLabel): Promise<void> {
     this.addedLabels.push({ issueId, label });
     return Promise.resolve();

@@ -21,6 +21,7 @@ export interface Tracker {
   updateFields(issueId: string, fields: IssueFieldWrites): Promise<void>;
   addLabel(issueId: string, label: FactoryLabel): Promise<void>;
   addLabels(issueId: string, labels: readonly string[]): Promise<string[]>;
+  setRank(issueId: string, rank: number): Promise<void>;
   comment(issueId: string, body: string): Promise<void>;
   listComments(issueId: string): Promise<IssueComment[]>;
   linkPullRequest(issueId: string, pullRequest: PullRequestReference): Promise<void>;

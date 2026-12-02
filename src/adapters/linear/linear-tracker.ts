@@ -122,6 +122,11 @@ export class LinearTracker implements Tracker {
       issueUpdate(id: $issueId, input: $input) { success }
     }`;
 
+  private static readonly SET_RANK_MUTATION = `
+    mutation FactorySetRank($issueId: String!, $rank: Float!) {
+      issueUpdate(id: $issueId, input: { sortOrder: $rank }) { success }
+    }`;
+
   private static readonly TEAM_LABELS_QUERY = `
     query FactoryTeamLabels($teamKey: String!, $name: String!) {
       issueLabels(filter: { name: { eq: $name }, team: { key: { eq: $teamKey } } }) { nodes { id } }
@@ -235,6 +240,10 @@ export class LinearTracker implements Tracker {
       await this.client.request(LinearTracker.ADD_LABEL_MUTATION, { issueId, labelId }, LinearTracker.ADD_LABEL_SCHEMA);
     }
     return labels.filter((_label, index) => labelIds[index] === undefined);
+  }
+
+  async setRank(issueId: string, rank: number): Promise<void> {
+    await this.client.request(LinearTracker.SET_RANK_MUTATION, { issueId, rank }, LinearTracker.ISSUE_UPDATE_SCHEMA);
   }
 
   async comment(issueId: string, body: string): Promise<void> {
