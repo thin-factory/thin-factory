@@ -305,6 +305,17 @@ describe("LinearTracker.listRunRecords", () => {
     assert.deepEqual(linear.request(0).variables, { filter: teamRunCommentFilter, after: null });
   });
 
+  it("asks for only the given Issue's run comments, of any age", async () => {
+    const linear = new ScriptedLinear([{ comments: { nodes: [], pageInfo: lastPage } }]);
+
+    await linear.tracker().listRunRecords({ issueId: "id-FAC-1" });
+
+    assert.deepEqual(linear.request(0).variables, {
+      filter: { body: { contains: "<!-- factory-run " }, issue: { team: { key: { eq: TEAM_KEY } }, id: { eq: "id-FAC-1" } } },
+      after: null,
+    });
+  });
+
   it("parses the run records of marked comments with their Issue and skips the rest", async () => {
     const linear = new ScriptedLinear([
       {
