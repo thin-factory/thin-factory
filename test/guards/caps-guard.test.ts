@@ -30,3 +30,15 @@ describe("CapsGuard.beforePick", () => {
     assert.deepEqual(CapsGuard.beforePick(snapshot, CAPS), { kind: "within" });
   });
 });
+
+describe("CapsGuard.afterPick", () => {
+  it("passes below max_building", () => {
+    assert.deepEqual(CapsGuard.afterPick(BELOW_EVERY_CAP, CAPS), { kind: "within" });
+  });
+
+  it("idles at max_building, naming the cap and its counts", () => {
+    const snapshot = { ...BELOW_EVERY_CAP, buildingCount: 1 };
+
+    assert.deepEqual(CapsGuard.afterPick(snapshot, CAPS), { kind: "idle", reason: "max_building reached (1/1)" });
+  });
+});
