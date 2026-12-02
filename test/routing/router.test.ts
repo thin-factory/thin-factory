@@ -44,6 +44,12 @@ describe("RoutingDecision.describe", () => {
     assert.equal(decision.describe(), "event schedule (nightly) → no route");
   });
 
+  it("names the Step a dispatch event asks for", () => {
+    const decision = new RoutingDecision({ kind: "dispatch", step: "triage" }, ["triage"]);
+
+    assert.equal(decision.describe(), "event dispatch (triage) → triage");
+  });
+
   it("lists every selected Step in selection order", () => {
     const decision = new RoutingDecision({ kind: "schedule", schedule: "morning" }, ["triage", "build"]);
 
