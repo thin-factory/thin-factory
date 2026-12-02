@@ -1,4 +1,5 @@
 import { stringify as stringifyYaml } from "yaml";
+import { HARNESS_NAMES, type HarnessName } from "../agent-run/harness-invocation.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
 import { STEP_NAMES } from "../routing/factory-event.ts";
 
@@ -6,10 +7,20 @@ export interface PinnedProjectConfig extends ProjectConfig {
   readonly factoryVersion: string;
 }
 
+interface HarnessSetup {
+  readonly pinnedPackage: string;
+  readonly credentialVariable: string;
+}
+
 export class GithubWorkflowGenerator {
   private static readonly FACTORY_REPOSITORY = "mohasarc/factory";
 
   private static readonly WORKFLOW_NAME = "Factory";
+
+  private static readonly HARNESS_SETUPS: Readonly<Record<HarnessName, HarnessSetup>> = {
+    "claude-code": { pinnedPackage: "@anthropic-ai/claude-code@2.1.329", credentialVariable: "CLAUDE_CODE_OAUTH_TOKEN" },
+    codex: { pinnedPackage: "@openai/codex@0.170.0", credentialVariable: "CODEX_API_KEY" },
+  };
 
   private static readonly RUNNER = "ubuntu-latest";
 
@@ -78,6 +89,7 @@ export class GithubWorkflowGenerator {
   }
 
   private static runJobOf(config: PinnedProjectConfig): object {
+    const harnessSetups = GithubWorkflowGenerator.selectedHarnessesOf(config).map((harness) => GithubWorkflowGenerator.HARNESS_SETUPS[harness]);
     return {
       needs: "route",
       if: "needs.route.outputs.steps != '[]'",
@@ -87,6 +99,7 @@ export class GithubWorkflowGenerator {
       "timeout-minutes": Math.ceil(config.agentTimeoutMinutes) + GithubWorkflowGenerator.JOB_TIMEOUT_MARGIN_MINUTES,
       steps: [
         ...GithubWorkflowGenerator.factorySetupStepsOf(config),
+        ...harnessSetups.map((harnessSetup) => ({ run: `npm install --global ${harnessSetup.pinnedPackage}` })),
         {
           name: "Run the Step",
           run: `node ${GithubWorkflowGenerator.FACTORY_EXECUTABLE} entry github --run "$FACTORY_STEP"`,
@@ -94,10 +107,16 @@ export class GithubWorkflowGenerator {
           env: {
             FACTORY_STEP: "${{ matrix.step }}",
             LINEAR_API_KEY: "${{ secrets.LINEAR_API_KEY }}",
+            ...Object.fromEntries(harnessSetups.map((harnessSetup) => [harnessSetup.credentialVariable, `\${{ secrets.${harnessSetup.credentialVariable} }}`])),
           },
         },
       ],
     };
+  }
+
+  private static selectedHarnessesOf(config: PinnedProjectConfig): readonly HarnessName[] {
+    const selections = [config.harness.default, ...Object.values(config.harness.perStep)];
+    return HARNESS_NAMES.filter((harness) => selections.some((selection) => selection.harness === harness));
   }
 
   private static factorySetupStepsOf(config: PinnedProjectConfig): readonly object[] {

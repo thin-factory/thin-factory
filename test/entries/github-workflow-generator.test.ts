@@ -192,4 +192,12 @@ describe("GithubWorkflowGenerator.generate run job Harnesses", () => {
     assert.equal(runStepEnvironment.CLAUDE_CODE_OAUTH_TOKEN, "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}");
     assert.equal(runStepEnvironment.CODEX_API_KEY, "${{ secrets.CODEX_API_KEY }}");
   });
+
+  it("passes secrets only to the Factory checkout and the Step run", async () => {
+    const workflow = await GeneratedWorkflowOf.config(`${PINNED_CONFIG}harness: { default: codex }\n`);
+
+    const run = workflow.jobs.run;
+    const stepsWithSecrets = WorkflowSteps.mentioning(run, "secrets.");
+    assert.deepEqual(stepsWithSecrets, [WorkflowSteps.checkoutInto(run, "factory-core"), ...WorkflowSteps.mentioning(run, "entry github --run")]);
+  });
 });
