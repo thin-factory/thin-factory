@@ -141,6 +141,22 @@ describe("GitHubCodeHost.openPullRequest", () => {
     );
   });
 
+  it("replaces a stale remote branch that no open PR uses, such as one left by an earlier Build", async () => {
+    const { workingDirectory, remoteDirectory } = await GitRepositories.withFactoryBranch();
+    await GitRepositories.git(workingDirectory, ["push", "--quiet", remoteDirectory, `refs/heads/${BRANCH}:refs/heads/${BRANCH}`]);
+    await GitRepositories.git(workingDirectory, ["commit", "--quiet", "--amend", "-m", "Let visitors leave kudos, built again"]);
+    const gitHub = new ScriptedGitHub(remoteDirectory);
+    const codeHost = new GitHubCodeHost({ octokit: gitHub.octokit(), repository: REPOSITORY, pushUrl: remoteDirectory, token: TOKEN, processRunner: new ProcessRunner() });
+
+    await codeHost.openPullRequest({ branch: BRANCH, title: "Let visitors leave kudos", body: "", branchSource: workingDirectory });
+
+    assert.equal(
+      await GitRepositories.git(remoteDirectory, ["rev-parse", `refs/heads/${BRANCH}`]),
+      await GitRepositories.git(workingDirectory, ["rev-parse", BRANCH]),
+    );
+    assert.equal(gitHub.createdPullRequests.length, 1);
+  });
+
   it("pushes with the token in that invocation's environment and nothing else from the CLI's", async () => {
     const { workingDirectory, remoteDirectory } = await GitRepositories.withFactoryBranch();
     const processRunner = new RecordingProcessRunner();
