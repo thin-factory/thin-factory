@@ -262,6 +262,13 @@
               },
               "pr.branch": {
                 "type": "string"
+              },
+              "actor": {
+                "type": "string",
+                "enum": [
+                  "owner",
+                  "any"
+                ]
               }
             },
             "additionalProperties": false

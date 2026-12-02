@@ -1,5 +1,5 @@
 import type { FactoryEvent, StepName } from "./factory-event.ts";
-import type { Route, RouteTable } from "./route-table.ts";
+import type { ActorRole, Route, RouteTable } from "./route-table.ts";
 
 export class RoutingDecision {
   private static readonly NO_ROUTE = "no route";
@@ -64,17 +64,32 @@ export class Router {
   }
 
   select(event: FactoryEvent): RoutingDecision {
-    const matchingRoutes = this.routeTable.routes.filter((route) => Router.matches(route, event));
+    const matchingRoutes = this.routeTable.routes.filter((route) => this.matches(route, event));
     const distinctSteps = new Set(matchingRoutes.map((route) => route.step));
     return new RoutingDecision(event, [...distinctSteps]);
   }
 
-  private static matches(route: Route, event: FactoryEvent): boolean {
+  private matches(route: Route, event: FactoryEvent): boolean {
     const isSameKind = route.on === event.kind;
     const scheduleMatches = route.when.schedule === undefined || (event.kind === "schedule" && route.when.schedule === event.schedule);
     const stepMatches = route.when.step === undefined || (event.kind === "dispatch" && route.when.step === event.step);
     const branchMatches = route.when.pullRequestBranch === undefined || Router.branchMatches(route.when.pullRequestBranch, event);
-    return isSameKind && scheduleMatches && stepMatches && branchMatches;
+    const actorMatches = route.when.actor === undefined || this.actorMatches(route.when.actor, event);
+    return isSameKind && scheduleMatches && stepMatches && branchMatches && actorMatches;
+  }
+
+  private actorMatches(actorRole: ActorRole, event: FactoryEvent): boolean {
+    if (actorRole === "any") return true;
+    if (!("actor" in event)) return false;
+    return this.isOwner(event.actor);
+  }
+
+  private isOwner(login: string): boolean {
+    return this.roles.owners.some((owner) => Router.isSameLogin(owner, login));
+  }
+
+  private static isSameLogin(firstLogin: string, secondLogin: string): boolean {
+    return firstLogin.toLowerCase() === secondLogin.toLowerCase();
   }
 
   private static branchMatches(branchPattern: string, event: FactoryEvent): boolean {

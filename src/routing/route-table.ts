@@ -3,10 +3,15 @@ import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import { FACTORY_EVENT_KINDS, STEP_NAMES, type FactoryEventKind, type StepName } from "./factory-event.ts";
 
+const ACTOR_ROLES = ["owner", "any"] as const;
+
+export type ActorRole = (typeof ACTOR_ROLES)[number];
+
 export interface RouteFilters {
   readonly schedule?: string;
   readonly step?: StepName;
   readonly pullRequestBranch?: string;
+  readonly actor?: ActorRole;
 }
 
 export interface Route {
@@ -22,6 +27,7 @@ export class RouteTable {
     schedule: z.string().exactOptional(),
     step: z.enum(STEP_NAMES).exactOptional(),
     "pr.branch": z.string().exactOptional(),
+    actor: z.enum(ACTOR_ROLES).exactOptional(),
   });
 
   static readonly SCHEMA: z.ZodType<RouteTable> = z.array(
