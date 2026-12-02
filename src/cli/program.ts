@@ -96,6 +96,7 @@ export class FactoryProgram {
   private static readonly STARTED_TRIAGE_OPTION = "--started-triage <path>";
   private static readonly TRIAGE_INPUT_OPTION = "--input <path>";
   private static readonly PULL_REQUEST_NUMBER_PATTERN = /^[1-9]\d*$/;
+  private static readonly REPOSITORY_PATTERN = /^[\w.-]+\/[\w.-]+$/;
 
   static create(
     compositionRoot: InitCompositionRoot &
@@ -122,12 +123,17 @@ export class FactoryProgram {
         "Prepare this Project for the Factory: write .factory/config.json and .factory/guidance.md unless present, and create the Statuses and Factory labels the Linear team lacks. Needs only LINEAR_API_KEY.",
       )
       .requiredOption("--team <key>", "key of the Project's Linear team")
-      .requiredOption("--repository <owner/name>", "the Project's GitHub repository")
+      .requiredOption("--repository <owner/name>", "the Project's GitHub repository", (value: string) => FactoryProgram.repository(value))
       .action(async (commandOptions: InitCommandOptions) => {
         const options = { teamKey: commandOptions.team, repository: commandOptions.repository };
         const outcome = await compositionRoot.initStep(options.teamKey).run(options);
         for (const line of FactoryProgram.describeInit(options, outcome)) FactoryProgram.write(program, line);
       });
+  }
+
+  private static repository(value: string): string {
+    if (!FactoryProgram.REPOSITORY_PATTERN.test(value)) throw new InvalidArgumentError("Not an owner/name GitHub repository.");
+    return value;
   }
 
   private static describeInit(options: InitOptions, outcome: InitOutcome): string[] {
