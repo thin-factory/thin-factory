@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { Octokit } from "@octokit/rest";
 import { GitHubCodeHost } from "../../../src/adapters/github/github-code-host.ts";
+import type { PullRequest } from "../../../src/ports/code-host.ts";
 import { ProcessRunner, type ProcessInvocation, type ProcessOutcome } from "../../../src/process/process-runner.ts";
 import { GitRepositories } from "../../support/git-repositories.ts";
 
@@ -270,6 +271,99 @@ describe("GitHubCodeHost.pushPullRequestBranch", () => {
 
     await assert.rejects(pushing, /Pushing factory\/FAC-1 failed:[\s\S]*rejected/);
     assert.equal(await GitRepositories.git(remoteDirectory, ["rev-parse", `refs/heads/${BRANCH}`]), pushedHead);
+  });
+});
+
+describe("GitHubCodeHost.updatePullRequestFromMain", () => {
+  async function withMainMovedPastPullRequest() {
+    const { workingDirectory, remoteDirectory } = await GitRepositories.withFactoryBranch();
+    await GitRepositories.git(workingDirectory, ["push", "--quiet", remoteDirectory, "refs/heads/main:refs/heads/main", `refs/heads/${BRANCH}:refs/heads/${BRANCH}`]);
+    const pullRequestHead = await GitRepositories.git(workingDirectory, ["rev-parse", BRANCH]);
+    await GitRepositories.git(workingDirectory, ["checkout", "--quiet", "main"]);
+    await commitOnMain(workingDirectory, remoteDirectory, { file: "guestbook.md", content: "Sign here\n", message: "Add a guestbook" });
+    return { workingDirectory, remoteDirectory, pullRequest: pullRequestOn(pullRequestHead) };
+  }
+
+  async function commitOnMain(workingDirectory: string, remoteDirectory: string, change: { readonly file: string; readonly content: string; readonly message: string }) {
+    await GitRepositories.git(workingDirectory, ["checkout", "--quiet", "main"]);
+    await writeFile(path.join(workingDirectory, change.file), change.content);
+    await GitRepositories.git(workingDirectory, ["add", change.file]);
+    await GitRepositories.git(workingDirectory, ["commit", "--quiet", "-m", change.message]);
+    await GitRepositories.git(workingDirectory, ["push", "--quiet", remoteDirectory, "refs/heads/main:refs/heads/main"]);
+  }
+
+  function pullRequestOn(headSha: string): PullRequest {
+    return { number: PULL_REQUEST_NUMBER, url: PULL_REQUEST_URL, branch: BRANCH, headSha, body: "", state: "open", fromFork: false };
+  }
+
+  function codeHostPushingTo(remoteDirectory: string, processRunner: ProcessRunner = new ProcessRunner()): GitHubCodeHost {
+    return new GitHubCodeHost({ octokit: new ScriptedGitHub(remoteDirectory).octokit(), repository: REPOSITORY, pushUrl: remoteDirectory, token: TOKEN, processRunner });
+  }
+
+  it("merges the default branch into the PR's branch and pushes it without force", async () => {
+    const { remoteDirectory, pullRequest } = await withMainMovedPastPullRequest();
+
+    await codeHostPushingTo(remoteDirectory).updatePullRequestFromMain(pullRequest);
+
+    const remoteBranch = `refs/heads/${BRANCH}`;
+    assert.equal(await GitRepositories.git(remoteDirectory, ["rev-parse", `${remoteBranch}^1`]), pullRequest.headSha);
+    assert.equal(await GitRepositories.git(remoteDirectory, ["rev-parse", `${remoteBranch}^2`]), await GitRepositories.git(remoteDirectory, ["rev-parse", "refs/heads/main"]));
+    assert.equal(await GitRepositories.git(remoteDirectory, ["show", `${remoteBranch}:kudos.md`]), "Thanks");
+    assert.equal(await GitRepositories.git(remoteDirectory, ["show", `${remoteBranch}:guestbook.md`]), "Sign here");
+  });
+
+  it("keeps a resolution the branch already holds, so a conflict resolved by merging the default branch does not come back when main moves again", async () => {
+    const { workingDirectory, remoteDirectory } = await GitRepositories.withFactoryBranch();
+    await GitRepositories.git(workingDirectory, ["push", "--quiet", remoteDirectory, "refs/heads/main:refs/heads/main", `refs/heads/${BRANCH}:refs/heads/${BRANCH}`]);
+    await commitOnMain(workingDirectory, remoteDirectory, { file: "kudos.md", content: "Kudos live in the guestbook now\n", message: "Move kudos into the guestbook" });
+    await GitRepositories.git(workingDirectory, ["checkout", "--quiet", BRANCH]);
+    const conflictingMerge = await new ProcessRunner().run({ command: "git", args: ["merge", "--quiet", "main"], workingDirectory });
+    assert.notEqual(conflictingMerge.exitCode, 0);
+    await writeFile(path.join(workingDirectory, "kudos.md"), "Thanks, in the guestbook\n");
+    await GitRepositories.git(workingDirectory, ["commit", "--quiet", "--all", "--no-edit"]);
+    await GitRepositories.git(workingDirectory, ["push", "--quiet", remoteDirectory, `refs/heads/${BRANCH}:refs/heads/${BRANCH}`]);
+    const resolvedHead = await GitRepositories.git(workingDirectory, ["rev-parse", BRANCH]);
+    await commitOnMain(workingDirectory, remoteDirectory, { file: "guestbook.md", content: "Sign here\n", message: "Add a guestbook" });
+
+    await codeHostPushingTo(remoteDirectory).updatePullRequestFromMain(pullRequestOn(resolvedHead));
+
+    const remoteBranch = `refs/heads/${BRANCH}`;
+    assert.equal(await GitRepositories.git(remoteDirectory, ["rev-parse", `${remoteBranch}^1`]), resolvedHead);
+    assert.equal(await GitRepositories.git(remoteDirectory, ["show", `${remoteBranch}:kudos.md`]), "Thanks, in the guestbook");
+  });
+
+  it("rejects with git's error and leaves the branch when it moved since the PR was read", async () => {
+    const { workingDirectory, remoteDirectory, pullRequest } = await withMainMovedPastPullRequest();
+    await GitRepositories.git(workingDirectory, ["checkout", "--quiet", BRANCH]);
+    await writeFile(path.join(workingDirectory, "kudos.md"), "Thanks, again\n");
+    await GitRepositories.git(workingDirectory, ["commit", "--quiet", "--all", "-m", "Thank visitors again"]);
+    await GitRepositories.git(workingDirectory, ["push", "--quiet", remoteDirectory, `refs/heads/${BRANCH}:refs/heads/${BRANCH}`]);
+    const movedHead = await GitRepositories.git(workingDirectory, ["rev-parse", BRANCH]);
+
+    const updating = codeHostPushingTo(remoteDirectory).updatePullRequestFromMain(pullRequest);
+
+    await assert.rejects(updating, /Updating factory\/FAC-1 failed:[\s\S]*rejected/);
+    assert.equal(await GitRepositories.git(remoteDirectory, ["rev-parse", `refs/heads/${BRANCH}`]), movedHead);
+  });
+
+  it("updates with the token in that invocation's environment and nothing else from the CLI's", async () => {
+    const { remoteDirectory, pullRequest } = await withMainMovedPastPullRequest();
+    const processRunner = new RecordingProcessRunner();
+
+    await codeHostPushingTo(remoteDirectory, processRunner).updatePullRequestFromMain(pullRequest);
+
+    const basicCredentials = Buffer.from(`x-access-token:${TOKEN}`).toString("base64");
+    assert.ok(processRunner.invocations.length > 0);
+    for (const invocation of processRunner.invocations) {
+      assert.deepEqual(invocation.environment, {
+        PATH: process.env.PATH,
+        GIT_CONFIG_NOSYSTEM: "1",
+        GIT_CONFIG_GLOBAL: devNull,
+        GIT_CONFIG_COUNT: "1",
+        GIT_CONFIG_KEY_0: "http.extraheader",
+        GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${basicCredentials}`,
+      });
+    }
   });
 });
 
