@@ -95,4 +95,18 @@ describe("bin/factory run", () => {
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
   });
+
+  it("rejects a Step it cannot run yet, naming it, without calling an agent", async () => {
+    const claudeStub = await ClaudeStub.install(0);
+    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));
+
+    const outcome = await FactoryExecutable.run(["run", "build"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: claudeStub.searchPath() },
+    });
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /build/);
+    assert.equal(outcome.stdout, "");
+  });
 });
