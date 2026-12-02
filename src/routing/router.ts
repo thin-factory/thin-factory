@@ -41,6 +41,7 @@ export class Router {
   private static matches(route: Route, event: FactoryEvent): boolean {
     const isSameKind = route.on === event.kind;
     const scheduleMatches = route.when.schedule === undefined || (event.kind === "schedule" && route.when.schedule === event.schedule);
-    return isSameKind && scheduleMatches;
+    const stepMatches = route.when.step === undefined || (event.kind === "dispatch" && route.when.step === event.step);
+    return isSameKind && scheduleMatches && stepMatches;
   }
 }
