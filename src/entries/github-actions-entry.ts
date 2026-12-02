@@ -6,6 +6,7 @@ import {
   type DispatchEvent,
   type FactoryEvent,
   type PullRequestClosedEvent,
+  type PullRequestCommentEvent,
   type PullRequestMergedEvent,
   type PullRequestOpenedEvent,
   type PullRequestReviewEvent,
@@ -67,6 +68,12 @@ export class GithubActionsEntry {
     sender: GithubActionsEntry.SENDER_SCHEMA,
   });
 
+  private static readonly ISSUE_COMMENT_PAYLOAD_SCHEMA = z.object({
+    action: z.literal("created"),
+    issue: z.object({ number: z.number(), pull_request: z.object({}).optional() }),
+    sender: GithubActionsEntry.SENDER_SCHEMA,
+  });
+
   private readonly config: ProjectConfig;
 
   private readonly pullRequestLookup: PullRequestLookup;
@@ -107,11 +114,7 @@ export class GithubActionsEntry {
     return `event github ${nativeEvent.name} → no route`;
   }
 
-  toFactoryEvent(nativeEvent: GithubNativeEvent): Promise<FactoryEvent | undefined> {
-    return Promise.resolve(this.convertedEventOf(nativeEvent));
-  }
-
-  private convertedEventOf(nativeEvent: GithubNativeEvent): FactoryEvent | undefined {
+  async toFactoryEvent(nativeEvent: GithubNativeEvent): Promise<FactoryEvent | undefined> {
     switch (nativeEvent.name) {
       case "schedule":
         return this.scheduleEventOf(nativeEvent.payload);
@@ -121,6 +124,8 @@ export class GithubActionsEntry {
         return GithubActionsEntry.pullRequestEventOf(nativeEvent.payload);
       case "pull_request_review":
         return GithubActionsEntry.pullRequestReviewEventOf(nativeEvent.payload);
+      case "issue_comment":
+        return await this.pullRequestCommentEventOf(nativeEvent.payload);
       default:
         return undefined;
     }
@@ -133,6 +138,16 @@ export class GithubActionsEntry {
     const scheduleName = Object.entries(this.config.schedules).find(([, cron]) => cron === firedCron)?.[0];
     if (scheduleName === undefined) return undefined;
     return { kind: "schedule", schedule: scheduleName };
+  }
+
+  private async pullRequestCommentEventOf(payload: unknown): Promise<PullRequestCommentEvent | undefined> {
+    const parsed = GithubActionsEntry.ISSUE_COMMENT_PAYLOAD_SCHEMA.safeParse(payload);
+    if (!parsed.success) return undefined;
+    const { issue, sender } = parsed.data;
+    const isPullRequest = issue.pull_request !== undefined;
+    if (!isPullRequest) return undefined;
+    const pullRequest = await this.pullRequestLookup.find(issue.number);
+    return { kind: "pr.comment", pullRequest, actor: sender.login };
   }
 
   private static dispatchEventOf(payload: unknown): DispatchEvent | undefined {
