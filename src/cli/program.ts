@@ -1,7 +1,9 @@
 import { Command, InvalidArgumentError, Option } from "commander";
+import { ProjectConfigLoader } from "../config/project-config.ts";
 import { FactoryBranch } from "../domain/factory-branch.ts";
 import type { AgentBuildReport } from "../steps/build-agent.ts";
 import type { BuildFinishOutcome, BuildStartOutcome } from "../steps/build-step.ts";
+import type { InitOptions, InitOutcome } from "../steps/init-step.ts";
 import type { GateFinishOutcome, GateStartOutcome, StartedGate } from "../steps/gate-step.ts";
 import type { MainMovedOutcome } from "../steps/main-moved-step.ts";
 import type { OwnerDecisionStepOutcome } from "../steps/owner-decision-step.ts";
@@ -71,10 +73,16 @@ interface TriageFinishOptions extends StartedTriageOptions {
   readonly agentJobResult: AgentJobResult;
 }
 
+interface InitCommandOptions {
+  readonly team: string;
+  readonly repository: string;
+}
+
 interface OwnerDecisionOptions {
   readonly pullRequest: number;
 }
 
+type InitCompositionRoot = Pick<CompositionRoot, "initStep">;
 type TriageCompositionRoot = Pick<CompositionRoot, "triageStep" | "triageAgent" | "triageHandoff">;
 type BuildCompositionRoot = Pick<CompositionRoot, "buildStep" | "buildAgent" | "buildHandoff">;
 type GateCompositionRoot = Pick<CompositionRoot, "gateStep" | "reviewabilityAgent" | "gateHandoff">;
@@ -90,7 +98,12 @@ export class FactoryProgram {
   private static readonly PULL_REQUEST_NUMBER_PATTERN = /^[1-9]\d*$/;
 
   static create(
-    compositionRoot: TriageCompositionRoot & BuildCompositionRoot & GateCompositionRoot & OwnerDecisionCompositionRoot & MainMovedCompositionRoot,
+    compositionRoot: InitCompositionRoot &
+      TriageCompositionRoot &
+      BuildCompositionRoot &
+      GateCompositionRoot &
+      OwnerDecisionCompositionRoot &
+      MainMovedCompositionRoot,
   ): Command {
     const program = new Command("factory").description("Run the Factory's Main Loop steps for this Project.");
     FactoryProgram.addTriageCommand(program, compositionRoot);
@@ -98,7 +111,34 @@ export class FactoryProgram {
     FactoryProgram.addGateCommand(program, compositionRoot);
     FactoryProgram.addOwnerDecisionCommand(program, compositionRoot);
     FactoryProgram.addMainMovedCommand(program, compositionRoot);
+    FactoryProgram.addInitCommand(program, compositionRoot);
     return program;
+  }
+
+  private static addInitCommand(program: Command, compositionRoot: InitCompositionRoot): void {
+    program
+      .command("init")
+      .description(
+        "Prepare this Project for the Factory: write .factory/config.json and .factory/guidance.md unless present, and create the Statuses and Factory labels the Linear team lacks. Needs only LINEAR_API_KEY.",
+      )
+      .requiredOption("--team <key>", "key of the Project's Linear team")
+      .requiredOption("--repository <owner/name>", "the Project's GitHub repository")
+      .action(async (commandOptions: InitCommandOptions) => {
+        const options = { teamKey: commandOptions.team, repository: commandOptions.repository };
+        const outcome = await compositionRoot.initStep(options.teamKey).run(options);
+        for (const line of FactoryProgram.describeInit(options, outcome)) FactoryProgram.write(program, line);
+      });
+  }
+
+  private static describeInit(options: InitOptions, outcome: InitOutcome): string[] {
+    const teamName = `The Linear team ${options.teamKey}`;
+    const configLine = outcome.configWritten
+      ? `Wrote ${ProjectConfigLoader.CONFIG_PATH} for ${options.teamKey} and ${options.repository}; fill in its owners and checkCommands`
+      : `Kept the existing ${ProjectConfigLoader.CONFIG_PATH}`;
+    const statusesLine =
+      outcome.createdStatuses.length === 0 ? `${teamName} has every Factory Status` : `Created the Linear workflow states ${outcome.createdStatuses.join(", ")}`;
+    const labelsLine = outcome.createdLabels.length === 0 ? `${teamName} has every Factory label` : `Created the Linear labels ${outcome.createdLabels.join(", ")}`;
+    return [configLine, statusesLine, labelsLine];
   }
 
   private static addTriageCommand(program: Command, compositionRoot: TriageCompositionRoot): void {
