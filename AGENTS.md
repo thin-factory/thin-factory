@@ -2,14 +2,13 @@
 
 ## What this is
 
-Factory is a reusable software factory for its Owner (Mo). It installs into other Projects and runs their loops: Triage of a Linear Backlog, a Build of one PR per Ready Issue, a Gate (CI plus a Reviewability Check), and the Owner Decision. A TypeScript CLI run by GitHub Actions orchestrates; each agent step runs headless in any Harness (Claude Code first, also Codex and Cursor), so nothing here may depend on one Harness.
+Factory is a reusable software factory for its Owner (Mo). It installs into other Projects and runs their loops: Triage of a Linear Backlog, a Build of one PR per Ready Issue, a Gate (CI plus a Reviewability Check), and the Owner Decision. Each Step is an agent with a Kit of skills, rules and tools; code exists only for the Router and guards (ADR 0003). Steps run headless in any Harness (Claude Code first, also Codex and Cursor), so nothing here may depend on one Harness.
 
 ## Where things are
 
 - `GLOSSARY.md`: the vocabulary. Use its terms and avoid the ones it lists under _Avoid_.
-- `docs/design.md`: the agreed design.
 - `docs/adr/`: the decisions and why they were made.
-- `TODO.md`: the local tracker until Linear is connected.
+- `docs/` holds lasting docs about how the Factory works. Plans, specs and todos belong in the tracker (locally, gitignored `plans/` until Linear is connected), never in git.
 
 ## Commands
 
