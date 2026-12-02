@@ -269,6 +269,19 @@ describe("Router.select with overlapping Routes", () => {
   });
 });
 
+describe("Router.select determinism", () => {
+  const REPEATED_SELECTIONS = 5;
+
+  it("gives the same decision every time for the same event and route table", () => {
+    const event: PullRequestCommentEvent = { kind: "pr.comment", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc" };
+    const roles: RoleDirectory = { owners: ["mohasarc"], builder: "factory-builder", continuousIntegration: "absent" };
+
+    const descriptions = Array.from({ length: REPEATED_SELECTIONS }, () => new Router(RouteTable.default(), roles).select(event).describe());
+
+    assert.deepEqual(new Set(descriptions), new Set(["event pr.comment (pr factory/KUD-42, actor mohasarc) → owner-decision"]));
+  });
+});
+
 describe("RoutingDecision.describe", () => {
   it("names the schedule and the selected Step", () => {
     const decision = new RoutingDecision({ kind: "schedule", schedule: "triage" }, ["triage"]);
