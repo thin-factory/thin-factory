@@ -14,6 +14,10 @@ export interface IssueComment {
   readonly createdAt: string;
 }
 
+export interface TrackerSetup<Created> {
+  readonly created: readonly Created[];
+}
+
 export interface Tracker {
   listIssues(status: IssueStatus): Promise<Issue[]>;
   findIssue(identifier: string): Promise<Issue | undefined>;
@@ -26,4 +30,5 @@ export interface Tracker {
   listComments(issueId: string): Promise<IssueComment[]>;
   linkPullRequest(issueId: string, pullRequest: PullRequestReference): Promise<void>;
   listRunRecords(query: RunRecordQuery): Promise<IssueRunRecord[]>;
+  ensureStatuses(): Promise<TrackerSetup<IssueStatus>>;
 }

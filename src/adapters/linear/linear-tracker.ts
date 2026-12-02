@@ -5,7 +5,7 @@ import { RunComment } from "../../domain/run-comment.ts";
 import type { IssueRunRecord } from "../../domain/run-record.ts";
 import type { IssueFieldWrites } from "../../domain/triage-proposal.ts";
 import type { PullRequestReference } from "../../ports/code-host.ts";
-import type { IssueComment, RunRecordQuery, Tracker } from "../../ports/tracker.ts";
+import type { IssueComment, RunRecordQuery, Tracker, TrackerSetup } from "../../ports/tracker.ts";
 import type { LinearGraphQLClient } from "./linear-graphql-client.ts";
 
 interface IssueNode {
@@ -37,6 +37,11 @@ interface RunCommentPage {
 interface IssueCommentPage {
   readonly nodes: readonly IssueComment[];
   readonly pageInfo: { readonly hasNextPage: boolean; readonly endCursor: string | null };
+}
+
+interface WorkflowStateSetup {
+  readonly type: "backlog" | "unstarted" | "started" | "completed" | "canceled";
+  readonly color: string;
 }
 
 interface CommentIssueFilter {
@@ -71,6 +76,26 @@ export class LinearTracker implements Tracker {
   private static readonly UNKNOWN_BLOCKER_STATUS: IssueStatus = "Backlog";
 
   private static readonly PRIORITIES_BY_LINEAR_PRIORITY: readonly IssuePriority[] = ["none", "urgent", "high", "medium", "low"];
+
+  private static readonly WORKFLOW_STATE_SETUPS: Readonly<Record<IssueStatus, WorkflowStateSetup>> = {
+    Idea: { type: "backlog", color: "#bec2c8" },
+    Backlog: { type: "backlog", color: "#bec2c8" },
+    Ready: { type: "unstarted", color: "#e2e2e2" },
+    Building: { type: "started", color: "#f2c94c" },
+    "In Review": { type: "started", color: "#5e6ad2" },
+    Done: { type: "completed", color: "#4cb782" },
+    Canceled: { type: "canceled", color: "#95a2b3" },
+  };
+
+  private static readonly TEAM_QUERY = `
+    query FactoryTeam($teamKey: String!) {
+      teams(filter: { key: { eq: $teamKey } }) { nodes { id } }
+    }`;
+
+  private static readonly CREATE_WORKFLOW_STATE_MUTATION = `
+    mutation FactoryCreateWorkflowState($input: WorkflowStateCreateInput!) {
+      workflowStateCreate(input: $input) { success }
+    }`;
 
   private static readonly WORKFLOW_STATES_QUERY = `
     query FactoryWorkflowStates($teamKey: String!) {
@@ -150,6 +175,10 @@ export class LinearTracker implements Tracker {
   private static readonly WORKFLOW_STATES_SCHEMA = z.object({
     workflowStates: z.object({ nodes: z.array(z.object({ id: z.string(), name: z.string() })) }),
   });
+
+  private static readonly TEAM_SCHEMA = z.object({ teams: z.object({ nodes: z.array(z.object({ id: z.string() })) }) });
+
+  private static readonly CREATE_WORKFLOW_STATE_SCHEMA = z.object({ workflowStateCreate: z.object({ success: z.literal(true) }) });
 
   private static readonly ISSUE_NODE_SCHEMA = z.object({
     id: z.string(),
@@ -284,6 +313,25 @@ export class LinearTracker implements Tracker {
       after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
     } while (after !== null);
     return runRecords;
+  }
+
+  async ensureStatuses(): Promise<TrackerSetup<IssueStatus>> {
+    const stateNames = (await this.workflowStates()).map((state) => state.name);
+    const missingStatuses = ISSUE_STATUSES.filter((status) => !stateNames.includes(status));
+    if (missingStatuses.length === 0) return { created: [] };
+    const teamId = await this.teamId();
+    for (const status of missingStatuses) {
+      const input = { teamId, name: status, ...LinearTracker.WORKFLOW_STATE_SETUPS[status] };
+      await this.client.request(LinearTracker.CREATE_WORKFLOW_STATE_MUTATION, { input }, LinearTracker.CREATE_WORKFLOW_STATE_SCHEMA);
+    }
+    return { created: missingStatuses };
+  }
+
+  private async teamId(): Promise<string> {
+    const data = await this.client.request(LinearTracker.TEAM_QUERY, { teamKey: this.teamKey }, LinearTracker.TEAM_SCHEMA);
+    const team = data.teams.nodes[0];
+    if (team === undefined) throw new Error(`No Linear team has the key ${this.teamKey}.`);
+    return team.id;
   }
 
   private runCommentFilter(query: RunRecordQuery): CommentFilter {

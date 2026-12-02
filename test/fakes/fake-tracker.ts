@@ -4,7 +4,7 @@ import { RunComment } from "../../src/domain/run-comment.ts";
 import type { IssueRunRecord } from "../../src/domain/run-record.ts";
 import type { IssueFieldWrites } from "../../src/domain/triage-proposal.ts";
 import type { PullRequestReference } from "../../src/ports/code-host.ts";
-import type { IssueComment, RunRecordQuery, Tracker } from "../../src/ports/tracker.ts";
+import type { IssueComment, RunRecordQuery, Tracker, TrackerSetup } from "../../src/ports/tracker.ts";
 
 export interface StatusChange {
   readonly issueId: string;
@@ -46,6 +46,7 @@ export class FakeTracker implements Tracker {
   readonly addedLabels: AddedLabel[] = [];
   readonly comments: RecordedComment[] = [];
   readonly pullRequestLinks: PullRequestLink[] = [];
+  missingStatuses: IssueStatus[] = [];
   private readonly issues: Map<string, Issue>;
   private readonly issueComments: CommentOnIssue[] = [];
 
@@ -125,6 +126,12 @@ export class FakeTracker implements Tracker {
       return [{ ...record, issueId: comment.issueId }];
     });
     return Promise.resolve(runRecords.filter((record) => FakeTracker.matches(record, query)));
+  }
+
+  ensureStatuses(): Promise<TrackerSetup<IssueStatus>> {
+    const created = this.missingStatuses;
+    this.missingStatuses = [];
+    return Promise.resolve({ created });
   }
 
   private static matches(record: IssueRunRecord, query: RunRecordQuery): boolean {
