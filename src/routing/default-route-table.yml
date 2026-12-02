@@ -30,3 +30,6 @@
 - on: pr.closed
   step: owner-decision
   when: { pr.branch: "factory/*", actor: owner }
+- on: pr.merged
+  step: owner-decision
+  when: { pr.branch: "factory/*" }
