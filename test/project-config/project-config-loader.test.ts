@@ -73,4 +73,16 @@ describe("ProjectConfigLoader.load", () => {
 
     assert.deepEqual(result, { valid: false, problems: [".factory/config.yml: Invalid input: expected object, received array"] });
   });
+
+  it("returns the core defaults for an empty config file", async () => {
+    const config = await ConfiguredProject.validConfigOf(await ConfiguredProject.withConfig(""));
+
+    assert.deepEqual(config.caps, { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3 });
+  });
+
+  it("returns the core defaults for a config file holding only comments", async () => {
+    const config = await ConfiguredProject.validConfigOf(await ConfiguredProject.withConfig("# caps: { max_building: 2 }\n"));
+
+    assert.deepEqual(config.caps, { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3 });
+  });
 });
