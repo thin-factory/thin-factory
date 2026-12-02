@@ -144,7 +144,7 @@ export class FactoryProgram {
       .requiredOption(FactoryProgram.HANDOFF_OPTION, "directory to write the report and branch bundle to")
       .action(async (options: HandoffOptions) => {
         const startedBuild = await StartedBuildFile.read(options.startedBuild);
-        const report = await (await compositionRoot.buildAgent()).run(startedBuild.issue, startedBuild.branch);
+        const report = await (await compositionRoot.buildAgent()).run(startedBuild);
         await compositionRoot.buildHandoff(options.handoff).write(report);
         FactoryProgram.write(program, `Handed off the Build of ${startedBuild.issue.identifier}: ${report.kind}`);
       });

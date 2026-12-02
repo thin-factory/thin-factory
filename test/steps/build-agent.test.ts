@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import type { Issue } from "../../src/domain/issue.ts";
 import type { HarnessResult } from "../../src/ports/harness.ts";
 import { BuildAgent } from "../../src/steps/build-agent.ts";
+import type { StartedBuild } from "../../src/steps/build-step.ts";
 import { InstructionLibrary } from "../../src/steps/instruction-library.ts";
 import { FakeHarness } from "../fakes/fake-harness.ts";
 
@@ -22,6 +23,7 @@ const BUILDING_ISSUE: Issue = {
 };
 
 const BRANCH = "factory/FAC-1";
+const FRESH_BUILD: StartedBuild = { issue: BUILDING_ISSUE, branch: BRANCH, startedAt: "2026-12-02T09:00:00.000Z", from: "ready" };
 const BRIEF_PATH = "decision-brief.md";
 const DECISION_BRIEF = "## Why\n\nVisitors want to say thanks.\n";
 const PULL_REQUEST_TITLE = "Let visitors leave kudos";
@@ -60,7 +62,7 @@ describe("BuildAgent.run", () => {
     const { projectDirectory, harness, agent } = await AgentScenarios.create(PULL_REQUEST_RESULT);
     const buildInstruction = await InstructionLibrary.read("build");
 
-    await agent.run(BUILDING_ISSUE, BRANCH);
+    await agent.run(FRESH_BUILD);
 
     const request = harness.requests[0];
     assert.ok(request);
@@ -75,7 +77,7 @@ describe("BuildAgent.run", () => {
   it("reports the branch, the title and the Decision Brief's text", async () => {
     const { agent } = await AgentScenarios.create(PULL_REQUEST_RESULT);
 
-    const report = await agent.run(BUILDING_ISSUE, BRANCH);
+    const report = await agent.run(FRESH_BUILD);
 
     assert.deepEqual(report, { kind: "pull-request", branch: BRANCH, title: PULL_REQUEST_TITLE, decisionBrief: DECISION_BRIEF });
   });
@@ -83,7 +85,7 @@ describe("BuildAgent.run", () => {
   it("reports a failed Build with the agent's report", async () => {
     const { agent } = await AgentScenarios.create(AgentScenarios.harnessOutput({ kind: "failed", report: "The schema is missing." }));
 
-    const report = await agent.run(BUILDING_ISSUE, BRANCH);
+    const report = await agent.run(FRESH_BUILD);
 
     assert.deepEqual(report, { kind: "failed", report: "The schema is missing." });
   });
@@ -92,7 +94,7 @@ describe("BuildAgent.run", () => {
     const tooLargeResult = { kind: "too-large", suggestedSplit: "1. Store kudos.\n2. Show kudos." };
     const { agent } = await AgentScenarios.create(AgentScenarios.harnessOutput(tooLargeResult));
 
-    const report = await agent.run(BUILDING_ISSUE, BRANCH);
+    const report = await agent.run(FRESH_BUILD);
 
     assert.deepEqual(report, tooLargeResult);
   });
@@ -101,7 +103,7 @@ describe("BuildAgent.run", () => {
     const throwingHarness = { run: () => Promise.reject(new Error("claude was killed by SIGKILL")) };
     const agent = new BuildAgent(throwingHarness, { projectDirectory: tmpdir(), checkCommands: CHECK_COMMANDS });
 
-    const report = await agent.run(BUILDING_ISSUE, BRANCH);
+    const report = await agent.run(FRESH_BUILD);
 
     assert.equal(report.kind, "failed");
     assert.match(report.report, /claude was killed by SIGKILL/);
@@ -115,7 +117,7 @@ describe("BuildAgent.run", () => {
     const { projectDirectory, agent } = await AgentScenarios.create(linkedResult);
     await symlink(outsideFile, path.join(projectDirectory, "linked.md"));
 
-    const report = await agent.run(BUILDING_ISSUE, BRANCH);
+    const report = await agent.run(FRESH_BUILD);
 
     assert.equal(report.kind, "failed");
     assert.match(report.report, /Decision Brief linked\.md is outside the project directory/);
@@ -125,7 +127,7 @@ describe("BuildAgent.run", () => {
     const missingResult = AgentScenarios.harnessOutput({ kind: "pull-request", branch: BRANCH, title: PULL_REQUEST_TITLE, briefPath: "missing.md" });
     const { agent } = await AgentScenarios.create(missingResult);
 
-    const report = await agent.run(BUILDING_ISSUE, BRANCH);
+    const report = await agent.run(FRESH_BUILD);
 
     assert.equal(report.kind, "failed");
     assert.match(report.report, /missing\.md/);
@@ -136,7 +138,7 @@ describe("BuildAgent.run", () => {
     const { projectDirectory, agent } = await AgentScenarios.create(directoryResult);
     await mkdir(path.join(projectDirectory, "notes"));
 
-    const report = await agent.run(BUILDING_ISSUE, BRANCH);
+    const report = await agent.run(FRESH_BUILD);
 
     assert.equal(report.kind, "failed");
     assert.match(report.report, /Decision Brief notes is not a regular file/);
@@ -145,7 +147,7 @@ describe("BuildAgent.run", () => {
   it("lists the check commands in the prompt", async () => {
     const { harness, agent } = await AgentScenarios.create(PULL_REQUEST_RESULT);
 
-    await agent.run(BUILDING_ISSUE, BRANCH);
+    await agent.run(FRESH_BUILD);
 
     assert.ok(harness.requests[0]?.prompt.includes("## Check commands\n\n- `pnpm typecheck`\n- `pnpm test`"));
   });
@@ -153,7 +155,7 @@ describe("BuildAgent.run", () => {
   it("states that there are no check commands when none are configured", async () => {
     const { harness, agent } = await AgentScenarios.create(PULL_REQUEST_RESULT, { checkCommands: [] });
 
-    await agent.run(BUILDING_ISSUE, BRANCH);
+    await agent.run(FRESH_BUILD);
 
     assert.ok(harness.requests[0]?.prompt.includes("## Check commands\n\nNone."));
   });
@@ -162,7 +164,7 @@ describe("BuildAgent.run", () => {
     const guidance = "Keep pages under 50 KB.";
     const { harness, agent } = await AgentScenarios.create(PULL_REQUEST_RESULT, { guidance });
 
-    await agent.run(BUILDING_ISSUE, BRANCH);
+    await agent.run(FRESH_BUILD);
 
     assert.ok(harness.requests[0]?.prompt.includes(`## Project guidance\n\n${guidance}`));
   });
@@ -170,7 +172,7 @@ describe("BuildAgent.run", () => {
   it("leaves the Project guidance out when there is none", async () => {
     const { harness, agent } = await AgentScenarios.create(PULL_REQUEST_RESULT);
 
-    await agent.run(BUILDING_ISSUE, BRANCH);
+    await agent.run(FRESH_BUILD);
 
     assert.ok(!harness.requests[0]?.prompt.includes("## Project guidance"));
   });

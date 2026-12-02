@@ -56,10 +56,9 @@ class MainLoop {
     const step = this.buildStep();
     const startOutcome = await step.start();
     if (startOutcome.kind === "idle") return startOutcome;
-    const { issue, branch } = startOutcome.startedBuild;
-    const harness = new FakeHarness([MainLoop.pullRequestResult(issue)]);
+    const harness = new FakeHarness([MainLoop.pullRequestResult(startOutcome.startedBuild.issue)]);
     const agent = new BuildAgent(harness, { projectDirectory: this.projectDirectory, checkCommands: [] });
-    const report = await agent.run(issue, branch);
+    const report = await agent.run(startOutcome.startedBuild);
     return step.finish(startOutcome.startedBuild, report, this.projectDirectory);
   }
 
