@@ -36,7 +36,7 @@ const READY_ISSUE: Issue = {
 };
 
 const BRANCH = GitRepositories.FACTORY_BRANCH;
-const STARTED_BUILD: StartedBuild = { issue: READY_ISSUE, branch: BRANCH, startedAt: "2026-12-02T09:00:00.000Z", from: "ready" };
+const STARTED_BUILD: StartedBuild = { issue: READY_ISSUE, branch: BRANCH, startedAt: "2026-12-02T09:00:00.000Z", issueComments: [], from: "ready" };
 const BRIEF_PATH = "decision-brief.md";
 const DECISION_BRIEF = "## Why\n";
 const HEAD_SHA = "head-sha-1";

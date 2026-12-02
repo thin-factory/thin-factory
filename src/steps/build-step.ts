@@ -5,6 +5,7 @@ import { NextIssueSelector } from "../domain/next-issue-selector.ts";
 import { RunComment } from "../domain/run-comment.ts";
 import type { RunRecord, RunResult } from "../domain/run-record.ts";
 import type { PullRequest, PullRequestReference } from "../ports/code-host.ts";
+import type { IssueComment } from "../ports/tracker.ts";
 import type { AgentBuildReport } from "./build-agent.ts";
 import type { StepEnvironment, StepPorts } from "./step.ts";
 
@@ -12,6 +13,7 @@ interface StartedBuildBase {
   readonly issue: Issue;
   readonly branch: string;
   readonly startedAt: string;
+  readonly issueComments: readonly IssueComment[];
 }
 
 export type StartedBuild =
@@ -60,11 +62,19 @@ export class BuildStep {
   }
 
   private async startedBuildOf(issue: Issue, startedAt: Date, openPullRequest: PullRequest | undefined): Promise<StartedBuild> {
-    const freshBuild = { issue, branch: FactoryBranch.forIssue(issue.identifier), startedAt: startedAt.toISOString(), from: "ready" } as const;
+    const issueComments = await this.humanCommentsOf(issue);
+    const freshBuild = { issue, branch: FactoryBranch.forIssue(issue.identifier), startedAt: startedAt.toISOString(), issueComments, from: "ready" } as const;
     if (openPullRequest === undefined) return freshBuild;
     const pullRequest = { number: openPullRequest.number, url: openPullRequest.url };
     const gateReport = await this.latestGateReport(issue, pullRequest);
     return { ...freshBuild, from: "gate", pullRequest, gateReport };
+  }
+
+  private async humanCommentsOf(issue: Issue): Promise<IssueComment[]> {
+    const comments = await this.ports.tracker.listComments(issue.id);
+    return comments
+      .filter((comment) => RunComment.parse(comment.body) === undefined)
+      .toSorted((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt));
   }
 
   private static byIssueIdentifier(pullRequests: readonly PullRequest[]): ReadonlyMap<string, PullRequest> {

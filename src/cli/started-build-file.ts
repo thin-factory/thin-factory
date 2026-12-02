@@ -8,6 +8,7 @@ export class StartedBuildFile {
     issue: IssueSchema.SCHEMA,
     branch: z.string().min(1),
     startedAt: z.iso.datetime(),
+    issueComments: z.array(z.object({ body: z.string(), createdAt: z.string() })),
   };
 
   private static readonly SCHEMA: z.ZodType<StartedBuild> = z.discriminatedUnion("from", [

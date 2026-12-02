@@ -20,6 +20,7 @@ const STARTED_BUILD: StartedBuild = {
   },
   branch: "factory/FAC-1",
   startedAt: "2026-12-02T09:00:00.000Z",
+  issueComments: [],
   from: "ready",
 };
 

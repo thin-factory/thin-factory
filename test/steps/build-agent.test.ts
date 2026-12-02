@@ -23,7 +23,7 @@ const BUILDING_ISSUE: Issue = {
 };
 
 const BRANCH = "factory/FAC-1";
-const FRESH_BUILD: StartedBuild = { issue: BUILDING_ISSUE, branch: BRANCH, startedAt: "2026-12-02T09:00:00.000Z", from: "ready" };
+const FRESH_BUILD: StartedBuild = { issue: BUILDING_ISSUE, branch: BRANCH, startedAt: "2026-12-02T09:00:00.000Z", issueComments: [], from: "ready" };
 const GATE_REPORT = "The PR description has no before and after.";
 const FIX_BUILD: StartedBuild = {
   ...FRESH_BUILD,
