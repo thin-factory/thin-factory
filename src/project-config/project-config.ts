@@ -1,5 +1,6 @@
 import type { HarnessSelection } from "../agent-run/harness-invocation.ts";
 import type { StepName } from "../routing/factory-event.ts";
+import type { RouteTable } from "../routing/route-table.ts";
 
 export interface CapsConfig {
   readonly maxBuilding: number;
@@ -50,4 +51,5 @@ export interface ProjectConfig {
   readonly schedules: Readonly<Record<string, string>>;
   readonly statusLines: boolean;
   readonly agentTimeoutMinutes: number;
+  readonly routeTable: RouteTable;
 }

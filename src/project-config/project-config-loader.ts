@@ -3,6 +3,7 @@ import path from "node:path";
 import { parseDocument, type YAMLError } from "yaml";
 import { z } from "zod";
 import { HARNESS_NAMES, type HarnessSelection } from "../agent-run/harness-invocation.ts";
+import { RouteTable } from "../routing/route-table.ts";
 import { HarnessConfig, type ProjectConfig } from "./project-config.ts";
 
 export type ProjectConfigResult =
@@ -59,6 +60,7 @@ export class ProjectConfigLoader {
       schedules: z.record(z.string(), z.string()).default({ triage: "0 6 * * *", build: "0 * * * *" }),
       status_lines: z.boolean().default(true),
       agent_timeout_minutes: z.number().positive().default(60),
+      routes: RouteTable.SCHEMA.exactOptional(),
     })
     .transform((file) => ({
       factoryVersion: file.factory_version,
@@ -73,6 +75,7 @@ export class ProjectConfigLoader {
       schedules: file.schedules,
       statusLines: file.status_lines,
       agentTimeoutMinutes: file.agent_timeout_minutes,
+      routeTable: file.routes ?? RouteTable.default(),
     }));
 
   private static readonly MISSING_FILE_ERROR_CODE = "ENOENT";
