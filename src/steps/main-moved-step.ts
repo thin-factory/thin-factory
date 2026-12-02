@@ -1,14 +1,21 @@
 import { FactoryBranch } from "../domain/factory-branch.ts";
 import type { Issue, IssueStatus } from "../domain/issue.ts";
 import { RunComment } from "../domain/run-comment.ts";
-import type { RunRecord } from "../domain/run-record.ts";
+import type { RunRecord, RunResult } from "../domain/run-record.ts";
 import type { PullRequest } from "../ports/code-host.ts";
 import { GateStep, type GateFailureOutcome } from "./gate-step.ts";
 import type { StepEnvironment, StepPorts } from "./step.ts";
 
+export interface PullRequestUpdateFailure {
+  readonly pullRequest: PullRequest;
+  readonly reason: string;
+}
+
 type PullRequestUpdateKind = "updated" | "conflicted" | "escalated";
 
-export type MainMovedOutcome = { readonly [kind in PullRequestUpdateKind]: readonly PullRequest[] };
+export type MainMovedOutcome = { readonly [kind in PullRequestUpdateKind]: readonly PullRequest[] } & {
+  readonly failed: readonly PullRequestUpdateFailure[];
+};
 
 export class MainMovedStep {
   private static readonly WAITING_STATUSES: readonly IssueStatus[] = ["In Review", "Ready"];
@@ -26,12 +33,19 @@ export class MainMovedStep {
   async run(): Promise<MainMovedOutcome> {
     const startedAt = this.environment.now().toISOString();
     const pullRequestsByKind: Record<PullRequestUpdateKind, PullRequest[]> = { updated: [], conflicted: [], escalated: [] };
+    const failed: PullRequestUpdateFailure[] = [];
     for (const pullRequest of await this.ports.codeHost.listOpenFactoryPullRequests()) {
       const issue = await this.waitingIssueOf(pullRequest);
       if (issue === undefined) continue;
-      pullRequestsByKind[await this.updateFromMain(issue, pullRequest, startedAt)].push(pullRequest);
+      try {
+        pullRequestsByKind[await this.updateFromMain(issue, pullRequest, startedAt)].push(pullRequest);
+      } catch (error) {
+        const reason = MainMovedStep.reasonOf(error);
+        failed.push({ pullRequest, reason });
+        await this.recordUpdateFailure(issue, reason, startedAt);
+      }
     }
-    return pullRequestsByKind;
+    return { ...pullRequestsByKind, failed };
   }
 
   private async updateFromMain(issue: Issue, pullRequest: PullRequest, startedAt: string): Promise<PullRequestUpdateKind> {
@@ -43,6 +57,17 @@ export class MainMovedStep {
     const gateFailure = await this.failGateOnConflict(issue, pullRequest, startedAt);
     if (gateFailure.kind === "escalated") return "escalated";
     return "conflicted";
+  }
+
+  private static reasonOf(error: unknown): string {
+    if (error instanceof Error) return error.message;
+    return String(error);
+  }
+
+  private async recordUpdateFailure(issue: Issue, reason: string, startedAt: string): Promise<void> {
+    const record = { ...this.runRecord(startedAt, "failed"), report: reason };
+    const detail = `The default branch moved, but the Factory could not merge it into this Issue's PR:\n\n${reason}`;
+    await this.ports.tracker.comment(issue.id, RunComment.format(record, detail));
   }
 
   private async failGateOnConflict(issue: Issue, pullRequest: PullRequest, startedAt: string): Promise<GateFailureOutcome> {
@@ -62,12 +87,12 @@ export class MainMovedStep {
 
   private async recordUpdate(issue: Issue, pullRequest: PullRequest, startedAt: string): Promise<void> {
     const detail = `The default branch moved, so the Factory merged it into PR #${String(pullRequest.number)} at ${pullRequest.headSha}.`;
-    await this.ports.tracker.comment(issue.id, RunComment.format(this.runRecord(startedAt), detail));
+    await this.ports.tracker.comment(issue.id, RunComment.format(this.runRecord(startedAt, "succeeded"), detail));
   }
 
-  private runRecord(startedAt: string): RunRecord {
+  private runRecord(startedAt: string, result: RunResult): RunRecord {
     const runLink = this.environment.runLink;
-    const record: RunRecord = { step: "main-moved", result: "succeeded", startedAt, endedAt: this.environment.now().toISOString() };
+    const record: RunRecord = { step: "main-moved", result, startedAt, endedAt: this.environment.now().toISOString() };
     if (runLink === undefined) return record;
     return { ...record, runLink };
   }
