@@ -42,7 +42,9 @@ export class GithubWorkflowGenerator {
 
   private static readonly FACTORY_EXECUTABLE = `../${GithubWorkflowGenerator.FACTORY_DIRECTORY}/bin/factory`;
 
-  private static readonly RUN_TOKEN = "${{ github.token }}";
+  private static readonly ROUTE_TOKEN = "${{ github.token }}";
+
+  private static readonly STEP_IDENTITY_TOKEN = "${{ matrix.step == 'gate' && secrets.FACTORY_REVIEWER_TOKEN || secrets.FACTORY_BUILDER_TOKEN }}";
 
   private static readonly PULL_REQUEST_NUMBER_EXPRESSION =
     "(github.event.pull_request.number || github.event.issue.number || github.event.workflow_run.pull_requests[0].number)";
@@ -96,7 +98,7 @@ export class GithubWorkflowGenerator {
           id: "route",
           run: `node ${GithubWorkflowGenerator.FACTORY_EXECUTABLE} entry github`,
           "working-directory": GithubWorkflowGenerator.PROJECT_DIRECTORY,
-          env: { GH_TOKEN: GithubWorkflowGenerator.RUN_TOKEN },
+          env: { GH_TOKEN: GithubWorkflowGenerator.ROUTE_TOKEN },
         },
       ],
     };
@@ -120,7 +122,7 @@ export class GithubWorkflowGenerator {
           "working-directory": GithubWorkflowGenerator.PROJECT_DIRECTORY,
           env: {
             FACTORY_STEP: "${{ matrix.step }}",
-            GH_TOKEN: GithubWorkflowGenerator.RUN_TOKEN,
+            GH_TOKEN: GithubWorkflowGenerator.STEP_IDENTITY_TOKEN,
             LINEAR_API_KEY: "${{ secrets.LINEAR_API_KEY }}",
             ...Object.fromEntries(harnessSetups.map((harnessSetup) => [harnessSetup.credentialVariable, `\${{ secrets.${harnessSetup.credentialVariable} }}`])),
           },
