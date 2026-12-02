@@ -200,6 +200,17 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request_review", () => {
 
     assert.equal(event, undefined);
   });
+
+  it("converts no event for a review on a PR from a fork, even on a factory/* branch", async () => {
+    const entry = await DefaultEntry.create();
+    const submitted = await GithubEventFixture.read("pull_request_review", "pull-request-review.json");
+    const payload = submitted.payload as { readonly pull_request: { readonly head: object } };
+    const forkHead = { ...payload.pull_request.head, repo: { full_name: "outsider/sandbox" } };
+
+    const event = await entry.toFactoryEvent({ ...submitted, payload: { ...payload, pull_request: { ...payload.pull_request, head: forkHead } } });
+
+    assert.equal(event, undefined);
+  });
 });
 
 class IssueCommentEventFixture {

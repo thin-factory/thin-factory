@@ -11,7 +11,10 @@
   "pull_request": {
     "number": 57,
     "head": {
-      "ref": "factory/KUD-42"
+      "ref": "factory/KUD-42",
+      "repo": {
+        "full_name": "mohasarc/sandbox"
+      }
     },
     "user": {
       "login": "factory-builder"
