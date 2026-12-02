@@ -107,6 +107,10 @@ export class ProjectConfigLoader {
     return ProjectConfigLoader.validate(configDocument.toJS() ?? ProjectConfigLoader.NO_KEYS);
   }
 
+  static jsonSchema(): object {
+    return z.toJSONSchema(ProjectConfigLoader.SCHEMA, { io: "input" });
+  }
+
   private static validate(configFile: unknown): ProjectConfigResult {
     const parsed = ProjectConfigLoader.SCHEMA.safeParse(configFile);
     if (parsed.success) return { valid: true, config: parsed.data };

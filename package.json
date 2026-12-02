@@ -12,7 +12,8 @@
   "scripts": {
     "typecheck": "tsc",
     "lint": "eslint --flag unstable_native_nodejs_ts_config .",
-    "test": "node --test \"test/**/*.test.ts\""
+    "test": "node --test \"test/**/*.test.ts\"",
+    "schema": "node scripts/write-project-config-schema.ts"
   },
   "dependencies": {
     "commander": "15.1.0",
