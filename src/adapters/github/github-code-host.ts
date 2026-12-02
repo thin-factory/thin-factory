@@ -47,6 +47,8 @@ export class GitHubCodeHost implements CodeHost {
 
   private static readonly OPEN_STATE = "open";
 
+  private static readonly CLOSED_STATE = "closed";
+
   private static readonly COMPLETED_STATUS = "completed";
 
   private static readonly ACTIVE_WORKFLOW_STATE = "active";
@@ -94,6 +96,10 @@ export class GitHubCodeHost implements CodeHost {
 
   async updatePullRequest(pullRequestNumber: number, description: PullRequestDescription): Promise<void> {
     await this.octokit.rest.pulls.update({ ...this.coordinates, pull_number: pullRequestNumber, title: description.title, body: description.body });
+  }
+
+  async closePullRequest(pullRequestNumber: number): Promise<void> {
+    await this.octokit.rest.pulls.update({ ...this.coordinates, pull_number: pullRequestNumber, state: GitHubCodeHost.CLOSED_STATE });
   }
 
   async readPullRequest(pullRequestNumber: number): Promise<PullRequest> {

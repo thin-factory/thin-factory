@@ -15,6 +15,7 @@ export class FakeCodeHost implements CodeHost {
   readonly checkReads: CheckRead[] = [];
   readonly pushedBranches: BranchPush[] = [];
   readonly updatedPullRequests: PullRequestUpdate[] = [];
+  readonly closedPullRequests: number[] = [];
   private readonly pullRequests = new Map<number, PullRequest>();
   private readonly checks = new Map<string, CheckSummary>();
 
@@ -61,6 +62,14 @@ export class FakeCodeHost implements CodeHost {
     if (pullRequest === undefined) return Promise.reject(new Error(`FakeCodeHost has no PR #${String(pullRequestNumber)}`));
     this.pullRequests.set(pullRequestNumber, { ...pullRequest, body: description.body });
     this.updatedPullRequests.push({ pullRequestNumber, ...description });
+    return Promise.resolve();
+  }
+
+  closePullRequest(pullRequestNumber: number): Promise<void> {
+    const pullRequest = this.pullRequests.get(pullRequestNumber);
+    if (pullRequest === undefined) return Promise.reject(new Error(`FakeCodeHost has no PR #${String(pullRequestNumber)}`));
+    this.pullRequests.set(pullRequestNumber, { ...pullRequest, state: "closed" });
+    this.closedPullRequests.push(pullRequestNumber);
     return Promise.resolve();
   }
 

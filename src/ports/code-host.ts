@@ -38,5 +38,6 @@ export interface CodeHost {
   listOpenFactoryPullRequests(): Promise<PullRequest[]>;
   pushPullRequestBranch(branchPush: BranchPush): Promise<void>;
   updatePullRequest(pullRequestNumber: number, description: PullRequestDescription): Promise<void>;
+  closePullRequest(pullRequestNumber: number): Promise<void>;
   readChecks(headSha: string, ciWorkflow: string): Promise<CheckSummary>;
 }
