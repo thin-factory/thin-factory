@@ -64,6 +64,17 @@ describe("KitPrompt.compose run facts", () => {
     assert.doesNotMatch(triagePrompt, /Build call/);
   });
 
+  it("states the Gate round with its mode when the Factory counted one", async () => {
+    const gateSources = { ...(await KitFixture.triageSources()), factoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/gate/gate.md", "providers/linear/usage.md", "providers/github/usage.md"]) };
+    const facts = { event: { kind: "dispatch", step: "gate" }, statusLines: true } as const;
+
+    const roundPrompt = await KitPrompt.compose("gate", gateSources, { ...facts, gateRound: { round: 3, maxGateRounds: 3, mode: "final" } });
+    const sweepPrompt = await KitPrompt.compose("gate", gateSources, facts);
+
+    assert.match(roundPrompt, /^Gate round: 3 of 3 \(final\)$/m);
+    assert.doesNotMatch(sweepPrompt, /Gate round/);
+  });
+
   it("says Status Lines are on when the Project keeps them", async () => {
     const prompt = await KitPrompt.compose("triage", await KitFixture.triageSources(), {
       event: { kind: "schedule", schedule: "triage" },
