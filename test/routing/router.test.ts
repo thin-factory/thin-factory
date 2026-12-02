@@ -211,6 +211,25 @@ describe("Router.select pr.author filter", () => {
   });
 });
 
+describe("Router.select ci filter", () => {
+  const ciFilteredTable = RouteTable.parse(
+    "- on: main.moved\n  step: gate\n  when: { ci: absent }\n" +
+      "- on: main.moved\n  step: build\n  when: { ci: present }\n",
+  );
+
+  it("matches ci absent only for a Project without CI workflows", () => {
+    const decision = new Router(ciFilteredTable, { ...NO_ROLES, continuousIntegration: "absent" }).select({ kind: "main.moved" });
+
+    assert.deepEqual(decision.steps, ["gate"]);
+  });
+
+  it("matches ci present only for a Project with CI workflows", () => {
+    const decision = new Router(ciFilteredTable, { ...NO_ROLES, continuousIntegration: "present" }).select({ kind: "main.moved" });
+
+    assert.deepEqual(decision.steps, ["build"]);
+  });
+});
+
 describe("Router.select with overlapping Routes", () => {
   it("selects each Step once when several of its Routes match", () => {
     const overlappingTable = RouteTable.parse(

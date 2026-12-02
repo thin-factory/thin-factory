@@ -63,4 +63,10 @@ describe("RouteTable.parse", () => {
 
     assert.deepEqual(RouteTable.parse(authorFilteredRoute).routes, [{ on: "pr.merged", step: "owner-decision", when: { pullRequestAuthor: "builder" } }]);
   });
+
+  it("reads the ci filter", () => {
+    const ciFilteredRoute = "- on: pr.opened\n  step: gate\n  when: { ci: absent }\n";
+
+    assert.deepEqual(RouteTable.parse(ciFilteredRoute).routes, [{ on: "pr.opened", step: "gate", when: { continuousIntegration: "absent" } }]);
+  });
 });
