@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { Argument, Command, CommanderError, InvalidArgumentError, Option } from "commander";
 import { AgentRunner, type AgentRunOutcome } from "../agent-run/agent-runner.ts";
 import { ProcessRunner } from "../agent-run/process-runner.ts";
-import { GithubActionsEntry, type GithubActionsRun } from "../entries/github-actions-entry.ts";
+import { GithubActionsEntry, type GithubActionsRun, type GithubNativeEvent } from "../entries/github-actions-entry.ts";
 import { GithubPullRequestLookup } from "../entries/github-pull-request-lookup.ts";
 import { GithubWorkflowGenerator, type PinnedProjectConfig } from "../entries/github-workflow-generator.ts";
 import { LocalEntry, type LocalEventOptions } from "../entries/local-entry.ts";
@@ -105,7 +105,7 @@ export class FactoryCommandLine {
         const run = FactoryCommandLine.githubActionsRun(command);
         const config = await FactoryCommandLine.projectConfig(command);
         if (options.run === undefined) {
-          await this.routeGithubEvent(run, config);
+          await this.routeGithubEvent(run, config, command);
           return;
         }
         await this.runGithubEventStep(options.run, run, config, command);
@@ -122,22 +122,22 @@ export class FactoryCommandLine {
     return program;
   }
 
-  private async routeGithubEvent(run: GithubActionsRun, config: ProjectConfig): Promise<void> {
-    const decision = await this.decideGithubEvent(run, config);
+  private async routeGithubEvent(run: GithubActionsRun, config: ProjectConfig, command: Command): Promise<void> {
+    const decision = await this.decideGithubEvent(run, config, command);
     await GithubActionsEntry.writeSelectedSteps(run, decision?.steps ?? []);
   }
 
   private async runGithubEventStep(step: StepName, run: GithubActionsRun, config: ProjectConfig, command: Command): Promise<void> {
-    const decision = await this.decideGithubEvent(run, config);
+    const decision = await this.decideGithubEvent(run, config, command);
     if (decision === undefined) return;
     const selectedSteps = decision.steps.filter((selectedStep) => selectedStep === step);
     await this.runSteps(selectedSteps, decision.event, config, command);
   }
 
-  private async decideGithubEvent(run: GithubActionsRun, config: ProjectConfig): Promise<RoutingDecision | undefined> {
+  private async decideGithubEvent(run: GithubActionsRun, config: ProjectConfig, command: Command): Promise<RoutingDecision | undefined> {
     const nativeEvent = await GithubActionsEntry.readNativeEvent(run);
     const pullRequestLookup = new GithubPullRequestLookup({ repository: run.repository, token: run.token, fetchImplementation: fetch });
-    const event = await new GithubActionsEntry(config, pullRequestLookup).toFactoryEvent(nativeEvent);
+    const event = await FactoryCommandLine.factoryEventOf(new GithubActionsEntry(config, pullRequestLookup), nativeEvent, command);
     if (event === undefined) {
       this.output.write(`${GithubActionsEntry.describeUnconverted(nativeEvent)}\n`);
       return undefined;
@@ -145,6 +145,14 @@ export class FactoryCommandLine {
     const decision = FactoryCommandLine.routerOf(config).select(event);
     this.output.write(`${decision.describe()}\n`);
     return decision;
+  }
+
+  private static async factoryEventOf(entry: GithubActionsEntry, nativeEvent: GithubNativeEvent, command: Command): Promise<FactoryEvent | undefined> {
+    try {
+      return await entry.toFactoryEvent(nativeEvent);
+    } catch (error) {
+      command.error(`error: ${FactoryCommandLine.messageOf(error)}`, { code: "factory.eventUnconverted" });
+    }
   }
 
   private printRoute(event: FactoryEvent, config: ProjectConfig): void {
