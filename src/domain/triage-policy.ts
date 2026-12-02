@@ -16,13 +16,15 @@ export class TriagePolicy {
 
   private static readonly NO_PRIORITY: IssuePriority = "none";
 
+  private static readonly FACTORY_LABELS: readonly string[] = ["owner-held", "needs-owner", "self-healing"];
+
   static apply(issue: Issue, proposal: TriageProposal): TriageChanges {
     const proposedFields = TriagePolicy.ISSUE_FIELDS.filter((field) => proposal.fieldWrites[field] !== undefined);
     const filledFields = proposedFields.filter((field) => !TriagePolicy.isEmpty(issue, field));
     const ownSuggestion = proposal.suggestion === undefined ? [] : [proposal.suggestion];
     const changes = {
       fieldWrites: TriagePolicy.writesToEmptyFields(issue, proposal.fieldWrites),
-      labels: proposal.labels,
+      labels: proposal.labels.filter((label) => !TriagePolicy.FACTORY_LABELS.includes(label)),
       makeReady: proposal.ready,
       suggestions: [...filledFields.map((field) => TriagePolicy.suggestionFor(field, proposal.fieldWrites)), ...ownSuggestion],
     };
