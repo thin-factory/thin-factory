@@ -10,6 +10,7 @@ export type OwnerDecisionStepOutcome =
   | { readonly kind: "no-decision" }
   | { readonly kind: "waiting-for-gate" }
   | { readonly kind: "merged"; readonly issue: Issue }
+  | { readonly kind: "merge-recorded"; readonly issue: Issue }
   | { readonly kind: "reimplemented"; readonly issue: Issue };
 
 export interface OwnerDecisionEnvironment extends StepEnvironment {
@@ -47,6 +48,7 @@ export class OwnerDecisionStep {
     const issue = await this.ports.tracker.findIssue(identifier);
     if (issue === undefined) throw new Error(`No Issue ${identifier} in the Tracker for PR #${String(pullRequestNumber)} on ${pullRequest.branch}.`);
     if (issue.status !== "In Review") return OwnerDecisionStep.NO_DECISION;
+    if (pullRequest.state === "merged") return this.recordMerge(issue, pullRequest, startedAt);
     if (pullRequest.state !== "open") return OwnerDecisionStep.NO_DECISION;
     const decision = await this.ports.codeHost.readOwnerDecision(pullRequestNumber, this.environment.owners);
     if (decision === undefined) return OwnerDecisionStep.NO_DECISION;
@@ -55,6 +57,13 @@ export class OwnerDecisionStep {
     const approval = { pullRequestNumber, headSha: decision.headSha, startedAt };
     if (!GateVerdict.passedFor(records, decision.headSha)) return this.waitForGate(approval);
     return this.merge(issue, approval);
+  }
+
+  private async recordMerge(issue: Issue, pullRequest: PullRequest, startedAt: string): Promise<OwnerDecisionStepOutcome> {
+    await this.ports.tracker.setStatus(issue.id, "Done");
+    const detail = `PR #${String(pullRequest.number)} was merged at ${pullRequest.headSha} without the Factory recording it, so the Issue is Done.`;
+    await this.ports.tracker.comment(issue.id, RunComment.format(this.runRecord(startedAt, pullRequest.headSha), detail));
+    return { kind: "merge-recorded", issue };
   }
 
   private async reimplement(issue: Issue, reimplement: OwnerReimplement): Promise<OwnerDecisionStepOutcome> {
