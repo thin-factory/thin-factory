@@ -35,10 +35,10 @@ Set up `git` and `gh` as `providers/github/usage.md` says. Then run the vendored
 
 The push or the new PR starts the Gate, which judges only Issues In Review. So everything the Gate reads is ready before you push, and the Issue is In Review when you do.
 
-1. Write the Decision Brief for the whole PR as it now stands (`kits/shared/decision-brief.md`), in a file outside the repository. For any change a user can see, have before and after images or a video ready to attach, and give the preview link when the Project has preview deploys. Without them the Gate fails the PR.
+1. Write the Decision Brief for the whole PR as it now stands (`kits/shared/decision-brief.md`), in a file outside the repository. For any change a user can see, save before and after images or a video as files outside the repository, reference each in the Brief's Before / After by its local path, and give the preview link when the Project has preview deploys. Without them the Gate fails the PR.
 2. Title the PR with a product-level summary ending with the identifier (`providers/github/mapping.md`).
 3. Move the Issue to In Review.
-4. **Fresh or reimplement**: make the Decision Brief and your title the part's proposed PR description in the work-to-prs run, so the PR opens with them. Then run work-to-prs `publish` for the run, which pushes the branch and opens a ready-for-review PR. Check its title and description, and attach the images or video at once. **Fix**: replace the open PR's description with the new Decision Brief, attaching the images or video, and its title when the change moved on. Then push the branch without force.
+4. **Fresh or reimplement**: make the Decision Brief, with its local image and video paths, and your title the part's proposed PR description in the work-to-prs run. Then run work-to-prs `publish` for the run, which pushes the branch and opens a ready-for-review PR with each local path passed to `--attach`, so the PR opens with its images in place. Check its title, its description and every image. When `publish` left a placeholder instead of an image, upload it at once with `gh pr edit --attach`. **Fix**: replace the open PR's description with the new Decision Brief, attaching the images or video, and its title when the change moved on. Then push the branch without force.
 5. Enable auto-merge on the PR (`providers/github/usage.md`). It merges only after the Gate passes and an approval exists.
 
 When the push or the PR fails after step 3, follow "When you stop without a PR": the Issue leaves In Review.
