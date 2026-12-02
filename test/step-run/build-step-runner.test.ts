@@ -169,4 +169,18 @@ describe("BuildStepRunner.run", () => {
     assert.deepEqual(issueClaim.claims, []);
     assert.equal(await harnessStub.recordedBuildInput(), undefined);
   });
+
+  it("idles after the pick call at max_building, counting Building once the agent returned orphans, without claiming or building", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"] });
+    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.ready("KUD-5")]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+    const capsSnapshotReader = new StubCapsSnapshotReader(BELOW_EVERY_CAP, { ...BELOW_EVERY_CAP, buildingCount: 1 });
+
+    const outcome = await BuildRun.runnerOf(pickSnapshotReader, issueClaim, capsSnapshotReader).run(await BuildRun.context(harnessStub));
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "max_building reached (1/1)" });
+    assert.match((await harnessStub.recordedPickInput()) ?? "", /^Build call: pick$/m);
+    assert.deepEqual(issueClaim.claims, []);
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
 });
