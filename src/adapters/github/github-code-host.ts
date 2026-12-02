@@ -112,6 +112,10 @@ export class GitHubCodeHost implements CodeHost {
 
   private static readonly FORCE_REFSPEC_PREFIX = "+";
 
+  private static readonly HOOKLESS_CONFIG: readonly string[] = ["-c", `core.hooksPath=${devNull}`];
+
+  private static readonly COMMITTER_CONFIG: readonly string[] = ["-c", "user.name=Factory", "-c", "user.email=factory@users.noreply.github.com"];
+
   private readonly octokit: Octokit;
   private readonly coordinates: RepositoryCoordinates;
   private readonly pushUrl: string;
@@ -141,6 +145,23 @@ export class GitHubCodeHost implements CodeHost {
 
   async pushPullRequestBranch(branchPush: BranchPush): Promise<void> {
     await this.push(branchPush, { force: false });
+  }
+
+  async updatePullRequestFromMain(pullRequest: PullRequest): Promise<void> {
+    const repository = await this.octokit.rest.repos.get({ ...this.coordinates });
+    const defaultBranch = repository.data.default_branch;
+    const defaultBranchReference = `refs/remotes/origin/${defaultBranch}`;
+    const branchReference = `refs/heads/${pullRequest.branch}`;
+    const updating = `Updating ${pullRequest.branch}`;
+    await this.inTransferDirectory(async (transferDirectory) => {
+      await this.git(transferDirectory, ["init", "--quiet"], updating);
+      const fetchRefspecs = [`refs/heads/${defaultBranch}:${defaultBranchReference}`, `${branchReference}:${branchReference}`];
+      await this.git(transferDirectory, ["fetch", "--quiet", "--no-tags", this.pushUrl, ...fetchRefspecs], updating);
+      await this.git(transferDirectory, [...GitHubCodeHost.HOOKLESS_CONFIG, "checkout", "--quiet", "-B", pullRequest.branch, pullRequest.headSha], updating);
+      const mergeMessage = `Merge ${defaultBranch} into ${pullRequest.branch}`;
+      await this.git(transferDirectory, [...GitHubCodeHost.HOOKLESS_CONFIG, ...GitHubCodeHost.COMMITTER_CONFIG, "merge", "--quiet", "--no-edit", "-m", mergeMessage, defaultBranchReference], updating);
+      await this.git(transferDirectory, [...GitHubCodeHost.HOOKLESS_CONFIG, "push", "--no-verify", this.pushUrl, `${branchReference}:${branchReference}`], updating);
+    });
   }
 
   async updatePullRequest(pullRequestNumber: number, description: PullRequestDescription): Promise<void> {

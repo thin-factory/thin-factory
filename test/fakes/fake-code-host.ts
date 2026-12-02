@@ -35,6 +35,7 @@ export class FakeCodeHost implements CodeHost {
   readonly openedPullRequests: PullRequestDraft[] = [];
   readonly checkReads: CheckRead[] = [];
   readonly pushedBranches: BranchPush[] = [];
+  readonly pullRequestsUpdatedFromMain: number[] = [];
   readonly updatedPullRequests: PullRequestUpdate[] = [];
   readonly closedPullRequests: number[] = [];
   readonly deletedBranches: string[] = [];
@@ -86,6 +87,15 @@ export class FakeCodeHost implements CodeHost {
     const headSha = `head-of-${branchPush.branch}-push-${String(this.pushedBranches.length)}`;
     this.pullRequests.set(pullRequest.number, { ...pullRequest, headSha });
     return Promise.resolve();
+  }
+
+  async updatePullRequestFromMain(pullRequest: PullRequest): Promise<void> {
+    const current = await this.readPullRequest(pullRequest.number);
+    if (current.state !== "open") throw new Error(`FakeCodeHost PR #${String(pullRequest.number)} is not open`);
+    if (current.headSha !== pullRequest.headSha) throw new Error(`FakeCodeHost PR #${String(pullRequest.number)} is at ${current.headSha}, not ${pullRequest.headSha}`);
+    this.pullRequestsUpdatedFromMain.push(pullRequest.number);
+    const headSha = `head-of-${current.branch}-update-${String(this.pullRequestsUpdatedFromMain.length)}`;
+    this.pullRequests.set(pullRequest.number, { ...current, headSha });
   }
 
   updatePullRequest(pullRequestNumber: number, description: PullRequestDescription): Promise<void> {

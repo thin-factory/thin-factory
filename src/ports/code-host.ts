@@ -47,6 +47,7 @@ export interface CodeHost {
   listOpenFactoryPullRequests(): Promise<PullRequest[]>;
   listPullRequestsOn(branch: string): Promise<PullRequest[]>;
   pushPullRequestBranch(branchPush: BranchPush): Promise<void>;
+  updatePullRequestFromMain(pullRequest: PullRequest): Promise<void>;
   updatePullRequest(pullRequestNumber: number, description: PullRequestDescription): Promise<void>;
   closePullRequest(pullRequestNumber: number, closing?: PullRequestClosing): Promise<void>;
   mergePullRequest(pullRequestNumber: number, headSha: string): Promise<void>;
