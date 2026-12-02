@@ -11,10 +11,13 @@ export interface KitPromptSources {
 
 export type BuildCall = { readonly section: "pick" } | { readonly section: "build"; readonly issue: string };
 
-export interface KitPromptFacts {
+export interface StepCallFacts {
+  readonly buildCall?: BuildCall;
+}
+
+export interface KitPromptFacts extends StepCallFacts {
   readonly event: FactoryEvent;
   readonly statusLines: boolean;
-  readonly buildCall?: BuildCall;
 }
 
 export class KitPrompt {

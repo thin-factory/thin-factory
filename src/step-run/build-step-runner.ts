@@ -49,7 +49,7 @@ export class BuildStepRunner {
   private async runInPickDirectory(context: StepRunContext, pickDirectory: string): Promise<BuildRunOutcome> {
     const pickFilePath = path.join(pickDirectory, BuildStepRunner.PICK_FILE_NAME);
     const pickContext = { ...context, environment: { ...context.environment, [BuildStepRunner.PICK_FILE_VARIABLE]: pickFilePath } };
-    const pickOutcome = await this.collaborators.stepRunner.run("build", pickContext, { section: "pick" });
+    const pickOutcome = await this.collaborators.stepRunner.run("build", pickContext, { buildCall: { section: "pick" } });
     if (pickOutcome.kind !== "succeeded") return { kind: "pick-failed", agentOutcome: pickOutcome };
     const capsAfterPick = CapsGuard.afterPick(await this.collaborators.capsSnapshotReader.read(), context.config.caps);
     if (capsAfterPick.kind === "idle") return capsAfterPick;
@@ -62,7 +62,7 @@ export class BuildStepRunner {
     }
     const { candidate } = pickResult;
     await this.collaborators.issueClaim.moveToBuilding(candidate.issueId);
-    const agentOutcome = await this.collaborators.stepRunner.run("build", context, { section: "build", issue: candidate.identifier });
+    const agentOutcome = await this.collaborators.stepRunner.run("build", context, { buildCall: { section: "build", issue: candidate.identifier } });
     return { kind: "built", identifier: candidate.identifier, agentOutcome };
   }
 
