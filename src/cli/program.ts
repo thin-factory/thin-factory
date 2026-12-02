@@ -120,7 +120,7 @@ export class FactoryProgram {
     program
       .command("init")
       .description(
-        "Prepare this Project for the Factory: write .factory/config.json and .factory/guidance.md unless present, and create the Statuses and Factory labels the Linear team lacks. Needs only LINEAR_API_KEY.",
+        "Prepare this Project for the Factory: write .factory/config.json and .factory/guidance.md unless present, and create the Statuses and Factory labels the Linear team lacks, and print the gh commands that keep the Provider secrets in the factory Environment. Needs only LINEAR_API_KEY.",
       )
       .requiredOption("--team <key>", "key of the Project's Linear team")
       .requiredOption("--repository <owner/name>", "the Project's GitHub repository", (value: string) => FactoryProgram.repository(value))
@@ -144,7 +144,14 @@ export class FactoryProgram {
     const statusesLine =
       outcome.createdStatuses.length === 0 ? `${teamName} has every Factory Status` : `Created the Linear workflow states ${outcome.createdStatuses.join(", ")}`;
     const labelsLine = outcome.createdLabels.length === 0 ? `${teamName} has every Factory label` : `Created the Linear labels ${outcome.createdLabels.join(", ")}`;
-    return [configLine, statusesLine, labelsLine];
+    return [
+      configLine,
+      statusesLine,
+      labelsLine,
+      "Run these with gh, as someone allowed to change the repository's settings, to keep the Provider secrets in the factory Environment:",
+      ...outcome.secretSetupCommands.map((command) => `  ${command}`),
+      "Make FACTORY_GITHUB_TOKEN a fine-grained token or GitHub App token without Workflows write permission.",
+    ];
   }
 
   private static addTriageCommand(program: Command, compositionRoot: TriageCompositionRoot): void {
