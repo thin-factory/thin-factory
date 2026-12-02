@@ -179,3 +179,68 @@ describe("OwnerDecisionStep.run", () => {
     }
   });
 });
+
+describe("OwnerDecisionStep.run on /reimplement", () => {
+  const note = "Store kudos per page, not globally.";
+
+  it("closes the PR with its branch, posts the Owner's note on the Issue, returns the Issue to Ready and posts a run comment", async () => {
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create();
+    await codeHost.requestReimplement(PULL_REQUEST.number, OWNER, note);
+
+    const outcome = await step.run(PULL_REQUEST.number);
+
+    assert.deepEqual(outcome, { kind: "reimplemented", issue: IN_REVIEW_ISSUE });
+    assert.deepEqual(codeHost.closedPullRequests, [PULL_REQUEST.number]);
+    assert.deepEqual(codeHost.deletedBranches, [PULL_REQUEST.branch]);
+    assert.deepEqual(codeHost.mergedPullRequests, []);
+    assert.deepEqual(tracker.statusChanges, [{ issueId: IN_REVIEW_ISSUE.id, status: "Ready" }]);
+    const [noteComment, runComment, ...otherComments] = tracker.comments;
+    assert.deepEqual(otherComments, []);
+    assert.ok(noteComment);
+    assert.equal(RunComment.parse(noteComment.body), undefined);
+    assert.ok(noteComment.body.includes("PR #7"));
+    assert.ok(noteComment.body.endsWith(`\n\n${note}`));
+    assert.deepEqual(RunComment.parse(runComment?.body ?? ""), {
+      step: "owner-decision",
+      result: "succeeded",
+      startedAt: DECIDED_AT.toISOString(),
+      endedAt: DECIDED_AT.toISOString(),
+      runLink: RUN_LINK,
+      headSha: HEAD_SHA,
+    });
+  });
+
+  it("closes the PR and posts the note before returning the Issue to Ready, so a Build started from Ready reads the note", async () => {
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create();
+    await codeHost.requestReimplement(PULL_REQUEST.number, OWNER, note);
+    const writesBeforeReady: unknown[] = [];
+    const setStatus = tracker.setStatus.bind(tracker);
+    tracker.setStatus = (issueId, status) => {
+      writesBeforeReady.push({ closed: codeHost.closedPullRequests.length, comments: tracker.comments.length });
+      return setStatus(issueId, status);
+    };
+
+    await step.run(PULL_REQUEST.number);
+
+    assert.deepEqual(writesBeforeReady, [{ closed: 1, comments: 1 }]);
+  });
+
+  it("says the Owner left no note on a /reimplement without one", async () => {
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create();
+    await codeHost.requestReimplement(PULL_REQUEST.number, OWNER, "");
+
+    await step.run(PULL_REQUEST.number);
+
+    assert.match(tracker.comments[0]?.body ?? "", /no note/);
+  });
+
+  it("decides nothing on a /reimplement by someone who is not an Owner", async () => {
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create();
+    await codeHost.requestReimplement(PULL_REQUEST.number, "someone-else", note);
+
+    assert.deepEqual(await step.run(PULL_REQUEST.number), { kind: "no-decision" });
+    assert.deepEqual(codeHost.closedPullRequests, []);
+    assert.deepEqual(tracker.statusChanges, []);
+    assert.deepEqual(tracker.comments, []);
+  });
+});
