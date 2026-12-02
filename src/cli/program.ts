@@ -84,6 +84,7 @@ export class FactoryProgram {
     const pullRequest = `PR #${String(pullRequestNumber)}`;
     if (outcome.kind === "no-decision") return `No Owner Decision to act on for ${pullRequest}`;
     if (outcome.kind === "waiting-for-gate") return `An Owner approved ${pullRequest}, but the Gate has not passed its head; commented and waiting`;
+    if (outcome.kind === "merge-recorded") return `${pullRequest} is merged; recorded ${outcome.issue.identifier} as Done`;
     if (outcome.kind === "reimplemented") return `Closed ${pullRequest} and deleted its branch on an Owner /reimplement; ${outcome.issue.identifier} is Ready for a fresh Build`;
     return `Merged ${pullRequest} on an Owner approval; ${outcome.issue.identifier} is Done`;
   }
