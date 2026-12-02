@@ -29,7 +29,7 @@ describe("ProjectConfigLoader.load", () => {
 
     const loaded = await ProjectConfigLoader.load(projectDirectory);
 
-    assert.deepEqual(loaded, { config: { ...VALID_CONFIG, caps: DEFAULT_CAPS } });
+    assert.deepEqual(loaded, { config: { ...VALID_CONFIG, caps: DEFAULT_CAPS, priorities: [] } });
   });
 
   it("names the path when the Project has no config file", async () => {
@@ -63,7 +63,7 @@ describe("ProjectConfigLoader.load", () => {
 
     const loaded = await ProjectConfigLoader.load(projectDirectory);
 
-    assert.deepEqual(loaded, { config: { ...VALID_CONFIG, caps: DEFAULT_CAPS }, guidance });
+    assert.deepEqual(loaded, { config: { ...VALID_CONFIG, caps: DEFAULT_CAPS, priorities: [] }, guidance });
   });
 
   it("merges partial caps with the defaults", async () => {
@@ -86,6 +86,20 @@ describe("ProjectConfigLoader.load", () => {
     const projectDirectory = await ProjectDirectories.withConfig({ ...VALID_CONFIG, caps: { maxParallel: 2 } });
 
     await assert.rejects(ProjectConfigLoader.load(projectDirectory), /maxParallel/);
+  });
+
+  it("loads the Project's priorities in order when present", async () => {
+    const projectDirectory = await ProjectDirectories.withConfig({ ...VALID_CONFIG, priorities: ["Visitors first", "No new dependencies"] });
+
+    const loaded = await ProjectConfigLoader.load(projectDirectory);
+
+    assert.deepEqual(loaded.config.priorities, ["Visitors first", "No new dependencies"]);
+  });
+
+  it("rejects priorities that are not a list of text, naming the field", async () => {
+    const projectDirectory = await ProjectDirectories.withConfig({ ...VALID_CONFIG, priorities: "Visitors first" });
+
+    await assert.rejects(ProjectConfigLoader.load(projectDirectory), /priorities/);
   });
 
   it("loads the name of the Project's CI workflow when present", async () => {
