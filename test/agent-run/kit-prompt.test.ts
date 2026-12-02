@@ -50,6 +50,19 @@ describe("KitPrompt.compose run facts", () => {
     assert.match(prompt, /^Factory Event:\n- kind: pr\.opened\n- pullRequest\.branch: factory\/KUD-42\n- pullRequest\.author: factory-builder\n- actor: mohasarc$/m);
   });
 
+  it("names the Build call, and the claimed Issue for the build call", async () => {
+    const buildSources = { ...(await KitFixture.triageSources()), factoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/build/pick.md", "providers/linear/usage.md"]) };
+    const facts = { event: { kind: "schedule", schedule: "build" }, statusLines: true } as const;
+
+    const pickPrompt = await KitPrompt.compose("build", buildSources, { ...facts, buildCall: { section: "pick" } });
+    const buildPrompt = await KitPrompt.compose("build", buildSources, { ...facts, buildCall: { section: "build", issue: "KUD-5" } });
+    const triagePrompt = await KitPrompt.compose("triage", await KitFixture.triageSources(), facts);
+
+    assert.match(pickPrompt, /^Build call: pick$/m);
+    assert.match(buildPrompt, /^Build call: build\n- claimed Issue: KUD-5$/m);
+    assert.doesNotMatch(triagePrompt, /Build call/);
+  });
+
   it("says Status Lines are on when the Project keeps them", async () => {
     const prompt = await KitPrompt.compose("triage", await KitFixture.triageSources(), {
       event: { kind: "schedule", schedule: "triage" },
