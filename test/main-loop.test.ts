@@ -14,6 +14,8 @@ import { BuildStep, type BuildFinishOutcome, type BuildStartOutcome } from "../s
 import { GateStep, type GateFinishOutcome, type GateStartOutcome } from "../src/steps/gate-step.ts";
 import { OwnerDecisionStep, type OwnerDecisionStepOutcome } from "../src/steps/owner-decision-step.ts";
 import { ReviewabilityAgent } from "../src/steps/reviewability-agent.ts";
+import { TriageAgent } from "../src/steps/triage-agent.ts";
+import { TriageStep, type TriageFinishOutcome, type TriageStartOutcome } from "../src/steps/triage-step.ts";
 import { FakeCodeHost } from "./fakes/fake-code-host.ts";
 import { FakeHarness } from "./fakes/fake-harness.ts";
 import { FakeTracker } from "./fakes/fake-tracker.ts";
@@ -33,6 +35,7 @@ const REJECT_REASON = "Kudos belong in the guestbook instead.";
 const REVIEWABILITY_FAIL_REPORT = "The PR description has no before and after.";
 const CI_FAIL_REPORT = "The CI workflow CI failed.";
 const OWNER = "mohasarc";
+const ACCEPTANCE_CRITERIA = "## Acceptance criteria\n\n- A kudos shows on the page after posting.";
 
 class MainLoop {
   readonly tracker: FakeTracker;
@@ -55,6 +58,15 @@ class MainLoop {
 
   static readyIssue(identifier: string, rank: number): Issue {
     return { id: `id-${identifier}`, identifier, title: `Title of ${identifier}`, description: "Details.", status: "Ready", priority: "medium", rank, held: false, needsOwner: false, blockers: [] };
+  }
+
+  async triage(proposals: readonly unknown[]): Promise<TriageStartOutcome | TriageFinishOutcome> {
+    const step = new TriageStep({ tracker: this.tracker, codeHost: this.codeHost }, { now: this.tick(), caps: DEFAULT_CAPS, priorities: [] });
+    const startOutcome = await step.start();
+    if (startOutcome.kind === "idle") return startOutcome;
+    const harnessResult = { succeeded: true, output: `\`\`\`json\n${JSON.stringify(proposals)}\n\`\`\`` };
+    const agent = new TriageAgent(new FakeHarness([harnessResult]), this.projectDirectory);
+    return step.finish(startOutcome.startedTriage, await agent.run(startOutcome.input));
   }
 
   async startBuild(): Promise<BuildStartOutcome> {
@@ -134,6 +146,31 @@ class MainLoop {
 }
 
 describe("Main Loop on fakes", () => {
+  it("takes an Idea the Owner moved to Backlog through Triage to Ready, then builds, gates and merges it", async () => {
+    const idea: Issue = { ...MainLoop.readyIssue("FAC-1", 0), status: "Idea", description: "", priority: "none" };
+    const loop = await MainLoop.create([idea]);
+    await loop.tracker.setStatus(idea.id, "Backlog");
+
+    await loop.triage([{ issueId: idea.id, fieldWrites: { description: ACCEPTANCE_CRITERIA, priority: "medium" }, rank: 1, ready: true }]);
+    await loop.build();
+    await loop.passChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityPass());
+    await loop.codeHost.approve(1, OWNER);
+    await loop.ownerDecision(1);
+
+    assert.equal(loop.tracker.issue(idea.id).status, "Done");
+    assert.equal(loop.tracker.issue(idea.id).description, ACCEPTANCE_CRITERIA);
+    assert.ok(loop.buildHarnesses[0]?.requests[0]?.prompt.includes(ACCEPTANCE_CRITERIA));
+    assert.deepEqual(
+      loop.tracker.statusChanges.map((change) => change.status),
+      ["Backlog", "Ready", "Building", "In Review", "Done"],
+    );
+    assert.deepEqual(
+      loop.tracker.comments.map((comment) => RunComment.parse(comment.body)?.step),
+      ["triage", "build", "gate", "owner-decision"],
+    );
+  });
+
   it("builds a Ready Issue into an open PR with a run comment", async () => {
     const issue = MainLoop.readyIssue("FAC-1", 1);
     const loop = await MainLoop.create([issue]);
