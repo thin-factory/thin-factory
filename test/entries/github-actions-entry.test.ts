@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 import { GithubActionsEntry, type GithubNativeEvent } from "../../src/entries/github-actions-entry.ts";
+import type { PullRequestLookup } from "../../src/entries/github-pull-request-lookup.ts";
+import type { PullRequestFacts } from "../../src/routing/factory-event.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
 
 class GithubEventFixture {
@@ -11,9 +13,15 @@ class GithubEventFixture {
   }
 }
 
+class UnusedPullRequestLookup implements PullRequestLookup {
+  find(pullRequestNumber: number): Promise<PullRequestFacts> {
+    return Promise.reject(new Error(`looked up PR ${String(pullRequestNumber)}`));
+  }
+}
+
 class DefaultEntry {
   static async create(): Promise<GithubActionsEntry> {
-    return new GithubActionsEntry(await ConfiguredProject.validConfigOf(await ConfiguredProject.withoutConfig()));
+    return new GithubActionsEntry(await ConfiguredProject.validConfigOf(await ConfiguredProject.withoutConfig()), new UnusedPullRequestLookup());
   }
 }
 
@@ -21,16 +29,16 @@ describe("GithubActionsEntry.toFactoryEvent for schedule", () => {
   it("names the schedule whose cron fired", async () => {
     const entry = await DefaultEntry.create();
 
-    const event = entry.toFactoryEvent(await GithubEventFixture.read("schedule", "schedule.json"));
+    const event = await entry.toFactoryEvent(await GithubEventFixture.read("schedule", "schedule.json"));
 
     assert.deepEqual(event, { kind: "schedule", schedule: "triage" });
   });
 
   it("names a schedule the Project config adds", async () => {
     const projectDirectory = await ConfiguredProject.withConfig("schedules: { nightly: '30 2 * * *' }\n");
-    const entry = new GithubActionsEntry(await ConfiguredProject.validConfigOf(projectDirectory));
+    const entry = new GithubActionsEntry(await ConfiguredProject.validConfigOf(projectDirectory), new UnusedPullRequestLookup());
 
-    const event = entry.toFactoryEvent({ name: "schedule", payload: { schedule: "30 2 * * *" } });
+    const event = await entry.toFactoryEvent({ name: "schedule", payload: { schedule: "30 2 * * *" } });
 
     assert.deepEqual(event, { kind: "schedule", schedule: "nightly" });
   });
@@ -38,7 +46,7 @@ describe("GithubActionsEntry.toFactoryEvent for schedule", () => {
   it("converts no event for a cron no schedule names", async () => {
     const entry = await DefaultEntry.create();
 
-    const event = entry.toFactoryEvent({ name: "schedule", payload: { schedule: "5 4 * * *" } });
+    const event = await entry.toFactoryEvent({ name: "schedule", payload: { schedule: "5 4 * * *" } });
 
     assert.equal(event, undefined);
   });
@@ -46,7 +54,7 @@ describe("GithubActionsEntry.toFactoryEvent for schedule", () => {
   it("converts no event for a schedule payload without its cron", async () => {
     const entry = await DefaultEntry.create();
 
-    const event = entry.toFactoryEvent({ name: "schedule", payload: {} });
+    const event = await entry.toFactoryEvent({ name: "schedule", payload: {} });
 
     assert.equal(event, undefined);
   });
@@ -54,7 +62,7 @@ describe("GithubActionsEntry.toFactoryEvent for schedule", () => {
   it("converts no event for a native event it doesn't support", async () => {
     const entry = await DefaultEntry.create();
 
-    const event = entry.toFactoryEvent({ name: "release", payload: { action: "published" } });
+    const event = await entry.toFactoryEvent({ name: "release", payload: { action: "published" } });
 
     assert.equal(event, undefined);
   });
@@ -64,7 +72,7 @@ describe("GithubActionsEntry.toFactoryEvent for workflow_dispatch", () => {
   it("dispatches the Step and Issue the Owner asked for", async () => {
     const entry = await DefaultEntry.create();
 
-    const event = entry.toFactoryEvent(await GithubEventFixture.read("workflow_dispatch", "workflow-dispatch.json"));
+    const event = await entry.toFactoryEvent(await GithubEventFixture.read("workflow_dispatch", "workflow-dispatch.json"));
 
     assert.deepEqual(event, { kind: "dispatch", step: "build", issue: "KUD-7" });
   });
@@ -72,7 +80,7 @@ describe("GithubActionsEntry.toFactoryEvent for workflow_dispatch", () => {
   it("dispatches the Step without an Issue when the issue input is empty", async () => {
     const entry = await DefaultEntry.create();
 
-    const event = entry.toFactoryEvent({ name: "workflow_dispatch", payload: { inputs: { step: "triage", issue: "" } } });
+    const event = await entry.toFactoryEvent({ name: "workflow_dispatch", payload: { inputs: { step: "triage", issue: "" } } });
 
     assert.deepEqual(event, { kind: "dispatch", step: "triage" });
   });
@@ -80,7 +88,7 @@ describe("GithubActionsEntry.toFactoryEvent for workflow_dispatch", () => {
   it("converts no event for a Step that doesn't exist", async () => {
     const entry = await DefaultEntry.create();
 
-    const event = entry.toFactoryEvent({ name: "workflow_dispatch", payload: { inputs: { step: "deploy" } } });
+    const event = await entry.toFactoryEvent({ name: "workflow_dispatch", payload: { inputs: { step: "deploy" } } });
 
     assert.equal(event, undefined);
   });
@@ -100,7 +108,7 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request", () => {
   it("converts an opened PR to pr.opened with its branch, author and actor", async () => {
     const entry = await DefaultEntry.create();
 
-    const event = entry.toFactoryEvent(await GithubEventFixture.read("pull_request", "pull-request.json"));
+    const event = await entry.toFactoryEvent(await GithubEventFixture.read("pull_request", "pull-request.json"));
 
     assert.deepEqual(event, { kind: "pr.opened", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" });
   });
@@ -108,8 +116,8 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request", () => {
   it("converts a reopened PR and a pushed PR to pr.opened, so the Gate runs again without CI", async () => {
     const entry = await DefaultEntry.create();
 
-    const reopened = entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "reopened", sender: "mohasarc" }));
-    const pushed = entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "synchronize" }));
+    const reopened = await entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "reopened", sender: "mohasarc" }));
+    const pushed = await entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "synchronize" }));
 
     assert.deepEqual(reopened, { kind: "pr.opened", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" }, actor: "mohasarc" });
     assert.deepEqual(pushed, { kind: "pr.opened", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" });
@@ -118,7 +126,7 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request", () => {
   it("converts a merged PR to pr.merged with its branch and author", async () => {
     const entry = await DefaultEntry.create();
 
-    const event = entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "closed", merged: true, sender: "mohasarc" }));
+    const event = await entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "closed", merged: true, sender: "mohasarc" }));
 
     assert.deepEqual(event, { kind: "pr.merged", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" } });
   });
@@ -126,7 +134,7 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request", () => {
   it("converts a PR closed without merging to pr.closed with who closed it", async () => {
     const entry = await DefaultEntry.create();
 
-    const event = entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "closed", sender: "mohasarc" }));
+    const event = await entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "closed", sender: "mohasarc" }));
 
     assert.deepEqual(event, { kind: "pr.closed", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc" });
   });
@@ -134,7 +142,7 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request", () => {
   it("converts no event for a PR action the Router has no kind for", async () => {
     const entry = await DefaultEntry.create();
 
-    const event = entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "labeled" }));
+    const event = await entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "labeled" }));
 
     assert.equal(event, undefined);
   });
@@ -144,7 +152,7 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request_review", () => {
   it("converts a submitted review to pr.review with its branch, reviewer and state", async () => {
     const entry = await DefaultEntry.create();
 
-    const event = entry.toFactoryEvent(await GithubEventFixture.read("pull_request_review", "pull-request-review.json"));
+    const event = await entry.toFactoryEvent(await GithubEventFixture.read("pull_request_review", "pull-request-review.json"));
 
     assert.deepEqual(event, { kind: "pr.review", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc", state: "changes_requested" });
   });
@@ -153,7 +161,7 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request_review", () => {
     const entry = await DefaultEntry.create();
     const submitted = await GithubEventFixture.read("pull_request_review", "pull-request-review.json");
 
-    const event = entry.toFactoryEvent({ ...submitted, payload: { ...(submitted.payload as object), action: "dismissed" } });
+    const event = await entry.toFactoryEvent({ ...submitted, payload: { ...(submitted.payload as object), action: "dismissed" } });
 
     assert.equal(event, undefined);
   });

@@ -3,6 +3,7 @@ import { Argument, Command, CommanderError, Option } from "commander";
 import { AgentRunner, type AgentRunOutcome } from "../agent-run/agent-runner.ts";
 import { ProcessRunner } from "../agent-run/process-runner.ts";
 import { GithubActionsEntry, type GithubActionsRun } from "../entries/github-actions-entry.ts";
+import { GithubPullRequestLookup } from "../entries/github-pull-request-lookup.ts";
 import { GithubWorkflowGenerator, type PinnedProjectConfig } from "../entries/github-workflow-generator.ts";
 import { LocalEntry, type LocalEventOptions } from "../entries/local-entry.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
@@ -120,7 +121,8 @@ export class FactoryCommandLine {
 
   private async decideGithubEvent(run: GithubActionsRun, config: ProjectConfig): Promise<RoutingDecision | undefined> {
     const nativeEvent = await GithubActionsEntry.readNativeEvent(run);
-    const event = new GithubActionsEntry(config).toFactoryEvent(nativeEvent);
+    const pullRequestLookup = new GithubPullRequestLookup({ repository: run.repository, token: run.token, fetchImplementation: fetch });
+    const event = await new GithubActionsEntry(config, pullRequestLookup).toFactoryEvent(nativeEvent);
     if (event === undefined) {
       this.output.write(`${GithubActionsEntry.describeUnconverted(nativeEvent)}\n`);
       return undefined;
