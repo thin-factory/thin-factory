@@ -20,12 +20,19 @@ interface FinishOptions extends HandoffOptions {
   readonly agentJobResult: AgentJobResult;
 }
 
+type BuildCompositionRoot = Pick<CompositionRoot, "buildStep" | "buildAgent" | "buildHandoff">;
+
 export class FactoryProgram {
   private static readonly STARTED_BUILD_OPTION = "--started-build <path>";
   private static readonly HANDOFF_OPTION = "--handoff <directory>";
 
-  static create(compositionRoot: Pick<CompositionRoot, "buildStep" | "buildAgent" | "buildHandoff">): Command {
+  static create(compositionRoot: BuildCompositionRoot): Command {
     const program = new Command("factory").description("Run the Factory's Main Loop steps for this Project.");
+    FactoryProgram.addBuildCommand(program, compositionRoot);
+    return program;
+  }
+
+  private static addBuildCommand(program: Command, compositionRoot: BuildCompositionRoot): void {
     const build = program.command("build").description("Build the top Ready Issue into a PR, in three jobs.");
     build
       .command("start")
@@ -62,7 +69,6 @@ export class FactoryProgram {
         const outcome = await (await compositionRoot.buildStep()).finish(startedBuild, agentReport, handoff.bundlePath);
         FactoryProgram.write(program, FactoryProgram.describeFinish(outcome));
       });
-    return program;
   }
 
   private static async agentReport(agentJobResult: AgentJobResult, handoff: BuildHandoff): Promise<AgentBuildReport> {
