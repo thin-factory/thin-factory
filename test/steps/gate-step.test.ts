@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { DEFAULT_CAPS } from "../../src/domain/caps.ts";
 import type { Issue } from "../../src/domain/issue.ts";
+import { RunComment } from "../../src/domain/run-comment.ts";
 import type { PullRequest } from "../../src/ports/code-host.ts";
-import { GateStep, type StartedGate } from "../../src/steps/gate-step.ts";
+import { GateStep, type GateEnvironment, type StartedGate } from "../../src/steps/gate-step.ts";
 import { FakeCodeHost } from "../fakes/fake-code-host.ts";
 import { FakeTracker } from "../fakes/fake-tracker.ts";
 
@@ -39,12 +40,22 @@ const STARTED_GATE: StartedGate = {
   startedAt: STARTED_AT.toISOString(),
 };
 
+const CI_WORKFLOW = "CI";
+
 class GateScenarios {
   static create(pullRequest: PullRequest = PULL_REQUEST) {
+    return GateScenarios.withEnvironment(pullRequest, { runLink: RUN_LINK, now: () => STARTED_AT, caps: DEFAULT_CAPS, ciWorkflow: CI_WORKFLOW });
+  }
+
+  static withoutCiWorkflow() {
+    return GateScenarios.withEnvironment(PULL_REQUEST, { runLink: RUN_LINK, now: () => STARTED_AT, caps: DEFAULT_CAPS });
+  }
+
+  private static withEnvironment(pullRequest: PullRequest, environment: GateEnvironment) {
     const tracker = new FakeTracker([IN_REVIEW_ISSUE]);
     const codeHost = new FakeCodeHost();
     codeHost.addPullRequest(pullRequest);
-    const step = new GateStep({ tracker, codeHost }, { runLink: RUN_LINK, now: () => STARTED_AT, caps: DEFAULT_CAPS });
+    const step = new GateStep({ tracker, codeHost }, environment);
     return { tracker, codeHost, step };
   }
 }
@@ -59,6 +70,41 @@ describe("GateStep.start", () => {
     assert.deepEqual(outcome, { kind: "started", startedGate: STARTED_GATE });
     assert.deepEqual(tracker.statusChanges, []);
     assert.deepEqual(tracker.comments, []);
+  });
+
+  it("starts the Gate without reading checks when the Project has no CI workflow", async () => {
+    const { codeHost, step } = GateScenarios.withoutCiWorkflow();
+
+    const outcome = await step.start(PULL_REQUEST.number);
+
+    assert.deepEqual(outcome, { kind: "started", startedGate: STARTED_GATE });
+    assert.deepEqual(codeHost.checkReads, []);
+  });
+
+  it("fails the Gate on failed CI checks, returning the Issue to Ready with a failed run record of the head SHA and the check summary", async () => {
+    const { tracker, codeHost, step } = GateScenarios.create();
+    const checkSummary = "The CI workflow CI failed on head-sha-1 with failure: https://ci.test/runs/101";
+    codeHost.setChecks(HEAD_SHA, { state: "failed", summary: checkSummary });
+
+    const outcome = await step.start(PULL_REQUEST.number);
+
+    assert.deepEqual(codeHost.checkReads, [{ headSha: HEAD_SHA, ciWorkflow: CI_WORKFLOW }]);
+    assert.deepEqual(outcome, { kind: "failed", issue: IN_REVIEW_ISSUE, report: checkSummary });
+    assert.deepEqual(tracker.statusChanges, [{ issueId: IN_REVIEW_ISSUE.id, status: "Ready" }]);
+    assert.equal(tracker.comments.length, 1);
+    const comment = tracker.comments[0];
+    assert.ok(comment);
+    assert.match(comment.body, /PR #7/);
+    assert.ok(comment.body.includes(checkSummary));
+    assert.deepEqual(RunComment.parse(comment.body), {
+      step: "gate",
+      result: "failed",
+      startedAt: STARTED_AT.toISOString(),
+      endedAt: STARTED_AT.toISOString(),
+      runLink: RUN_LINK,
+      headSha: HEAD_SHA,
+      report: checkSummary,
+    });
   });
 
   it("rejects a PR whose branch names no Issue in the Tracker, naming the identifier and the PR", async () => {
