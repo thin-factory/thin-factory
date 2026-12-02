@@ -32,9 +32,11 @@ export class OwnerDecisionStep {
     const startedAt = this.environment.now().toISOString();
     const pullRequest = await this.ports.codeHost.readPullRequest(pullRequestNumber);
     const identifier = FactoryBranch.issueIdentifier(pullRequest.branch);
-    if (identifier === undefined) return OwnerDecisionStep.NO_DECISION;
+    if (pullRequest.fromFork || identifier === undefined) return OwnerDecisionStep.NO_DECISION;
     const issue = await this.ports.tracker.findIssue(identifier);
     if (issue === undefined) throw new Error(`No Issue ${identifier} in the Tracker for PR #${String(pullRequestNumber)} on ${pullRequest.branch}.`);
+    if (issue.status !== "In Review") return OwnerDecisionStep.NO_DECISION;
+    if (pullRequest.state !== "open") return OwnerDecisionStep.NO_DECISION;
     const decision = await this.ports.codeHost.readOwnerDecision(pullRequestNumber, this.environment.owners);
     if (decision === undefined) return OwnerDecisionStep.NO_DECISION;
     const records = await this.ports.tracker.listRunRecords({ issueId: issue.id });

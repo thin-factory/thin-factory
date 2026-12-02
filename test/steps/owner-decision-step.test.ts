@@ -127,4 +127,55 @@ describe("OwnerDecisionStep.run", () => {
     assert.deepEqual(await step.run(PULL_REQUEST.number), { kind: "waiting-for-gate" });
     assert.deepEqual(codeHost.mergedPullRequests, []);
   });
+
+  it("ignores the close of an escalated PR, whose Issue the Gate already returned to Backlog", async () => {
+    const escalatedIssue: Issue = { ...IN_REVIEW_ISSUE, status: "Backlog" };
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create({ ...PULL_REQUEST, state: "closed" }, escalatedIssue);
+    await codeHost.approve(PULL_REQUEST.number, OWNER);
+    await OwnerDecisionScenarios.recordGate(tracker, "failed", HEAD_SHA);
+    const commentsBefore = tracker.comments.length;
+
+    const outcome = await step.run(PULL_REQUEST.number);
+
+    assert.deepEqual(outcome, { kind: "no-decision" });
+    assert.deepEqual(tracker.statusChanges, []);
+    assert.equal(tracker.comments.length, commentsBefore);
+    assert.deepEqual(codeHost.pullRequestComments, []);
+  });
+
+  it("decides nothing on an approved PR whose Issue is not In Review", async () => {
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create(PULL_REQUEST, { ...IN_REVIEW_ISSUE, status: "Ready" });
+    await OwnerDecisionScenarios.recordGate(tracker, "succeeded", HEAD_SHA);
+    await codeHost.approve(PULL_REQUEST.number, OWNER);
+
+    assert.deepEqual(await step.run(PULL_REQUEST.number), { kind: "no-decision" });
+    assert.deepEqual(codeHost.mergedPullRequests, []);
+    assert.deepEqual(tracker.statusChanges, []);
+  });
+
+  it("decides nothing on an approved PR that is no longer open", async () => {
+    for (const state of ["closed", "merged"] as const) {
+      const { tracker, codeHost, step } = OwnerDecisionScenarios.create({ ...PULL_REQUEST, state });
+      await OwnerDecisionScenarios.recordGate(tracker, "succeeded", HEAD_SHA);
+      await codeHost.approve(PULL_REQUEST.number, OWNER);
+
+      assert.deepEqual(await step.run(PULL_REQUEST.number), { kind: "no-decision" }, `on a ${state} PR`);
+      assert.deepEqual(codeHost.mergedPullRequests, []);
+      assert.deepEqual(codeHost.pullRequestComments, []);
+    }
+  });
+
+  it("decides nothing on approved PRs that are not Factory PRs, such as the Owner's own or a fork's", async () => {
+    const ownerPullRequest = { ...PULL_REQUEST, branch: "kudos-copy" };
+    const forkPullRequest = { ...PULL_REQUEST, fromFork: true };
+
+    for (const pullRequest of [ownerPullRequest, forkPullRequest]) {
+      const { tracker, codeHost, step } = OwnerDecisionScenarios.create(pullRequest);
+      await OwnerDecisionScenarios.recordGate(tracker, "succeeded", HEAD_SHA);
+      await codeHost.approve(PULL_REQUEST.number, OWNER);
+
+      assert.deepEqual(await step.run(PULL_REQUEST.number), { kind: "no-decision" }, `on ${pullRequest.branch}`);
+      assert.deepEqual(codeHost.mergedPullRequests, []);
+    }
+  });
 });
