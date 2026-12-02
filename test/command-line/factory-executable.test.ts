@@ -6,12 +6,17 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import { ProcessRunner, type ProcessOutcome } from "../../src/agent-run/process-runner.ts";
 import { ClaudeStub } from "../support/claude-stub.ts";
+import { ConfiguredProject } from "../support/configured-project.ts";
 
 const FACTORY_EXECUTABLE = fileURLToPath(new URL("../../bin/factory", import.meta.url));
 
 const FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
 const FAILING_EXIT_CODE = 3;
+
+const TIMED_OUT_EXIT_CODE = 1;
+
+const TEST_TIMEOUT_MILLISECONDS = 10_000;
 
 interface FactoryExecutableRun {
   readonly workingDirectory: string;
@@ -121,5 +126,17 @@ describe("bin/factory run", () => {
 
     assert.equal(outcome.exitCode, FAILING_EXIT_CODE);
     assert.match(outcome.stderr, /Invalid API key/);
+  });
+
+  it("exits with 1 when the agent runs past the Project's agent_timeout_minutes", { timeout: TEST_TIMEOUT_MILLISECONDS }, async () => {
+    const claudeStub = await ClaudeStub.installHanging();
+    const projectDirectory = await ConfiguredProject.withConfig("agent_timeout_minutes: 0.02\n");
+
+    const outcome = await FactoryExecutable.run(["run", "triage"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: claudeStub.searchPath() },
+    });
+
+    assert.equal(outcome.exitCode, TIMED_OUT_EXIT_CODE, outcome.stderr);
   });
 });
