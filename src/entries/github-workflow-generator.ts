@@ -7,7 +7,27 @@ export interface PinnedProjectConfig extends ProjectConfig {
 }
 
 export class GithubWorkflowGenerator {
+  private static readonly FACTORY_REPOSITORY = "mohasarc/factory";
+
   private static readonly WORKFLOW_NAME = "Factory";
+
+  private static readonly RUNNER = "ubuntu-latest";
+
+  private static readonly ROUTE_JOB_TIMEOUT_MINUTES = 10;
+
+  private static readonly NODE_VERSION = 24;
+
+  private static readonly CHECKOUT_ACTION = "actions/checkout@11d5960a326750d5838078e36cf38b85af677262";
+
+  private static readonly PNPM_SETUP_ACTION = "pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320";
+
+  private static readonly NODE_SETUP_ACTION = "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020";
+
+  private static readonly PROJECT_DIRECTORY = "project";
+
+  private static readonly FACTORY_DIRECTORY = "factory-core";
+
+  private static readonly FACTORY_EXECUTABLE = `../${GithubWorkflowGenerator.FACTORY_DIRECTORY}/bin/factory`;
 
   private static readonly UNWRAPPED_LINE_WIDTH = 0;
 
@@ -17,6 +37,10 @@ export class GithubWorkflowGenerator {
     const workflow = {
       name: GithubWorkflowGenerator.WORKFLOW_NAME,
       on: GithubWorkflowGenerator.triggersOf(config),
+      permissions: { contents: "read" },
+      jobs: {
+        route: GithubWorkflowGenerator.routeJobOf(config),
+      },
     };
     return `#${GithubWorkflowGenerator.GENERATED_NOTICE}\n${stringifyYaml(workflow, { lineWidth: GithubWorkflowGenerator.UNWRAPPED_LINE_WIDTH })}`;
   }
@@ -31,5 +55,62 @@ export class GithubWorkflowGenerator {
         },
       },
     };
+  }
+
+  private static routeJobOf(config: PinnedProjectConfig): object {
+    return {
+      "runs-on": GithubWorkflowGenerator.RUNNER,
+      "timeout-minutes": GithubWorkflowGenerator.ROUTE_JOB_TIMEOUT_MINUTES,
+      outputs: { steps: "${{ steps.route.outputs.steps }}" },
+      steps: [
+        ...GithubWorkflowGenerator.factorySetupStepsOf(config),
+        {
+          name: "Route the event",
+          id: "route",
+          run: `node ${GithubWorkflowGenerator.FACTORY_EXECUTABLE} entry github`,
+          "working-directory": GithubWorkflowGenerator.PROJECT_DIRECTORY,
+        },
+      ],
+    };
+  }
+
+  private static factorySetupStepsOf(config: PinnedProjectConfig): readonly object[] {
+    return [
+      {
+        name: "Check out the Project's default branch (actions/checkout v4.4.0)",
+        uses: GithubWorkflowGenerator.CHECKOUT_ACTION,
+        with: {
+          ref: "${{ github.event.repository.default_branch || github.ref }}",
+          path: GithubWorkflowGenerator.PROJECT_DIRECTORY,
+          "persist-credentials": false,
+        },
+      },
+      {
+        name: "Check out the Factory at the pinned version (actions/checkout v4.4.0)",
+        uses: GithubWorkflowGenerator.CHECKOUT_ACTION,
+        with: {
+          repository: GithubWorkflowGenerator.FACTORY_REPOSITORY,
+          ref: config.factoryVersion,
+          path: GithubWorkflowGenerator.FACTORY_DIRECTORY,
+          "ssh-key": "${{ secrets.FACTORY_CORE_DEPLOY_KEY }}",
+          "persist-credentials": false,
+        },
+      },
+      {
+        name: "Set up pnpm (pnpm/action-setup v4.4.0)",
+        uses: GithubWorkflowGenerator.PNPM_SETUP_ACTION,
+        with: { package_json_file: `${GithubWorkflowGenerator.FACTORY_DIRECTORY}/package.json` },
+      },
+      {
+        name: "Set up Node (actions/setup-node v4.4.0)",
+        uses: GithubWorkflowGenerator.NODE_SETUP_ACTION,
+        with: { "node-version": GithubWorkflowGenerator.NODE_VERSION },
+      },
+      {
+        name: "Install the Factory",
+        run: "pnpm install --prod --frozen-lockfile",
+        "working-directory": GithubWorkflowGenerator.FACTORY_DIRECTORY,
+      },
+    ];
   }
 }
