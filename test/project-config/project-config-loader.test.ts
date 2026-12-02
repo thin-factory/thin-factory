@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { ProjectConfigLoader } from "../../src/project-config/project-config-loader.ts";
+import { ConfiguredProject } from "../support/configured-project.ts";
+
+describe("ProjectConfigLoader.load", () => {
+  it("returns the core defaults when the Project has no config file", async () => {
+    const projectDirectory = await ConfiguredProject.withoutConfig();
+
+    const config = await ProjectConfigLoader.load(projectDirectory);
+
+    assert.deepEqual(config.caps, { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3 });
+    assert.deepEqual(config.schedules, { triage: "0 6 * * *", build: "0 * * * *" });
+    assert.deepEqual(config.harness.default, { harness: "claude-code" });
+    assert.deepEqual(config.harness.perStep, {});
+    assert.equal(config.statusLines, true);
+    assert.equal(config.agentTimeoutMinutes, 60);
+    assert.deepEqual(config.owners, []);
+    assert.deepEqual(config.checkCommands, []);
+    assert.deepEqual(config.ciWorkflows, []);
+    assert.equal(config.factoryVersion, undefined);
+    assert.equal(config.tracker, undefined);
+    assert.equal(config.codeHost, undefined);
+    assert.equal(config.identities, undefined);
+  });
+
+  it("takes the keys a config file sets, a schedules map whole, and the core defaults for the keys it leaves out", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig(
+      "caps: { max_building: 2 }\nstatus_lines: false\nowners: [mohasarc]\nharness: { triage: { provider: claude-code, model: claude-haiku } }\nschedules: { triage: '0 7 * * *' }\n",
+    );
+
+    const config = await ProjectConfigLoader.load(projectDirectory);
+
+    assert.deepEqual(config.caps, { maxBuilding: 2, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3 });
+    assert.equal(config.statusLines, false);
+    assert.deepEqual(config.owners, ["mohasarc"]);
+    assert.deepEqual(config.harness.perStep, { triage: { harness: "claude-code", model: "claude-haiku" } });
+    assert.deepEqual(config.harness.default, { harness: "claude-code" });
+    assert.deepEqual(config.schedules, { triage: "0 7 * * *" });
+    assert.equal(config.agentTimeoutMinutes, 60);
+  });
+});
