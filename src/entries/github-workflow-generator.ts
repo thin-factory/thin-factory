@@ -44,7 +44,8 @@ export class GithubWorkflowGenerator {
 
   private static readonly ROUTE_TOKEN = "${{ github.token }}";
 
-  private static readonly STEP_IDENTITY_TOKEN = "${{ matrix.step == 'gate' && secrets.FACTORY_REVIEWER_TOKEN || secrets.FACTORY_BUILDER_TOKEN }}";
+  private static readonly STEP_IDENTITY_TOKEN =
+    "${{ matrix.step == 'gate' && secrets.FACTORY_REVIEWER_TOKEN || matrix.step != 'gate' && secrets.FACTORY_BUILDER_TOKEN || '' }}";
 
   private static readonly PULL_REQUEST_NUMBER_EXPRESSION =
     "(github.event.pull_request.number || github.event.issue.number || github.event.workflow_run.pull_requests[0].number)";

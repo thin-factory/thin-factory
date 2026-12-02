@@ -34,7 +34,7 @@ Only the Reviewer identity sets it.
 | Factory Builder | the user `identities.builder` in `.factory/config.yml` | pushes Factory branches, opens and edits Factory PRs, comments on them, enables auto-merge |
 | Factory Reviewer | the user `identities.reviewer` | sets `factory/gate`, comments, approves when the Gate Overlay's auto-merge policy allows, requests the Owner's review |
 
-`GH_TOKEN` holds the token of your Step's identity: the Reviewer's for the Gate, the Builder's for every other Step. GitHub never lets a PR's author approve it, so the Builder cannot approve its own PRs.
+`GH_TOKEN` holds the token of your Step's identity: the Reviewer's for the Gate, the Builder's for every other Step. The Gate never falls back to the Builder's token: without the Reviewer's secret its `GH_TOKEN` is empty and the Gate refuses to run. GitHub never lets a PR's author approve it, so the Builder cannot approve its own PRs.
 
 ## Owners
 
