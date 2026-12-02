@@ -19,6 +19,7 @@ pnpm install --frozen-lockfile && pnpm typecheck && pnpm lint && pnpm test
 ```
 
 - `node bin/factory route schedule --schedule <name>`: dry run, prints which Steps the event selects.
+- `node <factory>/bin/factory run triage`, from a Project root: dispatches Triage and runs its agent on Claude Code (`claude` on `PATH`). Exits with the agent's exit code.
 
 ## How we work
 
