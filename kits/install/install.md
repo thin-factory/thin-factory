@@ -92,3 +92,22 @@ For the team `tracker.team`, with the reads and writes in `providers/linear/usag
 1. Create each Factory status the team lacks, with the name and state type `providers/linear/mapping.md` lists. When a state has the right name and another type, tell the Owner to change its type in Linear. Name the team's other states to the Owner: the Factory ignores Issues in them.
 2. Create each Factory label that exists neither as a team label nor as a workspace label, as a team label: `owner-held`, `needs-owner`, `type:bug`, `type:feature`, `type:design`, `type:seo`, `type:content`, `type:chore`, `source:owner`, `source:self-improvement`, `source:discovery` and `source:other`.
 3. Read the team's pull request automations. When any of them moves an Issue, ask the Owner to turn them off in Linear's team settings, under the workflow's pull request automations, then read them again. They would move Issues that the Factory moves itself.
+
+## 7. Identities and secrets
+
+With the commands in `providers/github/usage.md` under Repository setup:
+
+1. **Organization members.** Each identity is a member of the organization that owns the Project repository: a fine-grained token reaches an organization's repositories only for its members, never for an outside collaborator. When one isn't a member, invite it as one, which needs an owner of the organization, and tell the Owner that each member takes a seat of the organization's plan. Ask the Owner to accept the invitation signed in as that user, then read the membership again until it is `active`.
+2. **Write access.** Each identity needs write access: the Builder pushes Factory branches, and GitHub counts the Reviewer's approval only from a user with write access. When one lacks it, invite it as a collaborator with write access, and when GitHub sends an invitation, ask the Owner to accept it signed in as that user.
+3. **Tokens.** Only once both identities are active members with write access, the Owner, signed in as each identity, creates a fine-grained personal access token with the organization as its resource owner, for the Project repository only, with exactly the permissions under Token roles. A token created earlier can't reach the repository and is made again. Ask the Owner to note its expiry date: an expired token stops every Step that uses it, and Doctor reports it.
+   - The Builder's token, stored as `FACTORY_BUILDER_TOKEN`: contents and pull requests read and write, and actions read.
+   - The Reviewer's token, stored as `FACTORY_REVIEWER_TOKEN`: commit statuses and pull requests read and write, and contents and actions read.
+
+   A classic token is no way out: its scope also writes commit statuses, and only the Reviewer may.
+4. **Token approval.** By default an organization makes an owner of it approve each fine-grained token. Until then the token reads public resources only: on a private repository every Step gets `404`, and on a public one every write fails. Ask the Owner to have an owner of the organization approve both tokens, or turn the requirement off (Token approval).
+5. **Secrets.** The Factory workflow reads these Actions secrets of the Project repository: `FACTORY_CORE_DEPLOY_KEY`, `FACTORY_BUILDER_TOKEN`, `FACTORY_REVIEWER_TOKEN`, `LINEAR_API_KEY`, and the credential of each Harness the config selects. Every `secrets.<NAME>` in the output of `node <factory>/bin/factory workflow github` is the full list.
+   - `FACTORY_CORE_DEPLOY_KEY`: create a deploy key for the Factory core and store it yourself.
+   - `LINEAR_API_KEY`: store it yourself from your environment.
+   - Every other secret: when your environment holds its value under the secret's own name, store it yourself the same way. Otherwise the Owner stores it in their own terminal, which asks for the value without showing it. A Harness credential is the long-lived token for headless runs that the Harness's own docs say how to create.
+6. List the secret names, and name each one still missing.
+7. Tell the Owner how Doctor checks a secret: with one real call, only when the shell it runs in holds the value under the secret's own name. Otherwise Doctor marks the token lines `✗ not verified`, and only a successful Factory run shows that a stored secret works.
