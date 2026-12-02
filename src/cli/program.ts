@@ -80,6 +80,10 @@ export class FactoryProgram {
       });
   }
 
+  private static agentJobResultOption(): Option {
+    return new Option("--agent-job-result <result>", "how the agent job ended, from needs.agent.result").choices(AGENT_JOB_RESULTS).makeOptionMandatory();
+  }
+
   private static pullRequestNumber(value: string): number {
     if (!FactoryProgram.PULL_REQUEST_NUMBER_PATTERN.test(value)) throw new InvalidArgumentError("Not a PR number.");
     return Number(value);
@@ -119,9 +123,7 @@ export class FactoryProgram {
       .description("Open the PR from the handed-off branch and move the Issue to In Review, or return it to Backlog. Needs the Provider secrets.")
       .requiredOption(FactoryProgram.STARTED_BUILD_OPTION, "started Build recorded by build start")
       .requiredOption(FactoryProgram.HANDOFF_OPTION, "directory written by build agent")
-      .addOption(
-        new Option("--agent-job-result <result>", "how the agent job ended, from needs.agent.result").choices(AGENT_JOB_RESULTS).makeOptionMandatory(),
-      )
+      .addOption(FactoryProgram.agentJobResultOption())
       .action(async (options: FinishOptions) => {
         const startedBuild = await StartedBuildFile.read(options.startedBuild);
         const handoff = compositionRoot.buildHandoff(options.handoff);
