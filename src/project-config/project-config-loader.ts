@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { parse as parseYaml } from "yaml";
+import { parseDocument, type YAMLError } from "yaml";
 import { z } from "zod";
 import { HARNESS_NAMES, type HarnessSelection } from "../agent-run/harness-invocation.ts";
 import { HarnessConfig, type ProjectConfig } from "./project-config.ts";
@@ -86,7 +86,9 @@ export class ProjectConfigLoader {
   static async load(projectDirectory: string): Promise<ProjectConfigResult> {
     const configText = await ProjectConfigLoader.configText(path.join(projectDirectory, ProjectConfigLoader.CONFIG_PATH));
     if (configText === undefined) return ProjectConfigLoader.validate(ProjectConfigLoader.NO_KEYS);
-    return ProjectConfigLoader.validate(parseYaml(configText));
+    const configDocument = parseDocument(configText);
+    if (configDocument.errors.length > 0) return { valid: false, problems: configDocument.errors.map((error) => ProjectConfigLoader.describeYamlError(error)) };
+    return ProjectConfigLoader.validate(configDocument.toJS());
   }
 
   private static validate(configFile: unknown): ProjectConfigResult {
@@ -100,6 +102,11 @@ export class ProjectConfigLoader {
       return issue.keys.map((unknownKey) => `${ProjectConfigLoader.keyPath([...issue.path, unknownKey])}: ${ProjectConfigLoader.UNKNOWN_KEY}`);
     }
     return [`${ProjectConfigLoader.keyPath(issue.path)}: ${issue.message}`];
+  }
+
+  private static describeYamlError(error: YAMLError): string {
+    const [summaryLine] = error.message.split("\n");
+    return `${ProjectConfigLoader.CONFIG_PATH}: ${summaryLine ?? error.code}`;
   }
 
   private static keyPath(keys: readonly PropertyKey[]): string {
