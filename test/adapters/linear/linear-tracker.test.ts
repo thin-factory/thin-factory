@@ -459,6 +459,41 @@ describe("LinearTracker.ensureStatuses", () => {
   });
 });
 
+describe("LinearTracker.ensureLabels", () => {
+  it("creates only the Factory labels the team lacks, in the team found by its key", async () => {
+    const linear = new ScriptedLinear([
+      { issueLabels: { nodes: [{ id: "label-owner-held" }] } },
+      { issueLabels: { nodes: [] } },
+      { issueLabels: { nodes: [] } },
+      { teams: { nodes: [{ id: "team-fac" }] } },
+      { issueLabelCreate: { success: true } },
+      { issueLabelCreate: { success: true } },
+    ]);
+
+    const outcome = await linear.tracker().ensureLabels();
+
+    assert.deepEqual(outcome.created, ["needs-owner", "self-healing"]);
+    assert.deepEqual(
+      linear.requests.slice(0, 3).map((request) => request.variables),
+      ["owner-held", "needs-owner", "self-healing"].map((name) => ({ teamKey: TEAM_KEY, name })),
+    );
+    assert.match(linear.request(4).query, /issueLabelCreate\(input: \{ teamId: \$teamId, name: \$name \}\)/);
+    assert.deepEqual(
+      linear.requests.slice(4).map((request) => request.variables),
+      ["needs-owner", "self-healing"].map((name) => ({ teamId: "team-fac", name })),
+    );
+  });
+
+  it("creates nothing when the team has every Factory label", async () => {
+    const linear = new ScriptedLinear(["owner-held", "needs-owner", "self-healing"].map((name) => ({ issueLabels: { nodes: [{ id: `label-${name}` }] } })));
+
+    const outcome = await linear.tracker().ensureLabels();
+
+    assert.deepEqual(outcome.created, []);
+    assert.equal(linear.requests.length, 3);
+  });
+});
+
 describe("LinearTracker.linkPullRequest", () => {
   it("attaches the PR to the Issue", async () => {
     const linear = new ScriptedLinear([{ attachmentCreate: { success: true } }]);
