@@ -4,7 +4,7 @@ import type { PullRequestClosedEvent, PullRequestCommentEvent, PullRequestOpened
 import { RouteTable } from "../../src/routing/route-table.ts";
 import { Router, RoutingDecision, type RoleDirectory } from "../../src/routing/router.ts";
 
-const NO_ROLES: RoleDirectory = { owners: [], builder: undefined };
+const NO_ROLES: RoleDirectory = { owners: [], builder: undefined, continuousIntegration: "present" };
 
 describe("Router.select", () => {
   const router = new Router(RouteTable.default(), NO_ROLES);
@@ -39,7 +39,7 @@ describe("Router.select step filter", () => {
 });
 
 describe("Router.select with the default route table for the Owner Decision", () => {
-  const router = new Router(RouteTable.default(), { owners: ["mohasarc"], builder: "factory-builder" });
+  const router = new Router(RouteTable.default(), { owners: ["mohasarc"], builder: "factory-builder", continuousIntegration: "present" });
   const ownerActedEvents: readonly (PullRequestReviewEvent | PullRequestCommentEvent | PullRequestClosedEvent)[] = [
     { kind: "pr.review", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc", state: "approved" },
     { kind: "pr.comment", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc" },
@@ -136,7 +136,7 @@ describe("Router.select actor filter", () => {
     "- on: pr.comment\n  step: owner-decision\n  when: { actor: owner }\n" +
       "- on: pr.comment\n  step: gate\n  when: { actor: any }\n",
   );
-  const router = new Router(actorFilteredTable, { owners: ["mohasarc"], builder: "factory-builder" });
+  const router = new Router(actorFilteredTable, { owners: ["mohasarc"], builder: "factory-builder", continuousIntegration: "present" });
 
   it("matches an Owner as the owner actor", () => {
     const decision = router.select({ kind: "pr.comment", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc" });
@@ -159,7 +159,7 @@ describe("Router.select actor filter", () => {
   it("never matches the owner actor against an event without an actor", () => {
     const ownerMergedTable = RouteTable.parse("- on: pr.merged\n  step: owner-decision\n  when: { actor: owner }\n");
 
-    const decision = new Router(ownerMergedTable, { owners: ["mohasarc"], builder: undefined }).select({
+    const decision = new Router(ownerMergedTable, { owners: ["mohasarc"], builder: undefined, continuousIntegration: "present" }).select({
       kind: "pr.merged",
       pullRequest: { branch: "factory/KUD-42", author: "mohasarc" },
     });
@@ -174,7 +174,7 @@ describe("Router.select pr.author filter", () => {
       "- on: pr.opened\n  step: owner-decision\n  when: { pr.author: owner }\n" +
       "- on: pr.opened\n  step: triage\n  when: { pr.author: any }\n",
   );
-  const router = new Router(authorFilteredTable, { owners: ["mohasarc"], builder: "Factory-Builder" });
+  const router = new Router(authorFilteredTable, { owners: ["mohasarc"], builder: "Factory-Builder", continuousIntegration: "present" });
 
   function openedBy(author: string): PullRequestOpenedEvent {
     return { kind: "pr.opened", pullRequest: { branch: "factory/KUD-42", author }, actor: author };
@@ -193,7 +193,7 @@ describe("Router.select pr.author filter", () => {
   });
 
   it("matches nobody as the builder author when no Builder login is configured", () => {
-    const decision = new Router(authorFilteredTable, { owners: [], builder: undefined }).select(openedBy("factory-builder"));
+    const decision = new Router(authorFilteredTable, { owners: [], builder: undefined, continuousIntegration: "present" }).select(openedBy("factory-builder"));
 
     assert.deepEqual(decision.steps, ["triage"]);
   });
@@ -201,7 +201,7 @@ describe("Router.select pr.author filter", () => {
   it("never matches the builder author against an event without a PR author", () => {
     const builderCommentTable = RouteTable.parse("- on: pr.comment\n  step: gate\n  when: { pr.author: builder }\n");
 
-    const decision = new Router(builderCommentTable, { owners: [], builder: "factory-builder" }).select({
+    const decision = new Router(builderCommentTable, { owners: [], builder: "factory-builder", continuousIntegration: "present" }).select({
       kind: "pr.comment",
       pullRequest: { branch: "factory/KUD-42" },
       actor: "factory-builder",

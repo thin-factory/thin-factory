@@ -94,7 +94,8 @@ export class FactoryCommandLine {
   }
 
   private static roleDirectoryOf(config: ProjectConfig): RoleDirectory {
-    return { owners: config.owners, builder: config.identities?.builder };
+    const continuousIntegration = config.ciWorkflows.length === 0 ? "absent" : "present";
+    return { owners: config.owners, builder: config.identities?.builder, continuousIntegration };
   }
 
   private static exitCodeOf(outcome: AgentRunOutcome): number {
