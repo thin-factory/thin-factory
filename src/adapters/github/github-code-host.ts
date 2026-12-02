@@ -160,10 +160,17 @@ export class GitHubCodeHost implements CodeHost {
       await this.git(transferDirectory, ["fetch", "--quiet", "--no-tags", this.pushUrl, ...fetchRefspecs], updating);
       await this.git(transferDirectory, [...GitHubCodeHost.HOOKLESS_CONFIG, "checkout", "--quiet", "-B", pullRequest.branch, pullRequest.headSha], updating);
       const mergeMessage = `Merge ${defaultBranch} into ${pullRequest.branch}`;
-      await this.git(transferDirectory, [...GitHubCodeHost.HOOKLESS_CONFIG, ...GitHubCodeHost.COMMITTER_CONFIG, "merge", "--quiet", "--no-edit", "-m", mergeMessage, defaultBranchReference], updating);
+      const merge = await this.runGit(transferDirectory, [...GitHubCodeHost.HOOKLESS_CONFIG, ...GitHubCodeHost.COMMITTER_CONFIG, "merge", "--quiet", "--no-edit", "-m", mergeMessage, defaultBranchReference]);
+      if (merge.exitCode !== GitHubCodeHost.SUCCESS_EXIT_CODE) return this.abortConflictingMerge(transferDirectory, merge, updating);
       await this.git(transferDirectory, [...GitHubCodeHost.HOOKLESS_CONFIG, "push", "--no-verify", this.pushUrl, `${branchReference}:${branchReference}`], updating);
       return "updated";
     });
+  }
+
+  private async abortConflictingMerge(transferDirectory: string, merge: ProcessOutcome, updating: string): Promise<UpdateFromMainOutcome> {
+    const abort = await this.runGit(transferDirectory, [...GitHubCodeHost.HOOKLESS_CONFIG, "merge", "--abort"]);
+    if (abort.exitCode !== GitHubCodeHost.SUCCESS_EXIT_CODE) throw new Error(`${updating} failed:\n${merge.stderr}`);
+    return "conflicts";
   }
 
   async updatePullRequest(pullRequestNumber: number, description: PullRequestDescription): Promise<void> {
