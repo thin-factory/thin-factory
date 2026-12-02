@@ -6,6 +6,8 @@ import { ProcessRunner } from "../../src/agent-run/process-runner.ts";
 import { GithubGateRoundReader } from "../../src/guards/github-gate-round-reader.ts";
 import { GithubGuardClient } from "../../src/guards/github-guard-client.ts";
 import { GithubPullRequestHeadReader, type PullRequestHead } from "../../src/guards/github-pull-request-head-reader.ts";
+import { LinearGuardClient } from "../../src/guards/linear-guard-client.ts";
+import { LinearIssueStatusReader } from "../../src/guards/linear-issue-status-reader.ts";
 import type { FactoryEvent } from "../../src/routing/factory-event.ts";
 import { GateStepRunner } from "../../src/step-run/gate-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../../src/step-run/step-runner.ts";
@@ -45,22 +47,42 @@ class StubPullRequestHeadReader extends GithubPullRequestHeadReader {
 
   private readonly hasGateResultAfterChecks: boolean;
 
-  constructor(head: { readonly unfinished?: readonly string[]; readonly hasGateResultAfterChecks?: boolean } = {}) {
+  private readonly branch: string;
+
+  constructor(head: { readonly unfinished?: readonly string[]; readonly hasGateResultAfterChecks?: boolean; readonly branch?: string } = {}) {
     super(UNREACHABLE_GITHUB_CLIENT);
     this.unfinished = head.unfinished ?? [];
     this.hasGateResultAfterChecks = head.hasGateResultAfterChecks ?? false;
+    this.branch = head.branch ?? "factory/KUD-42";
   }
 
   override read(pullRequestNumber: number, workflowNames: readonly string[]): Promise<PullRequestHead> {
     this.readPullRequests.push({ pullRequestNumber, workflowNames });
     const unfinishedWorkflows = workflowNames.filter((workflowName) => this.unfinished.includes(workflowName));
-    return Promise.resolve({ sha: CHECKED_HEAD_SHA, branch: "factory/KUD-42", unfinishedWorkflows, hasGateResultAfterChecks: this.hasGateResultAfterChecks });
+    return Promise.resolve({ sha: CHECKED_HEAD_SHA, branch: this.branch, unfinishedWorkflows, hasGateResultAfterChecks: this.hasGateResultAfterChecks });
+  }
+}
+
+class StubIssueStatusReader extends LinearIssueStatusReader {
+  readonly readIdentifiers: string[] = [];
+
+  private readonly status: string;
+
+  constructor(status = "In Review") {
+    super(new LinearGuardClient({ apiKey: "unused", fetchImplementation: () => Promise.reject(new Error("the test reads Linear through stubs")), factoryDirectory: FACTORY_DIRECTORY }));
+    this.status = status;
+  }
+
+  override statusOf(identifier: string): Promise<string> {
+    this.readIdentifiers.push(identifier);
+    return Promise.resolve(this.status);
   }
 }
 
 interface GateRunCollaborators {
   readonly gateRoundReader?: GithubGateRoundReader;
   readonly pullRequestHeadReader?: GithubPullRequestHeadReader;
+  readonly issueStatusReader?: LinearIssueStatusReader;
 }
 
 const CHECKS_COMPLETED: FactoryEvent = { kind: "checks.completed", pullRequest: { number: 57, branch: "factory/KUD-42" }, conclusion: "success" };
@@ -84,6 +106,7 @@ class GateRun {
       stepRunner: new StepRunner(new AgentRunner(new ProcessRunner())),
       gateRoundReader: collaborators.gateRoundReader ?? new StubGateRoundReader(0),
       pullRequestHeadReader: collaborators.pullRequestHeadReader ?? new StubPullRequestHeadReader(),
+      issueStatusReader: collaborators.issueStatusReader ?? new StubIssueStatusReader(),
     });
   }
 }
@@ -183,5 +206,31 @@ describe("GateStepRunner.run", () => {
 
     assert.deepEqual(outcome, { kind: "succeeded" });
     assert.match(await harnessStub.recordedInput(), /^Gate round: 1 of 3 \(normal\)$/m);
+  });
+
+  it("skips the PR while its Issue isn't In Review, as during a fix Build, without counting rounds or calling the agent", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const gateRoundReader = new StubGateRoundReader(0);
+    const issueStatusReader = new StubIssueStatusReader("Building");
+
+    const outcome = await GateRun.runnerOf({ gateRoundReader, issueStatusReader }).run(await GateRun.context(harnessStub, CHECKS_COMPLETED));
+
+    assert.deepEqual(outcome, { kind: "skipped", reason: "KUD-42 is Building, not In Review" });
+    assert.deepEqual(issueStatusReader.readIdentifiers, ["KUD-42"]);
+    assert.deepEqual(gateRoundReader.countedPullRequests, []);
+    await assert.rejects(harnessStub.recordedInput());
+  });
+
+  it("skips a dispatched PR whose head isn't a Factory branch, without reading an Issue", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const issueStatusReader = new StubIssueStatusReader();
+    const pullRequestHeadReader = new StubPullRequestHeadReader({ branch: "feature/x" });
+    const event: FactoryEvent = { kind: "dispatch", step: "gate", pullRequestNumber: 57 };
+
+    const outcome = await GateRun.runnerOf({ pullRequestHeadReader, issueStatusReader }).run(await GateRun.context(harnessStub, event));
+
+    assert.deepEqual(outcome, { kind: "skipped", reason: "feature/x is not a Factory branch" });
+    assert.deepEqual(issueStatusReader.readIdentifiers, []);
+    await assert.rejects(harnessStub.recordedInput());
   });
 });

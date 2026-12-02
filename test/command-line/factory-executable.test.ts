@@ -33,6 +33,8 @@ const CONFIG_WITH_TRACKER = "tracker: { provider: linear, team: KUD }\n";
 
 const CONFIG_WITH_CODE_HOST = "code_host: { provider: github, repository: mohasarc/sandbox }\n";
 
+const CONFIG_FOR_GATE = `${CONFIG_WITH_CODE_HOST}${CONFIG_WITH_TRACKER}`;
+
 const PULL_REQUEST_HEAD_SHA = "6dcbd2575d7d97bf08b14409965af613a8f808f8";
 
 const ONE_FAILED_GATE_ROUND = {
@@ -175,6 +177,20 @@ class GithubActionsRun {
   }
 }
 
+class GateProviders {
+  static environmentOf(githubAnswers: Readonly<Record<string, unknown>>, issueStatus = "In Review"): NodeJS.ProcessEnv {
+    const githubPreload = GithubApiPreload.environmentOf(githubAnswers);
+    const linearPreload = LinearApiPreload.environmentOf({ IssueStatus: { data: { issue: { identifier: "KUD-42", state: { name: issueStatus } } } } });
+    return {
+      ...githubPreload,
+      ...linearPreload,
+      NODE_OPTIONS: `${githubPreload.NODE_OPTIONS ?? ""} ${linearPreload.NODE_OPTIONS ?? ""}`,
+      GH_TOKEN: "reviewer-token",
+      LINEAR_API_KEY: "lin_api_key",
+    };
+  }
+}
+
 describe("bin/factory entry github", () => {
   it("logs the decision for a schedule and writes the Steps it selects to GITHUB_OUTPUT", async () => {
     const projectDirectory = await ConfiguredProject.withoutConfig();
@@ -251,7 +267,7 @@ describe("bin/factory entry github", () => {
 
   it("skips the Gate for a CI completion on a head the Gate already judged after its CI finished", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_CODE_HOST}ci_workflows: [CI]\n`);
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_FOR_GATE}ci_workflows: [CI]\n`);
     const workflowRunEventPath = fileURLToPath(new URL("../fixtures/github-events/workflow-run.json", import.meta.url));
     const githubAnswers = {
       ...ONE_FAILED_GATE_ROUND,
@@ -269,7 +285,7 @@ describe("bin/factory entry github", () => {
         GITHUB_EVENT_NAME: "workflow_run",
         GITHUB_EVENT_PATH: workflowRunEventPath,
         GITHUB_OUTPUT: await GithubActionsRun.outputFile(),
-        ...GithubApiPreload.environmentOf(githubAnswers),
+        ...GateProviders.environmentOf(githubAnswers),
       },
     });
 
@@ -462,11 +478,11 @@ describe("bin/factory run", () => {
 
   it("runs the Gate for the PR named by --pr, stating its round counted from GitHub in the agent's prompt", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_CODE_HOST);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_FOR_GATE);
 
     const outcome = await FactoryExecutable.run(["run", "gate", "--pr", "57"], {
       workingDirectory: projectDirectory,
-      environment: { PATH: harnessStub.searchPath(), GH_TOKEN: "reviewer-token", ...GithubApiPreload.environmentOf(ONE_FAILED_GATE_ROUND) },
+      environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(ONE_FAILED_GATE_ROUND) },
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
@@ -477,7 +493,7 @@ describe("bin/factory run", () => {
 
   it("waits without calling an agent while a CI workflow the Project lists hasn't finished on the PR head", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_CODE_HOST}ci_workflows: [CI, E2E]\n`);
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_FOR_GATE}ci_workflows: [CI, E2E]\n`);
     const githubAnswers = {
       ...ONE_FAILED_GATE_ROUND,
       [`/repos/mohasarc/sandbox/actions/runs?head_sha=${PULL_REQUEST_HEAD_SHA}&per_page=100&page=1`]: {
@@ -487,7 +503,7 @@ describe("bin/factory run", () => {
 
     const outcome = await FactoryExecutable.run(["run", "gate", "--pr", "57"], {
       workingDirectory: projectDirectory,
-      environment: { PATH: harnessStub.searchPath(), GH_TOKEN: "reviewer-token", ...GithubApiPreload.environmentOf(githubAnswers) },
+      environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(githubAnswers) },
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
@@ -495,7 +511,21 @@ describe("bin/factory run", () => {
     await assert.rejects(harnessStub.recordedInput());
   });
 
-  it("refuses to run the Gate without GH_TOKEN or code_host.repository, naming both, without calling an agent", async () => {
+  it("skips the Gate without counting rounds or calling an agent while the PR's Issue isn't In Review", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_FOR_GATE);
+
+    const outcome = await FactoryExecutable.run(["run", "gate", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(ONE_FAILED_GATE_ROUND, "Building") },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (gate) → gate\ngate: skipped, KUD-42 is Building, not In Review\n");
+    await assert.rejects(harnessStub.recordedInput());
+  });
+
+  it("refuses to run the Gate without GH_TOKEN, code_host.repository, LINEAR_API_KEY or tracker.team, naming each, without calling an agent", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withoutConfig();
 
@@ -505,7 +535,7 @@ describe("bin/factory run", () => {
     });
 
     assert.notEqual(outcome.exitCode, 0);
-    assert.match(outcome.stderr, /GH_TOKEN.*code_host\.repository/);
+    assert.match(outcome.stderr, /GH_TOKEN.*code_host\.repository.*LINEAR_API_KEY.*tracker\.team/);
     await assert.rejects(harnessStub.recordedInput());
   });
 
