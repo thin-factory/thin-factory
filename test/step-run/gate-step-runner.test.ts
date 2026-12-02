@@ -5,6 +5,7 @@ import { AgentRunner } from "../../src/agent-run/agent-runner.ts";
 import { ProcessRunner } from "../../src/agent-run/process-runner.ts";
 import { GithubGateRoundReader } from "../../src/guards/github-gate-round-reader.ts";
 import { GithubGuardClient } from "../../src/guards/github-guard-client.ts";
+import { GithubPullRequestHeadReader, type PullRequestHead } from "../../src/guards/github-pull-request-head-reader.ts";
 import type { FactoryEvent } from "../../src/routing/factory-event.ts";
 import { GateStepRunner } from "../../src/step-run/gate-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../../src/step-run/step-runner.ts";
@@ -35,9 +36,37 @@ class StubGateRoundReader extends GithubGateRoundReader {
   }
 }
 
+const CHECKED_HEAD_SHA = "6dcbd2575d7d97bf08b14409965af613a8f808f8";
+
+class StubPullRequestHeadReader extends GithubPullRequestHeadReader {
+  readonly readPullRequests: { readonly pullRequestNumber: number; readonly workflowNames: readonly string[] }[] = [];
+
+  private readonly unfinished: readonly string[];
+
+  constructor(unfinished: readonly string[] = []) {
+    super(UNREACHABLE_GITHUB_CLIENT);
+    this.unfinished = unfinished;
+  }
+
+  override read(pullRequestNumber: number, workflowNames: readonly string[]): Promise<PullRequestHead> {
+    this.readPullRequests.push({ pullRequestNumber, workflowNames });
+    const unfinishedWorkflows = workflowNames.filter((workflowName) => this.unfinished.includes(workflowName));
+    return Promise.resolve({ sha: CHECKED_HEAD_SHA, branch: "factory/KUD-42", unfinishedWorkflows });
+  }
+}
+
+interface GateRunCollaborators {
+  readonly gateRoundReader?: GithubGateRoundReader;
+  readonly pullRequestHeadReader?: GithubPullRequestHeadReader;
+}
+
+const CHECKS_COMPLETED: FactoryEvent = { kind: "checks.completed", pullRequest: { number: 57, branch: "factory/KUD-42" }, conclusion: "success" };
+
+const CONFIG_WITH_TWO_WORKFLOWS = "ci_workflows: [CI, E2E]\n";
+
 class GateRun {
-  static async context(harnessStub: HarnessStub, event: FactoryEvent): Promise<StepRunContext> {
-    const projectDirectory = await ConfiguredProject.withoutConfig();
+  static async context(harnessStub: HarnessStub, event: FactoryEvent, configText = ""): Promise<StepRunContext> {
+    const projectDirectory = await ConfiguredProject.withConfig(configText);
     return {
       event,
       projectDirectory,
@@ -47,8 +76,12 @@ class GateRun {
     };
   }
 
-  static runnerOf(gateRoundReader: GithubGateRoundReader): GateStepRunner {
-    return new GateStepRunner({ stepRunner: new StepRunner(new AgentRunner(new ProcessRunner())), gateRoundReader });
+  static runnerOf(collaborators: GateRunCollaborators): GateStepRunner {
+    return new GateStepRunner({
+      stepRunner: new StepRunner(new AgentRunner(new ProcessRunner())),
+      gateRoundReader: collaborators.gateRoundReader ?? new StubGateRoundReader(0),
+      pullRequestHeadReader: collaborators.pullRequestHeadReader ?? new StubPullRequestHeadReader(),
+    });
   }
 }
 
@@ -58,7 +91,7 @@ describe("GateStepRunner.run", () => {
     const gateRoundReader = new StubGateRoundReader(1);
     const event: FactoryEvent = { kind: "checks.completed", pullRequest: { number: 57, branch: "factory/KUD-42" }, conclusion: "success" };
 
-    const outcome = await GateRun.runnerOf(gateRoundReader).run(await GateRun.context(harnessStub, event));
+    const outcome = await GateRun.runnerOf({ gateRoundReader }).run(await GateRun.context(harnessStub, event));
 
     assert.deepEqual(outcome, { kind: "succeeded" });
     assert.deepEqual(gateRoundReader.countedPullRequests, [57]);
@@ -70,7 +103,7 @@ describe("GateStepRunner.run", () => {
     const harnessStub = await HarnessStub.install(0);
     const event: FactoryEvent = { kind: "pr.opened", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" };
 
-    await GateRun.runnerOf(new StubGateRoundReader(2)).run(await GateRun.context(harnessStub, event));
+    await GateRun.runnerOf({ gateRoundReader: new StubGateRoundReader(2) }).run(await GateRun.context(harnessStub, event));
 
     assert.match(await harnessStub.recordedInput(), /^Gate round: 3 of 3 \(final\)$/m);
   });
@@ -79,7 +112,7 @@ describe("GateStepRunner.run", () => {
     const harnessStub = await HarnessStub.install(0);
     const gateRoundReader = new StubGateRoundReader(3);
 
-    await GateRun.runnerOf(gateRoundReader).run(await GateRun.context(harnessStub, { kind: "dispatch", step: "gate", pullRequestNumber: 57 }));
+    await GateRun.runnerOf({ gateRoundReader }).run(await GateRun.context(harnessStub, { kind: "dispatch", step: "gate", pullRequestNumber: 57 }));
 
     assert.deepEqual(gateRoundReader.countedPullRequests, [57]);
     assert.match(await harnessStub.recordedInput(), /^Gate round: 4 of 3 \(exhausted\)$/m);
@@ -89,10 +122,32 @@ describe("GateStepRunner.run", () => {
     const harnessStub = await HarnessStub.install(0);
     const gateRoundReader = new StubGateRoundReader(0);
 
-    const outcome = await GateRun.runnerOf(gateRoundReader).run(await GateRun.context(harnessStub, { kind: "main.moved" }));
+    const outcome = await GateRun.runnerOf({ gateRoundReader }).run(await GateRun.context(harnessStub, { kind: "main.moved" }));
 
     assert.deepEqual(outcome, { kind: "succeeded" });
     assert.deepEqual(gateRoundReader.countedPullRequests, []);
     assert.doesNotMatch(await harnessStub.recordedInput(), /Gate round/);
+  });
+
+  it("waits without counting rounds or calling the agent while a listed CI workflow hasn't finished on the PR head", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const gateRoundReader = new StubGateRoundReader(0);
+    const pullRequestHeadReader = new StubPullRequestHeadReader(["E2E"]);
+
+    const outcome = await GateRun.runnerOf({ gateRoundReader, pullRequestHeadReader }).run(await GateRun.context(harnessStub, CHECKS_COMPLETED, CONFIG_WITH_TWO_WORKFLOWS));
+
+    assert.deepEqual(outcome, { kind: "waiting", reason: "CI not finished on 6dcbd25 (E2E)" });
+    assert.deepEqual(pullRequestHeadReader.readPullRequests, [{ pullRequestNumber: 57, workflowNames: ["CI", "E2E"] }]);
+    assert.deepEqual(gateRoundReader.countedPullRequests, []);
+    await assert.rejects(harnessStub.recordedInput());
+  });
+
+  it("judges the PR once every listed CI workflow finished on its head", async () => {
+    const harnessStub = await HarnessStub.install(0);
+
+    const outcome = await GateRun.runnerOf({ pullRequestHeadReader: new StubPullRequestHeadReader([]) }).run(await GateRun.context(harnessStub, CHECKS_COMPLETED, CONFIG_WITH_TWO_WORKFLOWS));
+
+    assert.deepEqual(outcome, { kind: "succeeded" });
+    assert.match(await harnessStub.recordedInput(), /^Gate round: 1 of 3 \(normal\)$/m);
   });
 });

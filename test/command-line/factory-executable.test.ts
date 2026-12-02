@@ -33,6 +33,8 @@ const CONFIG_WITH_TRACKER = "tracker: { provider: linear, team: KUD }\n";
 
 const CONFIG_WITH_CODE_HOST = "code_host: { provider: github, repository: mohasarc/sandbox }\n";
 
+const PULL_REQUEST_HEAD_SHA = "6dcbd2575d7d97bf08b14409965af613a8f808f8";
+
 const ONE_FAILED_GATE_ROUND = {
   "/repos/mohasarc/sandbox/pulls/57/commits?per_page=100&page=1": [{ sha: "1111111111111111111111111111111111111111" }],
   "/repos/mohasarc/sandbox/commits/1111111111111111111111111111111111111111/statuses?per_page=100": [{ context: "factory/gate", state: "failure" }],
@@ -440,6 +442,26 @@ describe("bin/factory run", () => {
     assert.equal(outcome.stdout, "event dispatch (gate) → gate\n");
     assert.match(await harnessStub.recordedInput(), /^- pullRequestNumber: 57$/m);
     assert.match(await harnessStub.recordedInput(), /^Gate round: 2 of 3 \(normal\)$/m);
+  });
+
+  it("waits without calling an agent while a CI workflow the Project lists hasn't finished on the PR head", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_CODE_HOST}ci_workflows: [CI, E2E]\n`);
+    const githubAnswers = {
+      ...ONE_FAILED_GATE_ROUND,
+      [`/repos/mohasarc/sandbox/actions/runs?head_sha=${PULL_REQUEST_HEAD_SHA}&per_page=100&page=1`]: {
+        workflow_runs: [{ id: 1, name: "CI", status: "completed", conclusion: "success", created_at: "2026-12-02T09:00:00Z", updated_at: "2026-12-02T09:05:00Z" }],
+      },
+    };
+
+    const outcome = await FactoryExecutable.run(["run", "gate", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), GH_TOKEN: "reviewer-token", ...GithubApiPreload.environmentOf(githubAnswers) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (gate) → gate\ngate: waiting, CI not finished on 6dcbd25 (E2E)\n");
+    await assert.rejects(harnessStub.recordedInput());
   });
 
   it("refuses to run the Gate without GH_TOKEN or code_host.repository, naming both, without calling an agent", async () => {
