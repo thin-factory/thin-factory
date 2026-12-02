@@ -176,6 +176,36 @@ describe("bin/factory entry github", () => {
     assert.equal(await readFile(outputFile, "utf8"), "steps=[]\n");
   });
 
+  it("runs its matrix Step for the event it routes, stating that event, under routes without a dispatch row", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig("routes:\n  - on: schedule\n    step: triage\n    when: { schedule: triage }\n");
+
+    const outcome = await FactoryExecutable.run(["entry", "github", "--run", "triage"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), GITHUB_EVENT_NAME: "schedule", GITHUB_EVENT_PATH: GithubActionsRun.SCHEDULE_EVENT_PATH, GITHUB_OUTPUT: await GithubActionsRun.outputFile() },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event schedule (triage) → triage\n");
+    assert.match(await harnessStub.recordedInput(), /^Factory Event:\n- kind: schedule\n- schedule: triage$/m);
+  });
+
+  it("runs nothing when the event it routes doesn't select its matrix Step", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withoutConfig();
+    const buildScheduleEventPath = path.join(projectDirectory, "build-schedule.json");
+    await writeFile(buildScheduleEventPath, JSON.stringify({ schedule: "0 * * * *" }));
+
+    const outcome = await FactoryExecutable.run(["entry", "github", "--run", "triage"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), GITHUB_EVENT_NAME: "schedule", GITHUB_EVENT_PATH: buildScheduleEventPath, GITHUB_OUTPUT: await GithubActionsRun.outputFile() },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event schedule (build) → build\n");
+    await assert.rejects(harnessStub.recordedInput());
+  });
+
   it("refuses to run outside GitHub Actions, naming the variable it lacks", async () => {
     const projectDirectory = await ConfiguredProject.withoutConfig();
 
