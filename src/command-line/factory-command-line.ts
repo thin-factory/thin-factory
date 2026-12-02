@@ -174,7 +174,8 @@ export class FactoryCommandLine {
   }
 
   private static buildStepRunnerOf(stepRunner: StepRunner, context: StepRunContext, command: Command): BuildStepRunner {
-    const apiKey = context.environment[FactoryCommandLine.LINEAR_API_KEY_VARIABLE];
+    const apiKeyValue = context.environment[FactoryCommandLine.LINEAR_API_KEY_VARIABLE];
+    const apiKey = apiKeyValue === "" ? undefined : apiKeyValue;
     const team = context.config.tracker?.team;
     const isBuildConfigured = apiKey !== undefined && team !== undefined;
     if (!isBuildConfigured) {
