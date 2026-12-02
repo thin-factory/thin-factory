@@ -18,6 +18,7 @@ const IN_REVIEW_ISSUE: Issue = {
   priority: "high",
   rank: 1,
   held: false,
+  needsOwner: false,
   blockers: [],
 };
 

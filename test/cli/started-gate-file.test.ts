@@ -16,6 +16,7 @@ const STARTED_GATE: StartedGate = {
     priority: "high",
     rank: 1,
     held: false,
+    needsOwner: false,
     blockers: [],
   },
   pullRequestNumber: 7,

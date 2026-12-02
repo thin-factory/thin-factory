@@ -32,6 +32,7 @@ const READY_ISSUE: Issue = {
   priority: "medium",
   rank: 1,
   held: false,
+  needsOwner: false,
   blockers: [],
 };
 

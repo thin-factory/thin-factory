@@ -11,6 +11,7 @@ export class IssueSchema {
     priority: z.enum(ISSUE_PRIORITIES),
     rank: z.number(),
     held: z.boolean(),
+    needsOwner: z.boolean(),
     blockers: z.array(z.object({ id: z.string().min(1), status: z.enum(ISSUE_STATUSES) })),
   });
 }

@@ -19,6 +19,7 @@ const IN_REVIEW_ISSUE: Issue = {
   priority: "high",
   rank: 1,
   held: false,
+  needsOwner: false,
   blockers: [],
 };
 const DECIDED_AT = new Date("2026-12-02T12:00:00.000Z");

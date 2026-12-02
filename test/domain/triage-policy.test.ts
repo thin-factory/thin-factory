@@ -13,6 +13,7 @@ const BACKLOG_ISSUE: Issue = {
   priority: "none",
   rank: 4,
   held: false,
+  needsOwner: false,
   blockers: [],
 };
 

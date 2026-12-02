@@ -54,7 +54,7 @@ class MainLoop {
   }
 
   static readyIssue(identifier: string, rank: number): Issue {
-    return { id: `id-${identifier}`, identifier, title: `Title of ${identifier}`, description: "Details.", status: "Ready", priority: "medium", rank, held: false, blockers: [] };
+    return { id: `id-${identifier}`, identifier, title: `Title of ${identifier}`, description: "Details.", status: "Ready", priority: "medium", rank, held: false, needsOwner: false, blockers: [] };
   }
 
   async startBuild(): Promise<BuildStartOutcome> {

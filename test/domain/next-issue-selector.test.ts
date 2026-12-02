@@ -13,6 +13,7 @@ function readyIssue(identifier: string, priority: IssuePriority, rank: number): 
     priority,
     rank,
     held: false,
+    needsOwner: false,
     blockers: [],
   };
 }
