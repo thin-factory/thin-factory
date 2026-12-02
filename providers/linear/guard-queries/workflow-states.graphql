@@ -1,0 +1,7 @@
+query WorkflowStates($team: String!, $name: String!) {
+  workflowStates(filter: { team: { key: { eq: $team } }, name: { eq: $name } }) {
+    nodes {
+      id
+    }
+  }
+}
