@@ -17,6 +17,7 @@ export type GateIgnoredReason =
   | "owner-pull-request"
   | "fork-pull-request"
   | "pull-request-closed"
+  | "issue-not-in-review"
   | "checks-pending";
 
 export type GateStartOutcome =
@@ -54,6 +55,7 @@ export class GateStep {
     const identifier = FactoryBranch.issueIdentifier(pullRequest.branch);
     if (identifier === undefined) return GateStep.ignored("owner-pull-request");
     const issue = await this.issueOf(identifier, pullRequest);
+    if (issue.status !== "In Review") return GateStep.ignored("issue-not-in-review");
     const { headSha } = pullRequest;
     const checks = await this.readChecks(headSha);
     if (checks.state === "pending") return GateStep.ignored("checks-pending");
