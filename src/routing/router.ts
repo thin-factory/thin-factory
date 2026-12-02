@@ -1,5 +1,5 @@
 import type { FactoryEvent, StepName } from "./factory-event.ts";
-import type { ActorRole, Route, RouteTable } from "./route-table.ts";
+import type { ActorRole, AuthorRole, Route, RouteTable } from "./route-table.ts";
 
 export class RoutingDecision {
   private static readonly NO_ROUTE = "no route";
@@ -74,14 +74,27 @@ export class Router {
     const scheduleMatches = route.when.schedule === undefined || (event.kind === "schedule" && route.when.schedule === event.schedule);
     const stepMatches = route.when.step === undefined || (event.kind === "dispatch" && route.when.step === event.step);
     const branchMatches = route.when.pullRequestBranch === undefined || Router.branchMatches(route.when.pullRequestBranch, event);
+    const authorMatches = route.when.pullRequestAuthor === undefined || this.authorMatches(route.when.pullRequestAuthor, event);
     const actorMatches = route.when.actor === undefined || this.actorMatches(route.when.actor, event);
-    return isSameKind && scheduleMatches && stepMatches && branchMatches && actorMatches;
+    return isSameKind && scheduleMatches && stepMatches && branchMatches && authorMatches && actorMatches;
+  }
+
+  private authorMatches(authorRole: AuthorRole, event: FactoryEvent): boolean {
+    if (authorRole === "any") return true;
+    if (!("pullRequest" in event && "author" in event.pullRequest)) return false;
+    const author = event.pullRequest.author;
+    if (authorRole === "owner") return this.isOwner(author);
+    return this.isBuilder(author);
   }
 
   private actorMatches(actorRole: ActorRole, event: FactoryEvent): boolean {
     if (actorRole === "any") return true;
     if (!("actor" in event)) return false;
     return this.isOwner(event.actor);
+  }
+
+  private isBuilder(login: string): boolean {
+    return this.roles.builder !== undefined && Router.isSameLogin(this.roles.builder, login);
   }
 
   private isOwner(login: string): boolean {

@@ -263,6 +263,14 @@
               "pr.branch": {
                 "type": "string"
               },
+              "pr.author": {
+                "type": "string",
+                "enum": [
+                  "builder",
+                  "owner",
+                  "any"
+                ]
+              },
               "actor": {
                 "type": "string",
                 "enum": [

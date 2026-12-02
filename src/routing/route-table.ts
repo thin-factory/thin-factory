@@ -3,6 +3,10 @@ import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import { FACTORY_EVENT_KINDS, STEP_NAMES, type FactoryEventKind, type StepName } from "./factory-event.ts";
 
+const AUTHOR_ROLES = ["builder", "owner", "any"] as const;
+
+export type AuthorRole = (typeof AUTHOR_ROLES)[number];
+
 const ACTOR_ROLES = ["owner", "any"] as const;
 
 export type ActorRole = (typeof ACTOR_ROLES)[number];
@@ -11,6 +15,7 @@ export interface RouteFilters {
   readonly schedule?: string;
   readonly step?: StepName;
   readonly pullRequestBranch?: string;
+  readonly pullRequestAuthor?: AuthorRole;
   readonly actor?: ActorRole;
 }
 
@@ -27,6 +32,7 @@ export class RouteTable {
     schedule: z.string().exactOptional(),
     step: z.enum(STEP_NAMES).exactOptional(),
     "pr.branch": z.string().exactOptional(),
+    "pr.author": z.enum(AUTHOR_ROLES).exactOptional(),
     actor: z.enum(ACTOR_ROLES).exactOptional(),
   });
 
@@ -53,8 +59,9 @@ export class RouteTable {
   }
 
   private static filtersOf(when: z.output<typeof RouteTable.FILTER_KEYS_SCHEMA>): RouteFilters {
-    const { "pr.branch": pullRequestBranch, ...sameNamedFilters } = when;
-    if (pullRequestBranch === undefined) return sameNamedFilters;
-    return { ...sameNamedFilters, pullRequestBranch };
+    const { "pr.branch": pullRequestBranch, "pr.author": pullRequestAuthor, ...sameNamedFilters } = when;
+    const branchFilter = pullRequestBranch === undefined ? {} : { pullRequestBranch };
+    const authorFilter = pullRequestAuthor === undefined ? {} : { pullRequestAuthor };
+    return { ...sameNamedFilters, ...branchFilter, ...authorFilter };
   }
 }
