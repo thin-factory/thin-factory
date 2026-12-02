@@ -22,13 +22,24 @@ interface FinishOptions extends HandoffOptions {
   readonly agentJobResult: AgentJobResult;
 }
 
-interface GateStartOptions {
-  readonly pullRequest: number;
+interface StartedGateOptions {
   readonly startedGate: string;
 }
 
+interface GateStartOptions extends StartedGateOptions {
+  readonly pullRequest: number;
+}
+
+interface GateHandoffOptions extends StartedGateOptions {
+  readonly handoff: string;
+}
+
+interface GateAgentOptions extends GateHandoffOptions {
+  readonly pullRequestCheckout: string;
+}
+
 type BuildCompositionRoot = Pick<CompositionRoot, "buildStep" | "buildAgent" | "buildHandoff">;
-type GateCompositionRoot = Pick<CompositionRoot, "gateStep">;
+type GateCompositionRoot = Pick<CompositionRoot, "gateStep" | "reviewabilityAgent" | "gateHandoff">;
 
 export class FactoryProgram {
   private static readonly STARTED_BUILD_OPTION = "--started-build <path>";
@@ -54,6 +65,18 @@ export class FactoryProgram {
         const outcome = await (await compositionRoot.gateStep()).start(options.pullRequest);
         if (outcome.kind === "started") await StartedGateFile.write(options.startedGate, outcome.startedGate);
         FactoryProgram.write(program, FactoryProgram.describeGateStart(options.pullRequest, outcome));
+      });
+    gate
+      .command("agent")
+      .description("Run the Reviewability Check from the default-branch Project on the started Gate and hand off its result. Needs only the Harness credential.")
+      .requiredOption(FactoryProgram.STARTED_GATE_OPTION, "started Gate recorded by gate start")
+      .requiredOption("--pull-request-checkout <directory>", "checkout of the PR head, apart from the default-branch Project directory")
+      .requiredOption(FactoryProgram.HANDOFF_OPTION, "directory to write the Reviewability result to")
+      .action(async (options: GateAgentOptions) => {
+        const startedGate = await StartedGateFile.read(options.startedGate);
+        const result = await (await compositionRoot.reviewabilityAgent(options.pullRequestCheckout)).run(startedGate);
+        await compositionRoot.gateHandoff(options.handoff).write(result);
+        FactoryProgram.write(program, `Handed off the Reviewability Check of ${startedGate.issue.identifier}: ${result.verdict}`);
       });
   }
 
