@@ -3,6 +3,7 @@ import type { Issue } from "../domain/issue.ts";
 import { RunComment } from "../domain/run-comment.ts";
 import type { RunRecord, RunResult } from "../domain/run-record.ts";
 import type { CheckSummary, PullRequest } from "../ports/code-host.ts";
+import type { ReviewabilityResult } from "./reviewability-result.ts";
 import type { StepEnvironment, StepPorts } from "./step.ts";
 
 export interface StartedGate {
@@ -24,6 +25,10 @@ export type GateStartOutcome =
   | { readonly kind: "ignored"; readonly reason: GateIgnoredReason }
   | { readonly kind: "failed"; readonly issue: Issue; readonly report: string }
   | { readonly kind: "started"; readonly startedGate: StartedGate };
+
+export type GateFinishOutcome =
+  | { readonly kind: "passed"; readonly issue: Issue }
+  | { readonly kind: "failed"; readonly issue: Issue; readonly report: string };
 
 export interface GateEnvironment extends StepEnvironment {
   readonly ciWorkflow?: string;
@@ -64,6 +69,17 @@ export class GateStep {
       return { kind: "failed", issue, report: checks.summary };
     }
     return { kind: "started", startedGate: { issue, pullRequestNumber, headSha, pullRequestBody: pullRequest.body, startedAt } };
+  }
+
+  async finish(startedGate: StartedGate, result: ReviewabilityResult): Promise<GateFinishOutcome> {
+    const { issue, pullRequestNumber, headSha, startedAt } = startedGate;
+    if (result.verdict === "fail") {
+      await this.recordFailure(issue, { pullRequestNumber, headSha, report: result.report, startedAt });
+      return { kind: "failed", issue, report: result.report };
+    }
+    const detail = `The Gate passed for PR #${String(pullRequestNumber)} at ${headSha}.`;
+    await this.ports.tracker.comment(issue.id, RunComment.format(this.runRecord("succeeded", startedAt, headSha), detail));
+    return { kind: "passed", issue };
   }
 
   private async recordFailure(issue: Issue, failure: GateFailure): Promise<void> {
