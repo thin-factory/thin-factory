@@ -1,13 +1,17 @@
 import { HarnessInvocation, type HarnessSelection } from "./harness-invocation.ts";
 import type { ProcessOutcome, ProcessRunner } from "./process-runner.ts";
 
-export type AgentRunOutcome = { readonly kind: "succeeded" } | { readonly kind: "failed"; readonly exitCode: number };
+export type AgentRunOutcome =
+  | { readonly kind: "succeeded" }
+  | { readonly kind: "failed"; readonly exitCode: number }
+  | { readonly kind: "timed-out" };
 
 export interface AgentRequest {
   readonly selection: HarnessSelection;
   readonly prompt: string;
   readonly projectDirectory: string;
   readonly environment: NodeJS.ProcessEnv;
+  readonly timeoutMinutes: number;
 }
 
 export class AgentRunner {
@@ -32,6 +36,8 @@ export class AgentRunner {
 
   private static readonly SUCCESS_EXIT_CODE = 0;
 
+  private static readonly MILLISECONDS_PER_MINUTE = 60_000;
+
   private readonly processRunner: ProcessRunner;
 
   constructor(processRunner: ProcessRunner) {
@@ -40,7 +46,11 @@ export class AgentRunner {
 
   async run(request: AgentRequest): Promise<AgentRunOutcome> {
     const invocation = HarnessInvocation.for(request.selection, request.prompt, request.projectDirectory);
-    const processOutcome = await this.processRunner.run({ ...invocation, environment: AgentRunner.passedEnvironment(request.environment) });
+    const processOutcome = await this.processRunner.run({
+      ...invocation,
+      environment: AgentRunner.passedEnvironment(request.environment),
+      timeoutMilliseconds: request.timeoutMinutes * AgentRunner.MILLISECONDS_PER_MINUTE,
+    });
     return AgentRunner.outcomeOf(processOutcome);
   }
 
@@ -54,6 +64,7 @@ export class AgentRunner {
   }
 
   private static outcomeOf(processOutcome: ProcessOutcome): AgentRunOutcome {
+    if (processOutcome.timedOut) return { kind: "timed-out" };
     if (processOutcome.exitCode === AgentRunner.SUCCESS_EXIT_CODE) return { kind: "succeeded" };
     return { kind: "failed", exitCode: processOutcome.exitCode };
   }
