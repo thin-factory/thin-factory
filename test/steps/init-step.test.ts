@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -61,6 +61,23 @@ describe("InitStep.run", () => {
 
     const outcome = await step.run(INIT_OPTIONS);
 
+    assert.deepEqual(outcome.createdStatuses, ["Idea", "Building"]);
+    assert.deepEqual(outcome.createdLabels, ["self-healing"]);
+  });
+
+  it("keeps an existing Project Config and guidance, and still creates the Statuses and labels the Tracker lacks", async () => {
+    const { projectDirectory, step } = await InitScenarios.create();
+    const existingConfig = '{ "tracker": "the Owner\'s own" }\n';
+    const existingGuidance = "Prefer small PRs.\n";
+    await mkdir(path.join(projectDirectory, ".factory"));
+    await writeFile(path.join(projectDirectory, ProjectConfigLoader.CONFIG_PATH), existingConfig);
+    await writeFile(path.join(projectDirectory, ProjectConfigLoader.GUIDANCE_PATH), existingGuidance);
+
+    const outcome = await step.run(INIT_OPTIONS);
+
+    assert.equal(outcome.configWritten, false);
+    assert.equal(await readFile(path.join(projectDirectory, ProjectConfigLoader.CONFIG_PATH), "utf8"), existingConfig);
+    assert.equal(await readFile(path.join(projectDirectory, ProjectConfigLoader.GUIDANCE_PATH), "utf8"), existingGuidance);
     assert.deepEqual(outcome.createdStatuses, ["Idea", "Building"]);
     assert.deepEqual(outcome.createdLabels, ["self-healing"]);
   });
