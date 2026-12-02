@@ -89,7 +89,7 @@ describe("bin/factory route", () => {
   it("prints the Owner Decision for an Owner's comment on a Factory PR", async () => {
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_OWNER);
 
-    const outcome = await FactoryExecutable.run(["route", "pr.comment", "--branch", "factory/KUD-42", "--actor", "mohasarc"], {
+    const outcome = await FactoryExecutable.run(["route", "pr.comment", "--pr", "57", "--branch", "factory/KUD-42", "--actor", "mohasarc"], {
       workingDirectory: projectDirectory,
       environment: process.env,
     });
@@ -101,7 +101,7 @@ describe("bin/factory route", () => {
   it("prints no route for an Owner's comment on another PR", async () => {
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_OWNER);
 
-    const outcome = await FactoryExecutable.run(["route", "pr.comment", "--branch", "feature/x", "--actor", "mohasarc"], {
+    const outcome = await FactoryExecutable.run(["route", "pr.comment", "--pr", "58", "--branch", "feature/x", "--actor", "mohasarc"], {
       workingDirectory: projectDirectory,
       environment: process.env,
     });

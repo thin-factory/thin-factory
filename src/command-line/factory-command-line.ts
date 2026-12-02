@@ -78,7 +78,7 @@ export class FactoryCommandLine {
       .addArgument(new Argument("<event>", "Factory Event kind").choices(FACTORY_EVENT_KINDS))
       .option("--schedule <name>", "the schedule that fired (schedule)")
       .addOption(new Option("--step <step>", "the Step asked for (dispatch)").choices(STEP_NAMES))
-      .option("--pr <number>", "the PR number (pr.opened, checks.completed)", (value) => FactoryCommandLine.pullRequestNumberOf(value))
+      .option("--pr <number>", "the PR number (pr.*, checks.completed)", (value) => FactoryCommandLine.pullRequestNumberOf(value))
       .option("--branch <branch>", "the PR head branch (pr.*, checks.completed)")
       .option("--author <login>", "the PR author (pr.opened, pr.merged)")
       .option("--actor <login>", "who acted (pr.opened, pr.review, pr.comment, pr.closed)")

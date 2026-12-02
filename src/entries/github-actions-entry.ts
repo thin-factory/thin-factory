@@ -76,7 +76,7 @@ export class GithubActionsEntry {
   private static readonly PULL_REQUEST_REVIEW_PAYLOAD_SCHEMA = z.object({
     action: z.literal("submitted"),
     review: z.object({ state: z.string() }),
-    pull_request: z.object({ head: GithubActionsEntry.PULL_REQUEST_HEAD_SCHEMA }),
+    pull_request: z.object({ number: z.number(), head: GithubActionsEntry.PULL_REQUEST_HEAD_SCHEMA }),
     repository: GithubActionsEntry.REPOSITORY_SCHEMA,
     sender: GithubActionsEntry.SENDER_SCHEMA,
   });
@@ -182,7 +182,7 @@ export class GithubActionsEntry {
     if (!isPullRequest) return undefined;
     const pullRequestHead = await this.pullRequestLookup.find(issue.number);
     if (!GithubActionsEntry.isFromRepository(pullRequestHead.repository ?? undefined, repository.full_name)) return undefined;
-    return { kind: "pr.comment", pullRequest: { branch: pullRequestHead.branch }, actor: sender.login };
+    return { kind: "pr.comment", pullRequest: { number: issue.number, branch: pullRequestHead.branch }, actor: sender.login };
   }
 
   private static checksCompletedEventOf(payload: unknown): ChecksCompletedEvent | undefined {
@@ -226,8 +226,9 @@ export class GithubActionsEntry {
       return { kind: "pr.opened", pullRequest: { number: pullRequest.number, branch, author }, actor: sender.login };
     }
     if (action !== "closed") return undefined;
-    if (pullRequest.merged === true) return { kind: "pr.merged", pullRequest: { branch, author } };
-    return { kind: "pr.closed", pullRequest: { branch }, actor: sender.login };
+    const { number } = pullRequest;
+    if (pullRequest.merged === true) return { kind: "pr.merged", pullRequest: { number, branch, author } };
+    return { kind: "pr.closed", pullRequest: { number, branch }, actor: sender.login };
   }
 
   private static isFromRepository(headRepositoryName: string | undefined, repositoryName: string): boolean {
@@ -239,6 +240,6 @@ export class GithubActionsEntry {
     if (!parsed.success) return undefined;
     const { review, pull_request: pullRequest, repository, sender } = parsed.data;
     if (!GithubActionsEntry.isFromRepository(pullRequest.head.repo?.full_name, repository.full_name)) return undefined;
-    return { kind: "pr.review", pullRequest: { branch: pullRequest.head.ref }, actor: sender.login, state: review.state };
+    return { kind: "pr.review", pullRequest: { number: pullRequest.number, branch: pullRequest.head.ref }, actor: sender.login, state: review.state };
   }
 }

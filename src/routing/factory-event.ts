@@ -42,6 +42,8 @@ export interface AuthoredPullRequestFacts extends PullRequestFacts {
 
 export interface OpenedPullRequestFacts extends NumberedPullRequestFacts, AuthoredPullRequestFacts {}
 
+export interface MergedPullRequestFacts extends NumberedPullRequestFacts, AuthoredPullRequestFacts {}
+
 export interface PullRequestOpenedEvent {
   readonly kind: "pr.opened";
   readonly pullRequest: OpenedPullRequestFacts;
@@ -50,26 +52,26 @@ export interface PullRequestOpenedEvent {
 
 export interface PullRequestReviewEvent {
   readonly kind: "pr.review";
-  readonly pullRequest: PullRequestFacts;
+  readonly pullRequest: NumberedPullRequestFacts;
   readonly actor: string;
   readonly state: string;
 }
 
 export interface PullRequestCommentEvent {
   readonly kind: "pr.comment";
-  readonly pullRequest: PullRequestFacts;
+  readonly pullRequest: NumberedPullRequestFacts;
   readonly actor: string;
 }
 
 export interface PullRequestClosedEvent {
   readonly kind: "pr.closed";
-  readonly pullRequest: PullRequestFacts;
+  readonly pullRequest: NumberedPullRequestFacts;
   readonly actor: string;
 }
 
 export interface PullRequestMergedEvent {
   readonly kind: "pr.merged";
-  readonly pullRequest: AuthoredPullRequestFacts;
+  readonly pullRequest: MergedPullRequestFacts;
 }
 
 export interface ChecksCompletedEvent {

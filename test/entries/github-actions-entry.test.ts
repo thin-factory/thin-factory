@@ -145,20 +145,20 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request", () => {
     assert.deepEqual(pushed, { kind: "pr.opened", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" });
   });
 
-  it("converts a merged PR to pr.merged with its branch and author", async () => {
+  it("converts a merged PR to pr.merged with its number, branch and author", async () => {
     const entry = await DefaultEntry.create();
 
     const event = await entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "closed", merged: true, sender: "mohasarc" }));
 
-    assert.deepEqual(event, { kind: "pr.merged", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" } });
+    assert.deepEqual(event, { kind: "pr.merged", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" } });
   });
 
-  it("converts a PR closed without merging to pr.closed with who closed it", async () => {
+  it("converts a PR closed without merging to pr.closed with its number and who closed it", async () => {
     const entry = await DefaultEntry.create();
 
     const event = await entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "closed", sender: "mohasarc" }));
 
-    assert.deepEqual(event, { kind: "pr.closed", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc" });
+    assert.deepEqual(event, { kind: "pr.closed", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "mohasarc" });
   });
 
   it("converts no event for a PR action the Router has no kind for", async () => {
@@ -189,12 +189,12 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request", () => {
 });
 
 describe("GithubActionsEntry.toFactoryEvent for pull_request_review", () => {
-  it("converts a submitted review to pr.review with its branch, reviewer and state", async () => {
+  it("converts a submitted review to pr.review with its PR number, branch, reviewer and state", async () => {
     const entry = await DefaultEntry.create();
 
     const event = await entry.toFactoryEvent(await GithubEventFixture.read("pull_request_review", "pull-request-review.json"));
 
-    assert.deepEqual(event, { kind: "pr.review", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc", state: "changes_requested" });
+    assert.deepEqual(event, { kind: "pr.review", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "mohasarc", state: "changes_requested" });
   });
 
   it("converts no event for a dismissed review", async () => {
@@ -229,13 +229,13 @@ class IssueCommentEventFixture {
 }
 
 describe("GithubActionsEntry.toFactoryEvent for issue_comment", () => {
-  it("converts a comment on a PR to pr.comment with the branch it looks up once and the commenter", async () => {
+  it("converts a comment on a PR to pr.comment with its number, the branch it looks up once and the commenter", async () => {
     const pullRequestLookup = new RecordingPullRequestLookup();
     const entry = new GithubActionsEntry(await ConfiguredProject.validConfigOf(await ConfiguredProject.withoutConfig()), pullRequestLookup);
 
     const event = await entry.toFactoryEvent(await GithubEventFixture.read("issue_comment", "issue-comment.json"));
 
-    assert.deepEqual(event, { kind: "pr.comment", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc" });
+    assert.deepEqual(event, { kind: "pr.comment", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "mohasarc" });
     assert.deepEqual(pullRequestLookup.lookedUpNumbers, [57]);
   });
 

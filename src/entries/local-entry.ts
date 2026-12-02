@@ -52,12 +52,17 @@ export class LocalEntry {
           actor: this.required("actor"),
         };
       case "pr.review":
-        return { kind, pullRequest: { branch: this.required("branch") }, actor: this.required("actor"), state: this.required("state") };
+        return {
+          kind,
+          pullRequest: { number: this.requiredPullRequestNumber(), branch: this.required("branch") },
+          actor: this.required("actor"),
+          state: this.required("state"),
+        };
       case "pr.comment":
       case "pr.closed":
-        return { kind, pullRequest: { branch: this.required("branch") }, actor: this.required("actor") };
+        return { kind, pullRequest: { number: this.requiredPullRequestNumber(), branch: this.required("branch") }, actor: this.required("actor") };
       case "pr.merged":
-        return { kind, pullRequest: { branch: this.required("branch"), author: this.required("author") } };
+        return { kind, pullRequest: { number: this.requiredPullRequestNumber(), branch: this.required("branch"), author: this.required("author") } };
       case "checks.completed":
         return { kind, pullRequest: { number: this.requiredPullRequestNumber(), branch: this.required("branch") }, conclusion: this.required("conclusion") };
       case "main.moved":
