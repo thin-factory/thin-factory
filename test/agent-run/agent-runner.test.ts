@@ -55,6 +55,16 @@ describe("AgentRunner.run environment", () => {
     assert.ok(["PATH", "HOME", "LINEAR_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"].every((name) => variableNames.includes(name)), variableNames.join(", "));
     assert.ok(!variableNames.includes("FACTORY_UNLISTED_SECRET"), variableNames.join(", "));
   });
+
+  it("passes the agent the Codex credentials", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const environment = { CODEX_API_KEY: "codex-key", OPENAI_API_KEY: "openai-key" };
+
+    await new AgentRunner(new ProcessRunner()).run(AgentRequests.triage(harnessStub, environment));
+
+    const variableNames = await harnessStub.recordedVariableNames();
+    assert.ok(["CODEX_API_KEY", "OPENAI_API_KEY"].every((name) => variableNames.includes(name)), variableNames.join(", "));
+  });
 });
 
 describe("AgentRunner.run timeout", () => {
