@@ -13,6 +13,8 @@ export class RunComment {
     endedAt: z.string(),
     runLink: z.string().exactOptional(),
     from: z.enum(BUILD_ORIGINS).exactOptional(),
+    headSha: z.string().exactOptional(),
+    report: z.string().exactOptional(),
   });
 
   static format(record: RunRecord, detail?: string): string {

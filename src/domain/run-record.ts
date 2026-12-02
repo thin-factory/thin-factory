@@ -14,6 +14,8 @@ export interface RunRecord {
   readonly endedAt: string;
   readonly runLink?: string;
   readonly from?: BuildOrigin;
+  readonly headSha?: string;
+  readonly report?: string;
 }
 
 export interface IssueRunRecord extends RunRecord {
