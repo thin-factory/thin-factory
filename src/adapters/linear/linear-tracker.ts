@@ -33,10 +33,15 @@ interface RunCommentPage {
   readonly pageInfo: { readonly hasNextPage: boolean; readonly endCursor: string | null };
 }
 
+interface CommentIssueFilter {
+  readonly team: { readonly key: { readonly eq: string } };
+  readonly id?: { readonly eq: string };
+}
+
 interface CommentFilter {
-  readonly createdAt: { readonly gte: string };
+  readonly createdAt?: { readonly gte: string };
   readonly body: { readonly contains: string };
-  readonly issue: { readonly team: { readonly key: { readonly eq: string } } };
+  readonly issue: CommentIssueFilter;
 }
 
 export class MissingTrackerSetupError extends Error {
@@ -214,11 +219,11 @@ export class LinearTracker implements Tracker {
   }
 
   private runCommentFilter(query: RunRecordQuery): CommentFilter {
-    return {
-      createdAt: { gte: query.since.toISOString() },
-      body: { contains: RunComment.MARKER_PREFIX },
-      issue: { team: { key: { eq: this.teamKey } } },
-    };
+    const teamIssues: CommentIssueFilter = { team: { key: { eq: this.teamKey } } };
+    const issue = query.issueId === undefined ? teamIssues : { ...teamIssues, id: { eq: query.issueId } };
+    const filter: CommentFilter = { body: { contains: RunComment.MARKER_PREFIX }, issue };
+    if (query.since === undefined) return filter;
+    return { createdAt: { gte: query.since.toISOString() }, ...filter };
   }
 
   private async runCommentPage(filter: CommentFilter, after: string | null): Promise<RunCommentPage> {

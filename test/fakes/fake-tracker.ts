@@ -77,6 +77,13 @@ export class FakeTracker implements Tracker {
       if (record === undefined) return [];
       return [{ ...record, issueId: comment.issueId }];
     });
-    return Promise.resolve(runRecords.filter((record) => Date.parse(record.endedAt) >= query.since.getTime()));
+    return Promise.resolve(runRecords.filter((record) => FakeTracker.matches(record, query)));
+  }
+
+  private static matches(record: IssueRunRecord, query: RunRecordQuery): boolean {
+    const { since, issueId } = query;
+    const isRecent = since === undefined || Date.parse(record.endedAt) >= since.getTime();
+    const isOfIssue = issueId === undefined || record.issueId === issueId;
+    return isRecent && isOfIssue;
   }
 }

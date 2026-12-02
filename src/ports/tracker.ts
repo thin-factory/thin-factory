@@ -4,7 +4,8 @@ import type { IssueRunRecord } from "../domain/run-record.ts";
 import type { PullRequestReference } from "./code-host.ts";
 
 export interface RunRecordQuery {
-  readonly since: Date;
+  readonly since?: Date;
+  readonly issueId?: string;
 }
 
 export interface Tracker {
