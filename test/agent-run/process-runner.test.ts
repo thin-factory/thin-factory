@@ -54,3 +54,16 @@ describe("ProcessRunner.run input", () => {
     assert.equal(outcome.exitCode, FAILING_EXIT_CODE);
   });
 });
+
+describe("ProcessRunner.run environment", () => {
+  it("gives the process only the given environment", async () => {
+    const outcome = await new ProcessRunner().run({
+      command: process.execPath,
+      args: ["-e", "process.stdout.write(JSON.stringify([process.env.FACTORY_PROBE, process.env.HOME]));"],
+      workingDirectory: tmpdir(),
+      environment: { FACTORY_PROBE: "probe" },
+    });
+
+    assert.equal(outcome.stdout, JSON.stringify(["probe", undefined]));
+  });
+});
