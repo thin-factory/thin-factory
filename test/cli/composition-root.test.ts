@@ -8,6 +8,7 @@ import { ProjectConfigLoader, type ProjectConfig } from "../../src/config/projec
 import { BuildAgent } from "../../src/steps/build-agent.ts";
 import { BuildStep } from "../../src/steps/build-step.ts";
 import { GateStep } from "../../src/steps/gate-step.ts";
+import { MainMovedStep } from "../../src/steps/main-moved-step.ts";
 import { OwnerDecisionStep } from "../../src/steps/owner-decision-step.ts";
 import { ReviewabilityAgent } from "../../src/steps/reviewability-agent.ts";
 import { TriageAgent } from "../../src/steps/triage-agent.ts";
@@ -156,6 +157,20 @@ describe("CompositionRoot.ownerDecisionStep", () => {
     const projectDirectory = await ProjectDirectories.withValidConfig();
 
     await assert.rejects(new CompositionRoot({}, projectDirectory).ownerDecisionStep(), /LINEAR_API_KEY/);
+  });
+});
+
+describe("CompositionRoot.mainMovedStep", () => {
+  it("builds a MainMovedStep from the Project Config and the secrets", async () => {
+    const projectDirectory = await ProjectDirectories.withValidConfig();
+
+    assert.ok((await new CompositionRoot(SECRETS, projectDirectory).mainMovedStep()) instanceof MainMovedStep);
+  });
+
+  it("rejects naming a missing secret", async () => {
+    const projectDirectory = await ProjectDirectories.withValidConfig();
+
+    await assert.rejects(new CompositionRoot({}, projectDirectory).mainMovedStep(), /LINEAR_API_KEY/);
   });
 });
 
