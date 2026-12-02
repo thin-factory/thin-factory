@@ -29,6 +29,24 @@ export class HarnessStub {
     return HarnessStub.installWithLastLine(HarnessStub.CLAUDE_CODE_EXECUTABLE, "sleep 30; true");
   }
 
+  static async installPicking(options: { readonly picked: readonly string[]; readonly pickExitCode?: number }): Promise<HarnessStub> {
+    const directory = await mkdtemp(path.join(tmpdir(), "factory-harness-stub-"));
+    const pickedLines = options.picked.map((identifier) => `${identifier}\\n`).join("");
+    const script = [
+      "#!/bin/sh",
+      'if [ -n "$FACTORY_PICK_FILE" ]; then',
+      `  cat > '${directory}/pick-input'`,
+      `  printf '${pickedLines}' > "$FACTORY_PICK_FILE"`,
+      `  exit ${String(options.pickExitCode ?? 0)}`,
+      "fi",
+      `cat > '${directory}/build-input'`,
+      "exit 0",
+      "",
+    ].join("\n");
+    await writeFile(path.join(directory, HarnessStub.CLAUDE_CODE_EXECUTABLE), script, { mode: HarnessStub.EXECUTABLE_MODE });
+    return new HarnessStub(directory);
+  }
+
   private static async installWithLastLine(executable: string, lastLine: string): Promise<HarnessStub> {
     const directory = await mkdtemp(path.join(tmpdir(), "factory-harness-stub-"));
     const script = ["#!/bin/sh", `printf '%s\\n' "$@" > '${directory}/arguments'`, `cat > '${directory}/input'`, `env > '${directory}/environment'`, lastLine, ""].join("\n");
@@ -42,6 +60,22 @@ export class HarnessStub {
 
   recordedInput(): Promise<string> {
     return readFile(path.join(this.directory, "input"), "utf8");
+  }
+
+  recordedPickInput(): Promise<string | undefined> {
+    return HarnessStub.readIfWritten(path.join(this.directory, "pick-input"));
+  }
+
+  recordedBuildInput(): Promise<string | undefined> {
+    return HarnessStub.readIfWritten(path.join(this.directory, "build-input"));
+  }
+
+  private static async readIfWritten(filePath: string): Promise<string | undefined> {
+    try {
+      return await readFile(filePath, "utf8");
+    } catch {
+      return undefined;
+    }
   }
 
   async recordedArguments(): Promise<string[]> {

@@ -1,0 +1,133 @@
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { describe, it } from "node:test";
+import { AgentRunner } from "../../src/agent-run/agent-runner.ts";
+import { ProcessRunner } from "../../src/agent-run/process-runner.ts";
+import { LinearGuardClient } from "../../src/guards/linear-guard-client.ts";
+import { LinearIssueClaim } from "../../src/guards/linear-issue-claim.ts";
+import { LinearPickSnapshotReader } from "../../src/guards/linear-pick-snapshot-reader.ts";
+import type { PickCandidate } from "../../src/guards/pick-guard.ts";
+import { BuildStepRunner } from "../../src/step-run/build-step-runner.ts";
+import { StepRunner, type StepRunContext } from "../../src/step-run/step-runner.ts";
+import { ConfiguredProject } from "../support/configured-project.ts";
+import { HarnessStub } from "../support/harness-stub.ts";
+
+const FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
+
+const FAILING_PICK_EXIT_CODE = 4;
+
+const UNREACHABLE_LINEAR_CLIENT = new LinearGuardClient({
+  apiKey: "unused",
+  fetchImplementation: () => Promise.reject(new Error("the test reads Linear through stubs")),
+  factoryDirectory: FACTORY_DIRECTORY,
+});
+
+class PickCandidates {
+  static ready(identifier: string, changes: Partial<PickCandidate> = {}): PickCandidate {
+    return { identifier, issueId: `id-${identifier}`, statusName: "Ready", labelNames: [], blockers: [], subIssueCount: 0, ...changes };
+  }
+}
+
+class StubPickSnapshotReader extends LinearPickSnapshotReader {
+  readonly readIdentifiers: (readonly string[])[] = [];
+
+  private readonly candidates: readonly PickCandidate[];
+
+  constructor(candidates: readonly PickCandidate[]) {
+    super(UNREACHABLE_LINEAR_CLIENT, "KUD");
+    this.candidates = candidates;
+  }
+
+  override read(identifiers: readonly string[]): Promise<readonly PickCandidate[]> {
+    this.readIdentifiers.push(identifiers);
+    return Promise.resolve(identifiers.flatMap((identifier) => this.candidates.filter((candidate) => candidate.identifier === identifier)));
+  }
+}
+
+class RecordingIssueClaim extends LinearIssueClaim {
+  readonly claims: { readonly issueId: string; readonly afterBuildCall: boolean }[] = [];
+
+  private readonly harnessStub: HarnessStub;
+
+  constructor(harnessStub: HarnessStub) {
+    super(UNREACHABLE_LINEAR_CLIENT, "KUD");
+    this.harnessStub = harnessStub;
+  }
+
+  override async moveToBuilding(issueId: string): Promise<void> {
+    const buildInput = await this.harnessStub.recordedBuildInput();
+    this.claims.push({ issueId, afterBuildCall: buildInput !== undefined });
+  }
+}
+
+class BuildRun {
+  static async context(harnessStub: HarnessStub): Promise<StepRunContext> {
+    const projectDirectory = await ConfiguredProject.withoutConfig();
+    return {
+      event: { kind: "schedule", schedule: "build" },
+      projectDirectory,
+      factoryDirectory: FACTORY_DIRECTORY,
+      environment: { PATH: harnessStub.searchPath() },
+      config: await ConfiguredProject.validConfigOf(projectDirectory),
+    };
+  }
+
+  static runnerOf(pickSnapshotReader: LinearPickSnapshotReader, issueClaim: LinearIssueClaim): BuildStepRunner {
+    return new BuildStepRunner({ stepRunner: new StepRunner(new AgentRunner(new ProcessRunner())), pickSnapshotReader, issueClaim });
+  }
+}
+
+describe("BuildStepRunner.run", () => {
+  it("runs the pick call, then the pick guard, then the claim, then the build call for the claimed Issue", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-3", "KUD-5"] });
+    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.ready("KUD-3", { labelNames: ["owner-held"] }), PickCandidates.ready("KUD-5")]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+
+    const outcome = await BuildRun.runnerOf(pickSnapshotReader, issueClaim).run(await BuildRun.context(harnessStub));
+
+    assert.deepEqual(outcome, { kind: "built", identifier: "KUD-5", agentOutcome: { kind: "succeeded" } });
+    assert.match((await harnessStub.recordedPickInput()) ?? "", /^Build call: pick$/m);
+    assert.deepEqual(pickSnapshotReader.readIdentifiers, [["KUD-3", "KUD-5"]]);
+    assert.deepEqual(issueClaim.claims, [{ issueId: "id-KUD-5", afterBuildCall: false }]);
+    assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: KUD-5$/m);
+  });
+
+  it("idles without claiming or building when no picked Issue is eligible, naming each rejection", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-3", "KUD-4"] });
+    const pickSnapshotReader = new StubPickSnapshotReader([
+      PickCandidates.ready("KUD-3", { labelNames: ["owner-held"] }),
+      PickCandidates.ready("KUD-4", { blockers: [{ identifier: "KUD-2", finished: false }] }),
+    ]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+
+    const outcome = await BuildRun.runnerOf(pickSnapshotReader, issueClaim).run(await BuildRun.context(harnessStub));
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "no eligible pick (KUD-3 held, KUD-4 blocked by KUD-2)" });
+    assert.deepEqual(issueClaim.claims, []);
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
+
+  it("idles without claiming or building when the agent picks nothing", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: [] });
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+
+    const outcome = await BuildRun.runnerOf(new StubPickSnapshotReader([]), issueClaim).run(await BuildRun.context(harnessStub));
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "nothing picked" });
+    assert.deepEqual(issueClaim.claims, []);
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
+
+  it("fails without reading, claiming or building when the pick call fails", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"], pickExitCode: FAILING_PICK_EXIT_CODE });
+    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.ready("KUD-5")]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+
+    const outcome = await BuildRun.runnerOf(pickSnapshotReader, issueClaim).run(await BuildRun.context(harnessStub));
+
+    assert.deepEqual(outcome, { kind: "pick-failed", agentOutcome: { kind: "failed", exitCode: FAILING_PICK_EXIT_CODE } });
+    assert.deepEqual(pickSnapshotReader.readIdentifiers, []);
+    assert.deepEqual(issueClaim.claims, []);
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
+});
