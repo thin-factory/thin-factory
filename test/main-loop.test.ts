@@ -64,9 +64,13 @@ class MainLoop {
   }
 
   private buildStep(): BuildStep {
+    return new BuildStep({ tracker: this.tracker, codeHost: this.codeHost }, { now: this.tick(), caps: DEFAULT_CAPS });
+  }
+
+  private tick(): () => Date {
     const now = this.clock.shift();
     if (now === undefined) throw new Error("MainLoop has no tick time left");
-    return new BuildStep({ tracker: this.tracker, codeHost: this.codeHost }, { now: () => now, caps: DEFAULT_CAPS });
+    return () => now;
   }
 
   private static pullRequestResult(issue: Issue): HarnessResult {
