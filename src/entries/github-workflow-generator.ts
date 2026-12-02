@@ -71,6 +71,10 @@ export class GithubWorkflowGenerator {
           issue: { description: "the Issue the Step should work on, e.g. KUD-42", type: "string", required: false },
         },
       },
+      pull_request: { types: ["opened", "reopened", "synchronize", "closed"] },
+      pull_request_review: { types: ["submitted"] },
+      issue_comment: { types: ["created"] },
+      push: {},
       ...continuousIntegrationTriggers,
     };
   }
