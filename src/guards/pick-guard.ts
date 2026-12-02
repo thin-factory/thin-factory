@@ -1,8 +1,14 @@
+export interface BlockerSnapshot {
+  readonly identifier: string;
+  readonly finished: boolean;
+}
+
 export interface PickCandidate {
   readonly identifier: string;
   readonly issueId: string;
   readonly statusName: string;
   readonly labelNames: readonly string[];
+  readonly blockers: readonly BlockerSnapshot[];
 }
 
 export interface PickRejection {
@@ -32,6 +38,8 @@ export class PickGuard {
   private static rejectionReasonOf(candidate: PickCandidate): string | undefined {
     if (candidate.statusName !== PickGuard.READY_STATUS) return `not ready (${candidate.statusName})`;
     if (candidate.labelNames.includes(PickGuard.HELD_LABEL)) return "held";
+    const openBlockers = candidate.blockers.filter((blocker) => !blocker.finished);
+    if (openBlockers.length > 0) return `blocked by ${openBlockers.map((blocker) => blocker.identifier).join(", ")}`;
     return undefined;
   }
 }
