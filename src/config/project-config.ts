@@ -9,6 +9,7 @@ export interface ProjectConfig {
   readonly harness: { readonly provider: "claude-code" };
   readonly checkCommands: readonly string[];
   readonly caps: Caps;
+  readonly ciWorkflow?: string;
 }
 
 export interface LoadedProjectConfig {
@@ -36,6 +37,7 @@ export class ProjectConfigLoader {
       harness: z.object({ provider: z.literal("claude-code") }),
       checkCommands: z.array(z.string().min(1)),
       caps: ProjectConfigLoader.CAPS_SCHEMA,
+      ciWorkflow: z.string().min(1).exactOptional(),
     })
     .strict();
 
