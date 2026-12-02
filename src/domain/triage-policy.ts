@@ -28,7 +28,8 @@ export class TriagePolicy {
       makeReady: proposal.ready && !issue.held && !issue.needsOwner,
       suggestions: [...filledFields.map((field) => TriagePolicy.suggestionFor(field, proposal.fieldWrites)), ...ownSuggestion],
     };
-    if (proposal.rank === undefined) return changes;
+    const changesRank = proposal.rank !== undefined && proposal.rank !== issue.rank;
+    if (!changesRank) return changes;
     return { ...changes, rank: proposal.rank };
   }
 
