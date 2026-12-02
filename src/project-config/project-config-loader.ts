@@ -110,6 +110,7 @@ export class ProjectConfigLoader {
   }
 
   private static keyPath(keys: readonly PropertyKey[]): string {
+    if (keys.length === 0) return ProjectConfigLoader.CONFIG_PATH;
     return keys.map(String).join(ProjectConfigLoader.KEY_PATH_SEPARATOR);
   }
 
