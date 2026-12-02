@@ -591,4 +591,45 @@ describe("Main Loop on fakes", () => {
     );
     assert.equal(runRecords[2]?.headSha, updatedHead);
   });
+
+  it("returns a waiting PR that conflicts with main to Ready, fixes it in a fix Build, passes its Gate and merges main into it cleanly when main moves again", async () => {
+    const issue = MainLoop.readyIssue("FAC-1", 1);
+    const loop = await MainLoop.create([issue]);
+    await loop.build();
+    await loop.mergeOwnerPullRequest();
+    loop.codeHost.conflictWithMain("factory/FAC-1");
+
+    const mainMoved = await loop.mainMoved();
+    const fixOutcome = await loop.build();
+    await loop.passChecksOfHead(1);
+    const gateOutcome = await loop.gate(1, MainLoop.reviewabilityPass());
+    const mainMovedAgain = await loop.mainMoved();
+
+    assert.deepEqual(
+      mainMoved.conflicted.map((pullRequest) => pullRequest.number),
+      [1],
+    );
+    assert.equal(fixOutcome.kind, "built");
+    assert.ok(loop.buildHarnesses[1]?.requests[0]?.prompt.includes("## Gate report\n\nPR #1 conflicts with the default branch"));
+    assert.deepEqual(gateOutcome, { kind: "passed", issue: { ...issue, status: "In Review" } });
+    assert.deepEqual(
+      mainMovedAgain.updated.map((pullRequest) => pullRequest.number),
+      [1],
+    );
+    assert.deepEqual(
+      loop.tracker.statusChanges.map((change) => change.status),
+      ["Building", "In Review", "Ready", "Building", "In Review"],
+    );
+    const runRecords = loop.tracker.comments.flatMap((comment) => RunComment.parse(comment.body) ?? []);
+    assert.deepEqual(
+      runRecords.map((record) => [record.step, record.result, record.from]),
+      [
+        ["build", "succeeded", "ready"],
+        ["gate", "failed", undefined],
+        ["build", "succeeded", "gate"],
+        ["gate", "succeeded", undefined],
+        ["main-moved", "succeeded", undefined],
+      ],
+    );
+  });
 });
