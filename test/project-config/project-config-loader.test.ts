@@ -109,4 +109,12 @@ describe("ProjectConfigLoader.load", () => {
     assert.ok(!result.valid, "the config is invalid");
     assert.match(result.problems.join("\n"), /^routes\.0\.step: /m);
   });
+
+  it("reports a schedule that repeats another schedule's cron by its path", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig('schedules:\n  triage: "0 6 * * *"\n  nightly: "0  6 * * *"\n');
+
+    const result = await ProjectConfigLoader.load(projectDirectory);
+
+    assert.deepEqual(result, { valid: false, problems: ["schedules.nightly: same cron as schedules.triage"] });
+  });
 });
