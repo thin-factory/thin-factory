@@ -180,6 +180,17 @@ describe("FactoryProgram owner-decision", () => {
     assert.deepEqual(output.written, ["Closed PR #7 and deleted its branch on an Owner /reimplement; FAC-1 is Ready for a fresh Build\n"]);
   });
 
+  it("rejects a PR an Owner rejected with /reject and prints it", async () => {
+    const { tracker, codeHost, output, run } = await ProgramScenarios.create([inReviewIssue]);
+    await codeHost.requestReject(PULL_REQUEST.number, OWNER, "Not needed.");
+
+    await run(["owner-decision", "--pull-request", "7"]);
+
+    assert.deepEqual(codeHost.closedPullRequests, [7]);
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "Canceled");
+    assert.deepEqual(output.written, ["PR #7 is closed on an Owner reject; FAC-1 is Canceled\n"]);
+  });
+
   it("records the merge of a PR merged without the Factory and prints it", async () => {
     const { tracker, codeHost, output, run } = await ProgramScenarios.create([inReviewIssue]);
     codeHost.addPullRequest({ ...PULL_REQUEST, state: "merged" });
