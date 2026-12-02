@@ -88,7 +88,7 @@ export class ProjectConfigLoader {
     if (configText === undefined) return ProjectConfigLoader.validate(ProjectConfigLoader.NO_KEYS);
     const configDocument = parseDocument(configText);
     if (configDocument.errors.length > 0) return { valid: false, problems: configDocument.errors.map((error) => ProjectConfigLoader.describeYamlError(error)) };
-    return ProjectConfigLoader.validate(configDocument.toJS());
+    return ProjectConfigLoader.validate(configDocument.toJS() ?? ProjectConfigLoader.NO_KEYS);
   }
 
   private static validate(configFile: unknown): ProjectConfigResult {
