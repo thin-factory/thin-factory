@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import { AgentRunner } from "../../src/agent-run/agent-runner.ts";
 import { ProcessRunner } from "../../src/agent-run/process-runner.ts";
+import type { CapsSnapshot } from "../../src/guards/caps-guard.ts";
+import { LinearCapsSnapshotReader } from "../../src/guards/linear-caps-snapshot-reader.ts";
 import { LinearGuardClient } from "../../src/guards/linear-guard-client.ts";
 import { LinearIssueClaim } from "../../src/guards/linear-issue-claim.ts";
 import { LinearPickSnapshotReader } from "../../src/guards/linear-pick-snapshot-reader.ts";
@@ -25,6 +27,25 @@ const UNREACHABLE_LINEAR_CLIENT = new LinearGuardClient({
 class PickCandidates {
   static ready(identifier: string, changes: Partial<PickCandidate> = {}): PickCandidate {
     return { identifier, issueId: `id-${identifier}`, statusName: "Ready", labelNames: [], blockers: [], subIssueCount: 0, ...changes };
+  }
+}
+
+const BELOW_EVERY_CAP: CapsSnapshot = { buildingCount: 0, inReviewCount: 0, buildsStartedToday: 0 };
+
+class StubCapsSnapshotReader extends LinearCapsSnapshotReader {
+  private readonly snapshots: readonly CapsSnapshot[];
+
+  private readCount = 0;
+
+  constructor(...snapshots: readonly CapsSnapshot[]) {
+    super({ client: UNREACHABLE_LINEAR_CLIENT, team: "KUD", now: () => new Date() });
+    this.snapshots = snapshots;
+  }
+
+  override read(): Promise<CapsSnapshot> {
+    const snapshot = this.snapshots[Math.min(this.readCount, this.snapshots.length - 1)] ?? BELOW_EVERY_CAP;
+    this.readCount += 1;
+    return Promise.resolve(snapshot);
   }
 }
 
@@ -72,8 +93,12 @@ class BuildRun {
     };
   }
 
-  static runnerOf(pickSnapshotReader: LinearPickSnapshotReader, issueClaim: LinearIssueClaim): BuildStepRunner {
-    return new BuildStepRunner({ stepRunner: new StepRunner(new AgentRunner(new ProcessRunner())), pickSnapshotReader, issueClaim });
+  static runnerOf(
+    pickSnapshotReader: LinearPickSnapshotReader,
+    issueClaim: LinearIssueClaim,
+    capsSnapshotReader: LinearCapsSnapshotReader = new StubCapsSnapshotReader(BELOW_EVERY_CAP),
+  ): BuildStepRunner {
+    return new BuildStepRunner({ stepRunner: new StepRunner(new AgentRunner(new ProcessRunner())), capsSnapshotReader, pickSnapshotReader, issueClaim });
   }
 }
 
@@ -127,6 +152,20 @@ describe("BuildStepRunner.run", () => {
 
     assert.deepEqual(outcome, { kind: "pick-failed", agentOutcome: { kind: "failed", exitCode: FAILING_PICK_EXIT_CODE } });
     assert.deepEqual(pickSnapshotReader.readIdentifiers, []);
+    assert.deepEqual(issueClaim.claims, []);
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
+
+  it("idles before the pick call at max_in_review, without any agent call", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"] });
+    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.ready("KUD-5")]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+    const capsSnapshotReader = new StubCapsSnapshotReader({ ...BELOW_EVERY_CAP, inReviewCount: 3 });
+
+    const outcome = await BuildRun.runnerOf(pickSnapshotReader, issueClaim, capsSnapshotReader).run(await BuildRun.context(harnessStub));
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "max_in_review reached (3/3)" });
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
     assert.deepEqual(issueClaim.claims, []);
     assert.equal(await harnessStub.recordedBuildInput(), undefined);
   });

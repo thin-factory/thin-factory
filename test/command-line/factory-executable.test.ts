@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import { ProcessRunner, type ProcessOutcome } from "../../src/agent-run/process-runner.ts";
 import { GithubWorkflowGenerator } from "../../src/entries/github-workflow-generator.ts";
 import { HarnessStub } from "../support/harness-stub.ts";
+import { LinearApiPreload } from "../support/linear-api-preload.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
 
 const FACTORY_EXECUTABLE = fileURLToPath(new URL("../../bin/factory", import.meta.url));
@@ -28,6 +29,8 @@ const CONFIG_WITH_WRONG_TYPE = "caps: { max_building: one }\n";
 const CONFIG_WITH_OWNER = "owners: [mohasarc]\n";
 
 const CONFIG_WITH_TRACKER = "tracker: { provider: linear, team: KUD }\n";
+
+const NO_ISSUES = { data: { issues: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } };
 
 interface FactoryExecutableRun {
   readonly workingDirectory: string;
@@ -362,6 +365,22 @@ describe("bin/factory run", () => {
     assert.equal(outcome.exitCode, 0, outcome.stderr);
     assert.equal(outcome.stdout, "event dispatch (build) → build\nbuild: idle, nothing picked\n");
     assert.match((await harnessStub.recordedPickInput()) ?? "", /^Build call: pick$/m);
+  });
+
+  it("idles the Build at max_in_review before any agent call, naming the cap", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"] });
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
+    const threeIssues = { data: { issues: { nodes: [{ id: "a" }, { id: "b" }, { id: "c" }], pageInfo: { hasNextPage: false, endCursor: null } } } };
+    const linearAnswers = { IssuesByStatus: threeIssues, BuildsStartedToday: NO_ISSUES };
+
+    const outcome = await FactoryExecutable.run(["run", "build"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf(linearAnswers) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (build) → build\nbuild: idle, max_in_review reached (3/3)\n");
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
   });
 
   it("refuses to run the Build without LINEAR_API_KEY or tracker.team, naming both, without calling an agent", async () => {
