@@ -11,12 +11,21 @@ import type { HarnessResult } from "../src/ports/harness.ts";
 import { ProcessRunner } from "../src/process/process-runner.ts";
 import { BuildAgent } from "../src/steps/build-agent.ts";
 import { BuildStep, type BuildFinishOutcome, type BuildStartOutcome } from "../src/steps/build-step.ts";
+import { GateStep, type GateFinishOutcome, type GateStartOutcome } from "../src/steps/gate-step.ts";
+import { ReviewabilityAgent } from "../src/steps/reviewability-agent.ts";
 import { FakeCodeHost } from "./fakes/fake-code-host.ts";
 import { FakeHarness } from "./fakes/fake-harness.ts";
 import { FakeTracker } from "./fakes/fake-tracker.ts";
 
 const BRIEF_PATH = "decision-brief.md";
-const TICK_TIMES = ["2026-12-02T08:00:00.000Z", "2026-12-02T09:00:00.000Z", "2026-12-02T10:00:00.000Z", "2026-12-02T11:00:00.000Z"];
+const TICK_TIMES = [
+  "2026-12-02T08:00:00.000Z",
+  "2026-12-02T09:00:00.000Z",
+  "2026-12-02T10:00:00.000Z",
+  "2026-12-02T11:00:00.000Z",
+  "2026-12-02T12:00:00.000Z",
+];
+const REVIEWABILITY_FAIL_REPORT = "The PR description has no before and after.";
 
 class MainLoop {
   readonly tracker: FakeTracker;
@@ -61,6 +70,23 @@ class MainLoop {
     const emptyHandoffDirectory = path.join(await mkdtemp(path.join(tmpdir(), "factory-main-loop-handoff-")), "handoff");
     const handoff = new BuildHandoff({ directory: emptyHandoffDirectory, projectDirectory: this.projectDirectory, processRunner: new ProcessRunner() });
     return step.finish(startOutcome.startedBuild, await handoff.readReport(), handoff.bundlePath);
+  }
+
+  async gate(pullRequestNumber: number, reviewabilityResult: HarnessResult): Promise<GateStartOutcome | GateFinishOutcome> {
+    const step = new GateStep({ tracker: this.tracker, codeHost: this.codeHost }, { now: this.tick(), caps: DEFAULT_CAPS, ciWorkflow: "CI" });
+    const startOutcome = await step.start(pullRequestNumber);
+    if (startOutcome.kind !== "started") return startOutcome;
+    const agent = new ReviewabilityAgent(new FakeHarness([reviewabilityResult]), { projectDirectory: this.projectDirectory, pullRequestDirectory: this.projectDirectory });
+    return step.finish(startOutcome.startedGate, await agent.run(startOutcome.startedGate));
+  }
+
+  passChecksOf(issue: Issue): void {
+    this.codeHost.setChecks(`head-of-factory/${issue.identifier}`, { state: "passed", summary: "All 1 checks passed." });
+  }
+
+  static reviewabilityFail(): HarnessResult {
+    const result = { verdict: "fail", report: REVIEWABILITY_FAIL_REPORT };
+    return { succeeded: true, output: `\`\`\`json\n${JSON.stringify(result)}\n\`\`\`` };
   }
 
   private buildStep(): BuildStep {
@@ -189,5 +215,40 @@ describe("Main Loop on fakes", () => {
     assert.deepEqual(fourthTick, { kind: "idle", reason: "builds-today" });
     assert.equal(loop.codeHost.openedPullRequests.length, 2);
     assert.equal(loop.tracker.issue("id-FAC-4").status, "Ready");
+  });
+
+  it("returns the Issue to Ready with its PR still open when the Reviewability Check fails after CI passed", async () => {
+    const issue = MainLoop.readyIssue("FAC-1", 1);
+    const loop = await MainLoop.create([issue]);
+    await loop.build();
+    loop.passChecksOf(issue);
+
+    const gateOutcome = await loop.gate(1, MainLoop.reviewabilityFail());
+
+    assert.deepEqual(gateOutcome, { kind: "failed", issue: { ...issue, status: "In Review" }, report: REVIEWABILITY_FAIL_REPORT });
+    assert.equal(loop.tracker.issue(issue.id).status, "Ready");
+    assert.equal((await loop.codeHost.readPullRequest(1)).state, "open");
+    assert.deepEqual(
+      loop.tracker.comments.map((comment) => RunComment.parse(comment.body)?.step),
+      ["build", "gate"],
+    );
+    assert.equal(RunComment.parse(loop.tracker.comments[1]?.body ?? "")?.headSha, "head-of-factory/FAC-1");
+  });
+
+  it("does not count a Gate toward the Builds of the day", async () => {
+    const issues = ["FAC-1", "FAC-2", "FAC-3"].map((identifier, index) => MainLoop.readyIssue(identifier, index));
+    const [gated] = issues;
+    assert.ok(gated);
+    const loop = await MainLoop.create(issues);
+    await loop.build();
+    loop.passChecksOf(gated);
+    await loop.gate(1, MainLoop.reviewabilityFail());
+    await loop.tracker.setStatus(gated.id, "Done");
+
+    await loop.build();
+    const thirdBuild = await loop.build();
+
+    assert.equal(thirdBuild.kind, "built");
+    assert.equal(loop.codeHost.openedPullRequests.length, 3);
   });
 });
