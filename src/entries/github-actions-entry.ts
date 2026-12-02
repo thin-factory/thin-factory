@@ -79,6 +79,7 @@ export class GithubActionsEntry {
   private static readonly ISSUE_COMMENT_PAYLOAD_SCHEMA = z.object({
     action: z.literal("created"),
     issue: z.object({ number: z.number(), pull_request: z.object({}).optional() }),
+    repository: GithubActionsEntry.REPOSITORY_SCHEMA,
     sender: GithubActionsEntry.SENDER_SCHEMA,
   });
 
@@ -171,10 +172,11 @@ export class GithubActionsEntry {
   private async pullRequestCommentEventOf(payload: unknown): Promise<PullRequestCommentEvent | undefined> {
     const parsed = GithubActionsEntry.ISSUE_COMMENT_PAYLOAD_SCHEMA.safeParse(payload);
     if (!parsed.success) return undefined;
-    const { issue, sender } = parsed.data;
+    const { issue, repository, sender } = parsed.data;
     const isPullRequest = issue.pull_request !== undefined;
     if (!isPullRequest) return undefined;
     const pullRequestHead = await this.pullRequestLookup.find(issue.number);
+    if (!GithubActionsEntry.isFromRepository(pullRequestHead.repository ?? undefined, repository.full_name)) return undefined;
     return { kind: "pr.comment", pullRequest: { branch: pullRequestHead.branch }, actor: sender.login };
   }
 
