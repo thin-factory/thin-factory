@@ -15,3 +15,12 @@ Two things keep the count honest:
 - Only the Reviewer may write commit statuses (`providers/github/usage.md`).
 
 Closing the PR resets the count: a reimplement Build opens a new PR.
+
+## CI finished
+
+Each workflow in `ci_workflows` sends its own `checks.completed`. Before counting rounds, the Factory checks the PR head and waits for the next completion unless every listed workflow has finished on it. A listed workflow is unfinished while it has no run on the head, while any of its runs there (a `push` and a `pull_request` run, say) is not `completed`, or when its latest run was cancelled. It reads:
+
+1. `GET /repos/{repository}/pulls/{number}`: the head SHA and branch.
+2. `GET /repos/{repository}/actions/runs?head_sha={sha}&per_page=100&page={page}`: the head's workflow runs, page by page, matched to `ci_workflows` by `name`.
+
+A listed workflow that never runs on a Factory PR (for example one filtered by paths) keeps the Gate waiting. List only workflows that run on every PR.

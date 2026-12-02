@@ -8,6 +8,7 @@ import { GithubWorkflowGenerator, type PinnedProjectConfig } from "../entries/gi
 import { LocalEntry, type LocalEventOptions } from "../entries/local-entry.ts";
 import { GithubGateRoundReader } from "../guards/github-gate-round-reader.ts";
 import { GithubGuardClient } from "../guards/github-guard-client.ts";
+import { GithubPullRequestHeadReader } from "../guards/github-pull-request-head-reader.ts";
 import { LinearCapsSnapshotReader } from "../guards/linear-caps-snapshot-reader.ts";
 import { LinearGuardClient } from "../guards/linear-guard-client.ts";
 import { LinearIssueClaim } from "../guards/linear-issue-claim.ts";
@@ -17,7 +18,7 @@ import { ProjectConfigLoader } from "../project-config/project-config-loader.ts"
 import { FACTORY_EVENT_KINDS, STEP_NAMES, type DispatchEvent, type FactoryEvent, type FactoryEventKind, type StepName } from "../routing/factory-event.ts";
 import { Router, type RoleDirectory, type RoutingDecision } from "../routing/router.ts";
 import { BuildStepRunner, type BuildRunOutcome } from "../step-run/build-step-runner.ts";
-import { GateStepRunner } from "../step-run/gate-step-runner.ts";
+import { GateStepRunner, type GateRunOutcome } from "../step-run/gate-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../step-run/step-runner.ts";
 
 export interface CommandLineOutput {
@@ -172,11 +173,17 @@ export class FactoryCommandLine {
   private async runStep(step: StepName, stepRunner: StepRunner, context: StepRunContext, command: Command): Promise<number> {
     if (step === "gate") {
       const gateStepRunner = FactoryCommandLine.gateStepRunnerOf(stepRunner, context, command);
-      return FactoryCommandLine.exitCodeOf(await gateStepRunner.run(context), command);
+      return this.exitCodeOfGate(await gateStepRunner.run(context), command);
     }
     if (step !== "build") return FactoryCommandLine.exitCodeOf(await stepRunner.run(step, context), command);
     const buildStepRunner = FactoryCommandLine.buildStepRunnerOf(stepRunner, context, command);
     return this.exitCodeOfBuild(await buildStepRunner.run(context), command);
+  }
+
+  private exitCodeOfGate(outcome: GateRunOutcome, command: Command): number {
+    if (outcome.kind !== "waiting") return FactoryCommandLine.exitCodeOf(outcome, command);
+    this.output.write(`gate: waiting, ${outcome.reason}\n`);
+    return FactoryCommandLine.SUCCESS_EXIT_CODE;
   }
 
   private exitCodeOfBuild(outcome: BuildRunOutcome, command: Command): number {
@@ -221,7 +228,11 @@ export class FactoryCommandLine {
       command.error(`error: gate needs ${missingSettings.join(", ")}`, { code: "factory.gateUnconfigured" });
     }
     const client = new GithubGuardClient({ repository, token, fetchImplementation: fetch });
-    return new GateStepRunner({ stepRunner, gateRoundReader: new GithubGateRoundReader(client) });
+    return new GateStepRunner({
+      stepRunner,
+      gateRoundReader: new GithubGateRoundReader(client),
+      pullRequestHeadReader: new GithubPullRequestHeadReader(client),
+    });
   }
 
   private static pullRequestNumberOf(value: string): number {

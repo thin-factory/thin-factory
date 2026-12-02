@@ -36,6 +36,7 @@ const CONFIG_WITH_CODE_HOST = "code_host: { provider: github, repository: mohasa
 const PULL_REQUEST_HEAD_SHA = "6dcbd2575d7d97bf08b14409965af613a8f808f8";
 
 const ONE_FAILED_GATE_ROUND = {
+  "/repos/mohasarc/sandbox/pulls/57": { head: { sha: PULL_REQUEST_HEAD_SHA, ref: "factory/KUD-42" } },
   "/repos/mohasarc/sandbox/pulls/57/commits?per_page=100&page=1": [{ sha: "1111111111111111111111111111111111111111" }],
   "/repos/mohasarc/sandbox/commits/1111111111111111111111111111111111111111/statuses?per_page=100": [{ context: "factory/gate", state: "failure" }],
 };

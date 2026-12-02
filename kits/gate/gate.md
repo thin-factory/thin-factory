@@ -42,7 +42,7 @@ When it is `UNKNOWN`, GitHub is still computing it: wait a few seconds and read 
 
 ### 4. The Project's checks
 
-When `ci_workflows` in `.factory/config.yml` lists workflows, read each one's latest run on the judged head (`providers/github/usage.md`). A run that did not succeed fails this round: summarise the failing jobs' output for the Report. A Project without CI workflows has no checks to read.
+When `ci_workflows` in `.factory/config.yml` lists workflows, the Factory has already checked that every run of each one on the head finished, and runs no Gate before that. Read each one's latest run on the judged head (`providers/github/usage.md`). A run that did not succeed fails this round: summarise the failing jobs' output for the Report. A Project without CI workflows has no checks to read.
 
 ### 5. The Reviewability Check
 
