@@ -3,7 +3,7 @@ import type { Issue, IssueStatus } from "../../src/domain/issue.ts";
 import { RunComment } from "../../src/domain/run-comment.ts";
 import type { IssueRunRecord } from "../../src/domain/run-record.ts";
 import type { PullRequestReference } from "../../src/ports/code-host.ts";
-import type { RunRecordQuery, Tracker } from "../../src/ports/tracker.ts";
+import type { IssueComment, RunRecordQuery, Tracker } from "../../src/ports/tracker.ts";
 
 export interface StatusChange {
   readonly issueId: string;
@@ -25,12 +25,20 @@ export interface PullRequestLink {
   readonly pullRequest: PullRequestReference;
 }
 
+interface CommentOnIssue extends IssueComment {
+  readonly issueId: string;
+}
+
 export class FakeTracker implements Tracker {
+  private static readonly FIRST_COMMENT_TIME = Date.parse("2026-12-02T00:00:00.000Z");
+  private static readonly COMMENT_INTERVAL_MILLISECONDS = 1000;
+
   readonly statusChanges: StatusChange[] = [];
   readonly addedLabels: AddedLabel[] = [];
   readonly comments: RecordedComment[] = [];
   readonly pullRequestLinks: PullRequestLink[] = [];
   private readonly issues: Map<string, Issue>;
+  private readonly issueComments: CommentOnIssue[] = [];
 
   constructor(issues: readonly Issue[]) {
     this.issues = new Map(issues.map((issue) => [issue.id, issue]));
@@ -63,7 +71,14 @@ export class FakeTracker implements Tracker {
 
   comment(issueId: string, body: string): Promise<void> {
     this.comments.push({ issueId, body });
+    const createdAt = new Date(FakeTracker.FIRST_COMMENT_TIME + this.issueComments.length * FakeTracker.COMMENT_INTERVAL_MILLISECONDS).toISOString();
+    this.issueComments.push({ issueId, body, createdAt });
     return Promise.resolve();
+  }
+
+  listComments(issueId: string): Promise<IssueComment[]> {
+    const commentsOnIssue = this.issueComments.filter((comment) => comment.issueId === issueId);
+    return Promise.resolve(commentsOnIssue.map(({ body, createdAt }) => ({ body, createdAt })));
   }
 
   linkPullRequest(issueId: string, pullRequest: PullRequestReference): Promise<void> {

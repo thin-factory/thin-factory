@@ -4,7 +4,7 @@ import { ISSUE_STATUSES, type Issue, type IssueBlocker, type IssuePriority, type
 import { RunComment } from "../../domain/run-comment.ts";
 import type { IssueRunRecord } from "../../domain/run-record.ts";
 import type { PullRequestReference } from "../../ports/code-host.ts";
-import type { RunRecordQuery, Tracker } from "../../ports/tracker.ts";
+import type { IssueComment, RunRecordQuery, Tracker } from "../../ports/tracker.ts";
 import type { LinearGraphQLClient } from "./linear-graphql-client.ts";
 
 interface IssueNode {
@@ -30,6 +30,11 @@ interface RunCommentNode {
 
 interface RunCommentPage {
   readonly nodes: readonly RunCommentNode[];
+  readonly pageInfo: { readonly hasNextPage: boolean; readonly endCursor: string | null };
+}
+
+interface IssueCommentPage {
+  readonly nodes: readonly IssueComment[];
   readonly pageInfo: { readonly hasNextPage: boolean; readonly endCursor: string | null };
 }
 
@@ -96,6 +101,14 @@ export class LinearTracker implements Tracker {
       }
     }`;
 
+  private static readonly ISSUE_COMMENTS_QUERY = `
+    query FactoryIssueComments($issueId: ID!, $after: String) {
+      comments(filter: { issue: { id: { eq: $issueId } } }, first: ${String(LinearTracker.COMMENT_PAGE_SIZE)}, after: $after) {
+        nodes { body createdAt }
+        pageInfo { hasNextPage endCursor }
+      }
+    }`;
+
   private static readonly SET_STATUS_MUTATION = `
     mutation FactorySetStatus($issueId: String!, $stateId: String!) {
       issueUpdate(id: $issueId, input: { stateId: $stateId }) { success }
@@ -151,6 +164,13 @@ export class LinearTracker implements Tracker {
     }),
   });
 
+  private static readonly ISSUE_COMMENTS_SCHEMA = z.object({
+    comments: z.object({
+      nodes: z.array(z.object({ body: z.string(), createdAt: z.string() })),
+      pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }),
+    }),
+  });
+
   private static readonly SET_STATUS_SCHEMA = z.object({ issueUpdate: z.object({ success: z.literal(true) }) });
 
   private static readonly TEAM_LABELS_SCHEMA = z.object({ issueLabels: z.object({ nodes: z.array(z.object({ id: z.string() })) }) });
@@ -196,6 +216,22 @@ export class LinearTracker implements Tracker {
 
   async comment(issueId: string, body: string): Promise<void> {
     await this.client.request(LinearTracker.COMMENT_MUTATION, { issueId, body }, LinearTracker.COMMENT_SCHEMA);
+  }
+
+  async listComments(issueId: string): Promise<IssueComment[]> {
+    const comments: IssueComment[] = [];
+    let after: string | null = null;
+    do {
+      const page = await this.issueCommentPage(issueId, after);
+      comments.push(...page.nodes);
+      after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+    } while (after !== null);
+    return comments;
+  }
+
+  private async issueCommentPage(issueId: string, after: string | null): Promise<IssueCommentPage> {
+    const data = await this.client.request(LinearTracker.ISSUE_COMMENTS_QUERY, { issueId, after }, LinearTracker.ISSUE_COMMENTS_SCHEMA);
+    return data.comments;
   }
 
   async linkPullRequest(issueId: string, pullRequest: PullRequestReference): Promise<void> {

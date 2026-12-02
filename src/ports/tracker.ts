@@ -8,12 +8,18 @@ export interface RunRecordQuery {
   readonly issueId?: string;
 }
 
+export interface IssueComment {
+  readonly body: string;
+  readonly createdAt: string;
+}
+
 export interface Tracker {
   listIssues(status: IssueStatus): Promise<Issue[]>;
   findIssue(identifier: string): Promise<Issue | undefined>;
   setStatus(issueId: string, status: IssueStatus): Promise<void>;
   addLabel(issueId: string, label: FactoryLabel): Promise<void>;
   comment(issueId: string, body: string): Promise<void>;
+  listComments(issueId: string): Promise<IssueComment[]>;
   linkPullRequest(issueId: string, pullRequest: PullRequestReference): Promise<void>;
   listRunRecords(query: RunRecordQuery): Promise<IssueRunRecord[]>;
 }

@@ -243,6 +243,33 @@ describe("LinearTracker.comment", () => {
   });
 });
 
+describe("LinearTracker.listComments", () => {
+  const ownerComment = { body: "Keep the kudos short.", createdAt: "2026-12-02T08:00:00.000Z" };
+  const runComment = { body: "Factory build succeeded.", createdAt: "2026-12-02T09:20:00.000Z" };
+
+  it("reads the body and creation time of every comment on the Issue", async () => {
+    const linear = new ScriptedLinear([{ comments: { nodes: [ownerComment, runComment], pageInfo: { hasNextPage: false, endCursor: null } } }]);
+
+    const comments = await linear.tracker().listComments("id-FAC-1");
+
+    assert.match(linear.request(0).query, /comments\(filter: \{ issue: \{ id: \{ eq: \$issueId \} \} \}, /);
+    assert.deepEqual(linear.request(0).variables, { issueId: "id-FAC-1", after: null });
+    assert.deepEqual(comments, [ownerComment, runComment]);
+  });
+
+  it("reads every page of comments", async () => {
+    const linear = new ScriptedLinear([
+      { comments: { nodes: [ownerComment], pageInfo: { hasNextPage: true, endCursor: "cursor-1" } } },
+      { comments: { nodes: [runComment], pageInfo: { hasNextPage: false, endCursor: null } } },
+    ]);
+
+    const comments = await linear.tracker().listComments("id-FAC-1");
+
+    assert.deepEqual(linear.request(1).variables, { issueId: "id-FAC-1", after: "cursor-1" });
+    assert.deepEqual(comments, [ownerComment, runComment]);
+  });
+});
+
 describe("LinearTracker.addLabel", () => {
   it("adds the team's label named like the Factory label to the Issue", async () => {
     const linear = new ScriptedLinear([{ issueLabels: { nodes: [{ id: "label-needs-owner" }] } }, { issueAddLabel: { success: true } }]);
