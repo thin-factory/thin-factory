@@ -28,6 +28,11 @@ export class TriageResultParser {
     }),
   );
 
+  static readonly SCHEMA: z.ZodType<TriageResult> = z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("proposals"), proposals: TriageResultParser.PROPOSALS_SCHEMA }),
+    z.object({ kind: z.literal("failed"), report: z.string().min(1) }),
+  ]);
+
   static parse(harnessResult: HarnessResult): TriageResult {
     if (!harnessResult.succeeded) return TriageResultParser.failed(`The Harness did not succeed:\n\n${harnessResult.output}`);
     const harnessJson = HarnessJsonBlock.readLast(harnessResult.output, TriageResultParser.RESULT_NAME);
