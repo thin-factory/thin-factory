@@ -4,12 +4,14 @@ import type { BuildFinishOutcome, BuildStartOutcome } from "../steps/build-step.
 import type { GateFinishOutcome, GateStartOutcome, StartedGate } from "../steps/gate-step.ts";
 import type { OwnerDecisionStepOutcome } from "../steps/owner-decision-step.ts";
 import type { ReviewabilityResult } from "../steps/reviewability-result.ts";
-import type { TriageStartOutcome } from "../steps/triage-step.ts";
+import type { TriageResult } from "../steps/triage-result.ts";
+import type { TriageFinishOutcome, TriageStartOutcome } from "../steps/triage-step.ts";
 import type { BuildHandoff } from "./build-handoff.ts";
 import type { GateHandoff } from "./gate-handoff.ts";
 import { StartedBuildFile } from "./started-build-file.ts";
 import { StartedGateFile } from "./started-gate-file.ts";
 import { StartedTriageFile } from "./started-triage-file.ts";
+import type { TriageHandoff } from "./triage-handoff.ts";
 import { TriageInputFile } from "./triage-input-file.ts";
 import type { CompositionRoot } from "./composition-root.ts";
 
@@ -60,6 +62,11 @@ interface TriageStartOptions extends StartedTriageOptions, TriageInputOptions {}
 
 interface TriageAgentOptions extends TriageInputOptions {
   readonly handoff: string;
+}
+
+interface TriageFinishOptions extends StartedTriageOptions {
+  readonly handoff: string;
+  readonly agentJobResult: AgentJobResult;
 }
 
 interface OwnerDecisionOptions {
@@ -114,6 +121,28 @@ export class FactoryProgram {
         await compositionRoot.triageHandoff(options.handoff).write(result);
         FactoryProgram.write(program, `Handed off the Triage of ${FactoryProgram.backlogIssueCount(input.issues.length)}: ${result.kind}`);
       });
+    triage
+      .command("finish")
+      .description("Apply the handed-off proposals to the started Triage's Issues still in Backlog, within the Triage rules. Writes nothing and fails unless the agent job handed off proposals. Needs the Provider secrets.")
+      .requiredOption(FactoryProgram.STARTED_TRIAGE_OPTION, "started Triage recorded by triage start")
+      .requiredOption(FactoryProgram.HANDOFF_OPTION, "directory written by triage agent")
+      .addOption(FactoryProgram.agentJobResultOption())
+      .action(async (options: TriageFinishOptions) => {
+        const startedTriage = await StartedTriageFile.read(options.startedTriage);
+        const result = await FactoryProgram.triageResult(options.agentJobResult, compositionRoot.triageHandoff(options.handoff));
+        const outcome = await (await compositionRoot.triageStep()).finish(startedTriage, result);
+        FactoryProgram.write(program, FactoryProgram.describeTriageFinish(outcome));
+      });
+  }
+
+  private static async triageResult(agentJobResult: AgentJobResult, handoff: TriageHandoff): Promise<TriageResult> {
+    if (agentJobResult !== "success") return { kind: "failed", report: `The Triage agent job ended with result ${agentJobResult}, so its handoff was not read.` };
+    return handoff.readResult();
+  }
+
+  private static describeTriageFinish(outcome: TriageFinishOutcome): string {
+    if (outcome.triaged.length === 0) return "Triaged no Issue";
+    return `Triaged ${outcome.triaged.map((issue) => issue.identifier).join(", ")}`;
   }
 
   private static describeTriageStart(outcome: TriageStartOutcome): string {
