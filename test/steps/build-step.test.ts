@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { DEFAULT_CAPS, type Caps } from "../../src/domain/caps.ts";
 import type { Issue } from "../../src/domain/issue.ts";
 import { RunComment } from "../../src/domain/run-comment.ts";
+import type { RunRecord } from "../../src/domain/run-record.ts";
 import type { PullRequest } from "../../src/ports/code-host.ts";
 import type { AgentBuildReport } from "../../src/steps/build-agent.ts";
 import { BuildStep, type StartedBuild } from "../../src/steps/build-step.ts";
@@ -49,6 +50,12 @@ const FAILED_RUN_RECORD = {
   from: "ready",
 };
 
+function gateRecord(result: "succeeded" | "failed", endedAt: string, report?: string): RunRecord {
+  const record: RunRecord = { step: "gate", result, startedAt: endedAt, endedAt, headSha: "head-sha-3" };
+  if (report === undefined) return record;
+  return { ...record, report };
+}
+
 class StepScenarios {
   static create(issues: readonly Issue[], now: Date, caps: Caps = DEFAULT_CAPS) {
     const tracker = new FakeTracker(issues);
@@ -88,6 +95,72 @@ describe("BuildStep.start", () => {
     await step.start();
 
     assert.deepEqual(tracker.statusChanges, [{ issueId: fixIssue.id, status: "Building" }]);
+  });
+
+  it("starts a fix Build of a Ready Issue with an open PR, with the PR and the Issue's latest Gate failure report since its last pass", async () => {
+    const fixIssue: Issue = { ...READY_ISSUE, id: "issue-2", identifier: "FAC-2" };
+    const { tracker, codeHost, step } = StepScenarios.create([fixIssue], STARTED_AT);
+    codeHost.addPullRequest(OPEN_PULL_REQUEST_OF_FAC_2);
+    await tracker.comment(fixIssue.id, RunComment.format(gateRecord("succeeded", "2026-12-02T06:00:00.000Z")));
+    await tracker.comment(fixIssue.id, RunComment.format(gateRecord("failed", "2026-12-02T07:00:00.000Z", "No before and after.")));
+    await tracker.comment(fixIssue.id, RunComment.format(gateRecord("failed", "2026-12-02T08:00:00.000Z", "No way to check it in a minute.")));
+    await tracker.comment(READY_ISSUE.id, RunComment.format(gateRecord("failed", "2026-12-02T08:30:00.000Z", "Another Issue's report.")));
+
+    const outcome = await step.start();
+
+    assert.deepEqual(outcome, {
+      kind: "started",
+      startedBuild: {
+        issue: fixIssue,
+        branch: "factory/FAC-2",
+        startedAt: STARTED_AT.toISOString(),
+        from: "gate",
+        pullRequest: { number: OPEN_PULL_REQUEST_OF_FAC_2.number, url: OPEN_PULL_REQUEST_OF_FAC_2.url },
+        gateReport: "No way to check it in a minute.",
+      },
+    });
+  });
+
+  it("starts a fix Build saying no open Gate failure is recorded when the Issue has none", async () => {
+    const fixIssue: Issue = { ...READY_ISSUE, id: "issue-2", identifier: "FAC-2" };
+    const { codeHost, step } = StepScenarios.create([fixIssue], STARTED_AT);
+    codeHost.addPullRequest(OPEN_PULL_REQUEST_OF_FAC_2);
+
+    const outcome = await step.start();
+
+    assert.equal(outcome.kind, "started");
+    const { startedBuild } = outcome;
+    assert.equal(startedBuild.from, "gate");
+    assert.match(startedBuild.gateReport, /No open Gate failure is recorded for PR #3/);
+  });
+
+  it("starts a fix Build saying no open Gate failure is recorded when a later Gate pass superseded the last failure", async () => {
+    const fixIssue: Issue = { ...READY_ISSUE, id: "issue-2", identifier: "FAC-2" };
+    const { tracker, codeHost, step } = StepScenarios.create([fixIssue], STARTED_AT);
+    codeHost.addPullRequest(OPEN_PULL_REQUEST_OF_FAC_2);
+    await tracker.comment(fixIssue.id, RunComment.format(gateRecord("failed", "2026-12-02T08:00:00.000Z", "No way to check it in a minute.")));
+    await tracker.comment(fixIssue.id, RunComment.format(gateRecord("succeeded", "2026-12-02T08:10:00.000Z")));
+
+    const outcome = await step.start();
+
+    assert.equal(outcome.kind, "started");
+    const { startedBuild } = outcome;
+    assert.equal(startedBuild.from, "gate");
+    assert.match(startedBuild.gateReport, /No open Gate failure is recorded for PR #3/);
+  });
+
+  it("leaves the Issue in Ready when reading its Gate report fails", async () => {
+    const fixIssue: Issue = { ...READY_ISSUE, id: "issue-2", identifier: "FAC-2" };
+    const { tracker, codeHost, step } = StepScenarios.create([fixIssue], STARTED_AT);
+    codeHost.addPullRequest(OPEN_PULL_REQUEST_OF_FAC_2);
+    const listRunRecords = tracker.listRunRecords.bind(tracker);
+    tracker.listRunRecords = (query) => {
+      if (query.issueId !== undefined) return Promise.reject(new Error("Linear answered 503"));
+      return listRunRecords(query);
+    };
+
+    await assert.rejects(step.start(), /Linear answered 503/);
+    assert.deepEqual(tracker.statusChanges, []);
   });
 
   it("idles without a Ready Issue", async () => {
