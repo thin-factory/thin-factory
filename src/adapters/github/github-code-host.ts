@@ -94,6 +94,8 @@ export class GitHubCodeHost implements CodeHost {
 
   private static readonly REIMPLEMENT_COMMAND = /^\/reimplement(?:\s+(?<note>[\s\S]*))?$/;
 
+  private static readonly REJECT_COMMAND = /^\/reject(?:\s+(?<reason>[\s\S]*))?$/;
+
   private static readonly SUCCESS_EXIT_CODE = 0;
 
   private static readonly TRANSFER_DIRECTORY_PREFIX = "factory-push-";
@@ -238,8 +240,12 @@ export class GitHubCodeHost implements CodeHost {
 
   private static commandDecisionOf(body: string): OwnerDecision | undefined {
     const reimplement = GitHubCodeHost.REIMPLEMENT_COMMAND.exec(body);
-    if (reimplement === null) return undefined;
-    return { kind: "reimplement", note: (reimplement.groups?.note ?? "").trim() };
+    if (reimplement !== null) return { kind: "reimplement", note: (reimplement.groups?.note ?? "").trim() };
+    const reject = GitHubCodeHost.REJECT_COMMAND.exec(body);
+    if (reject === null) return undefined;
+    const reason = (reject.groups?.reason ?? "").trim();
+    if (reason === "") return { kind: "reject" };
+    return { kind: "reject", reason };
   }
 
   private static timeOf(timestamp: string | undefined): number {
