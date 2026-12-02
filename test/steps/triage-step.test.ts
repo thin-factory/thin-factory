@@ -29,6 +29,15 @@ const BACKLOG_ISSUE: Issue = {
 
 const ACCEPTANCE_CRITERIA = "## Acceptance criteria\n\n- A kudos shows on the page after posting.";
 
+class TeamLabelsTracker extends FakeTracker {
+  private static readonly TEAM_LABELS: readonly string[] = ["frontend"];
+
+  override async addLabels(issueId: string, labels: readonly string[]): Promise<string[]> {
+    await super.addLabels(issueId, labels.filter((label) => TeamLabelsTracker.TEAM_LABELS.includes(label)));
+    return labels.filter((label) => !TeamLabelsTracker.TEAM_LABELS.includes(label));
+  }
+}
+
 class TriageScenarios {
   static create(issues: readonly Issue[], guidance?: string) {
     const tracker = new FakeTracker(issues);
@@ -163,5 +172,35 @@ describe("TriageStep.finish run comments", () => {
     assert.ok(body.includes("Set the rank to 1."));
     assert.ok(body.includes("Moved the Issue to Ready."));
     assert.ok(body.includes(`Suggestions for the Owner:\n\nSuggested description:\n\n${ACCEPTANCE_CRITERIA}\n\nSplit moderation into its own Issue.`));
+  });
+});
+
+describe("TriageStep.finish labels the team lacks", () => {
+  it("skips a proposed label the team lacks, names it in the run comment and triages the other Issues", async () => {
+    const issues = ["FAC-1", "FAC-2", "FAC-3"].map((identifier) => TriageScenarios.backlogIssue(identifier));
+    const [first, second, third] = issues;
+    assert.ok(first && second && third);
+    const tracker = new TeamLabelsTracker(issues);
+    const step = new TriageStep({ tracker, codeHost: new FakeCodeHost() }, { now: () => ENDED_AT, caps: DEFAULT_CAPS, priorities: PRIORITIES });
+
+    const outcome = await step.finish(TriageScenarios.startedTriage(issues), {
+      kind: "proposals",
+      proposals: [
+        TriageScenarios.proposal(first, { rank: 1 }),
+        TriageScenarios.proposal(second, { labels: ["invented", "frontend"], rank: 2 }),
+        TriageScenarios.proposal(third, { rank: 3, ready: true }),
+      ],
+    });
+
+    assert.deepEqual(
+      outcome.triaged.map((issue) => issue.identifier),
+      ["FAC-1", "FAC-2", "FAC-3"],
+    );
+    assert.deepEqual(tracker.addedLabels, [{ issueId: second.id, label: "frontend" }]);
+    assert.equal(tracker.issue(second.id).rank, 2);
+    assert.equal(tracker.issue(third.id).status, "Ready");
+    const secondComment = tracker.comments.find((comment) => comment.issueId === second.id)?.body ?? "";
+    assert.ok(secondComment.includes("- Added the labels: frontend."));
+    assert.ok(secondComment.includes("- Skipped the labels the team lacks: invented."));
   });
 });
