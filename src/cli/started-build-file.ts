@@ -1,7 +1,7 @@
-import { readFile, writeFile } from "node:fs/promises";
 import { z } from "zod";
 import { ISSUE_PRIORITIES, ISSUE_STATUSES } from "../domain/issue.ts";
 import type { StartedBuild } from "../steps/build-step.ts";
+import { JobOutputFile } from "./job-output-file.ts";
 
 export class StartedBuildFile {
   private static readonly SCHEMA: z.ZodType<StartedBuild> = z.object({
@@ -20,14 +20,13 @@ export class StartedBuildFile {
     startedAt: z.iso.datetime(),
   });
 
+  private static readonly FILE = new JobOutputFile(StartedBuildFile.SCHEMA, "started Build");
+
   static async write(startedBuildPath: string, startedBuild: StartedBuild): Promise<void> {
-    await writeFile(startedBuildPath, `${JSON.stringify(startedBuild)}\n`);
+    await StartedBuildFile.FILE.write(startedBuildPath, startedBuild);
   }
 
   static async read(startedBuildPath: string): Promise<StartedBuild> {
-    const startedBuildText = await readFile(startedBuildPath, "utf8");
-    const validation = StartedBuildFile.SCHEMA.safeParse(JSON.parse(startedBuildText));
-    if (!validation.success) throw new Error(`Invalid started Build at ${startedBuildPath}:\n${z.prettifyError(validation.error)}`);
-    return validation.data;
+    return StartedBuildFile.FILE.read(startedBuildPath);
   }
 }
