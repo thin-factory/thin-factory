@@ -31,6 +31,8 @@ export class AgentRunner {
     "NODE_EXTRA_CA_CERTS",
     "CLAUDE_CODE_OAUTH_TOKEN",
     "ANTHROPIC_API_KEY",
+    "CODEX_API_KEY",
+    "OPENAI_API_KEY",
     "LINEAR_API_KEY",
   ];
 
