@@ -20,7 +20,12 @@ const STARTED_BUILD: StartedBuild = {
   },
   branch: "factory/FAC-1",
   startedAt: "2026-12-02T09:00:00.000Z",
+  from: "ready",
 };
+
+const FIX_PULL_REQUEST = { number: 7, url: "https://github.com/mohasarc/kudospage/pull/7" };
+const GATE_REPORT = "The PR description has no before and after.\n\nAdd screenshots.";
+const FIX_BUILD: StartedBuild = { ...STARTED_BUILD, from: "gate", pullRequest: FIX_PULL_REQUEST, gateReport: GATE_REPORT };
 
 class StartedBuildPaths {
   static async create(): Promise<string> {
@@ -35,6 +40,27 @@ describe("StartedBuildFile", () => {
     await StartedBuildFile.write(startedBuildPath, STARTED_BUILD);
 
     assert.deepEqual(await StartedBuildFile.read(startedBuildPath), STARTED_BUILD);
+  });
+
+  it("reads back the fix Build it wrote, with its PR and Gate report", async () => {
+    const startedBuildPath = await StartedBuildPaths.create();
+
+    await StartedBuildFile.write(startedBuildPath, FIX_BUILD);
+
+    assert.deepEqual(await StartedBuildFile.read(startedBuildPath), FIX_BUILD);
+  });
+
+  it("rejects a fix Build without a Gate report or a PR", async () => {
+    const withoutGateReport = { ...STARTED_BUILD, from: "gate", pullRequest: FIX_PULL_REQUEST };
+    const withEmptyGateReport = { ...withoutGateReport, gateReport: "" };
+    const withoutPullRequest = { ...STARTED_BUILD, from: "gate", gateReport: GATE_REPORT };
+
+    for (const invalidFixBuild of [withoutGateReport, withEmptyGateReport, withoutPullRequest]) {
+      const startedBuildPath = await StartedBuildPaths.create();
+      await writeFile(startedBuildPath, JSON.stringify(invalidFixBuild));
+
+      await assert.rejects(StartedBuildFile.read(startedBuildPath), /Invalid started Build/);
+    }
   });
 
   it("writes the started Build on a single line", async () => {
