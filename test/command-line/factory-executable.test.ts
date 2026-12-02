@@ -141,6 +141,8 @@ describe("bin/factory route", () => {
 class GithubActionsRun {
   static readonly SCHEDULE_EVENT_PATH = fileURLToPath(new URL("../fixtures/github-events/schedule.json", import.meta.url));
 
+  static readonly REPOSITORY_AND_TOKEN = { GITHUB_REPOSITORY: "mohasarc/sandbox", GH_TOKEN: "github-token" };
+
   static async outputFile(): Promise<string> {
     const outputFile = path.join(await mkdtemp(path.join(tmpdir(), "factory-github-output-")), "output");
     await writeFile(outputFile, "");
@@ -155,7 +157,7 @@ describe("bin/factory entry github", () => {
 
     const outcome = await FactoryExecutable.run(["entry", "github"], {
       workingDirectory: projectDirectory,
-      environment: { ...process.env, GITHUB_EVENT_NAME: "schedule", GITHUB_EVENT_PATH: GithubActionsRun.SCHEDULE_EVENT_PATH, GITHUB_OUTPUT: outputFile },
+      environment: { ...process.env, ...GithubActionsRun.REPOSITORY_AND_TOKEN, GITHUB_EVENT_NAME: "schedule", GITHUB_EVENT_PATH: GithubActionsRun.SCHEDULE_EVENT_PATH, GITHUB_OUTPUT: outputFile },
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
@@ -169,7 +171,7 @@ describe("bin/factory entry github", () => {
 
     const outcome = await FactoryExecutable.run(["entry", "github"], {
       workingDirectory: projectDirectory,
-      environment: { ...process.env, GITHUB_EVENT_NAME: "release", GITHUB_EVENT_PATH: GithubActionsRun.SCHEDULE_EVENT_PATH, GITHUB_OUTPUT: outputFile },
+      environment: { ...process.env, ...GithubActionsRun.REPOSITORY_AND_TOKEN, GITHUB_EVENT_NAME: "release", GITHUB_EVENT_PATH: GithubActionsRun.SCHEDULE_EVENT_PATH, GITHUB_OUTPUT: outputFile },
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
@@ -183,7 +185,7 @@ describe("bin/factory entry github", () => {
 
     const outcome = await FactoryExecutable.run(["entry", "github", "--run", "triage"], {
       workingDirectory: projectDirectory,
-      environment: { PATH: harnessStub.searchPath(), GITHUB_EVENT_NAME: "schedule", GITHUB_EVENT_PATH: GithubActionsRun.SCHEDULE_EVENT_PATH, GITHUB_OUTPUT: await GithubActionsRun.outputFile() },
+      environment: { PATH: harnessStub.searchPath(), ...GithubActionsRun.REPOSITORY_AND_TOKEN, GITHUB_EVENT_NAME: "schedule", GITHUB_EVENT_PATH: GithubActionsRun.SCHEDULE_EVENT_PATH, GITHUB_OUTPUT: await GithubActionsRun.outputFile() },
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
@@ -199,7 +201,7 @@ describe("bin/factory entry github", () => {
 
     const outcome = await FactoryExecutable.run(["entry", "github", "--run", "triage"], {
       workingDirectory: projectDirectory,
-      environment: { PATH: harnessStub.searchPath(), GITHUB_EVENT_NAME: "schedule", GITHUB_EVENT_PATH: buildScheduleEventPath, GITHUB_OUTPUT: await GithubActionsRun.outputFile() },
+      environment: { PATH: harnessStub.searchPath(), ...GithubActionsRun.REPOSITORY_AND_TOKEN, GITHUB_EVENT_NAME: "schedule", GITHUB_EVENT_PATH: buildScheduleEventPath, GITHUB_OUTPUT: await GithubActionsRun.outputFile() },
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
@@ -217,6 +219,8 @@ describe("bin/factory entry github", () => {
 
     assert.notEqual(outcome.exitCode, 0);
     assert.match(outcome.stderr, /GITHUB_OUTPUT/);
+    assert.match(outcome.stderr, /GITHUB_REPOSITORY/);
+    assert.match(outcome.stderr, /GH_TOKEN/);
     assert.equal(outcome.stdout, "");
   });
 });
