@@ -126,13 +126,23 @@ describe("FactoryProgram gate", () => {
 
 describe("FactoryProgram build start", () => {
   it("moves the top Ready Issue to Building and records the started Build", async () => {
-    const { tracker, startedBuildPath, output, run } = await ProgramScenarios.create([READY_ISSUE]);
+    const { tracker, codeHost, startedBuildPath, output, run } = await ProgramScenarios.create([READY_ISSUE]);
+    codeHost.addPullRequest({ ...PULL_REQUEST, state: "closed" });
 
     await run(["build", "start", "--started-build", startedBuildPath]);
 
     assert.equal(tracker.issue(READY_ISSUE.id).status, "Building");
     assert.equal((await StartedBuildFile.read(startedBuildPath)).branch, BRANCH);
     assert.deepEqual(output.written, [`Started the Build of FAC-1 on ${BRANCH}\n`]);
+  });
+
+  it("records a fix Build of a Ready Issue with an open PR and prints the PR", async () => {
+    const { startedBuildPath, output, run } = await ProgramScenarios.create([READY_ISSUE]);
+
+    await run(["build", "start", "--started-build", startedBuildPath]);
+
+    assert.equal((await StartedBuildFile.read(startedBuildPath)).from, "gate");
+    assert.deepEqual(output.written, [`Started the fix Build of FAC-1 on ${BRANCH} for PR #7\n`]);
   });
 
   it("prints why the Build idled and records no started Build", async () => {
