@@ -19,6 +19,7 @@ import { ProcessRunner } from "../../src/process/process-runner.ts";
 import { BuildAgent } from "../../src/steps/build-agent.ts";
 import { BuildStep, type StartedBuild } from "../../src/steps/build-step.ts";
 import { GateStep, type StartedGate } from "../../src/steps/gate-step.ts";
+import { MainMovedStep } from "../../src/steps/main-moved-step.ts";
 import { OwnerDecisionStep } from "../../src/steps/owner-decision-step.ts";
 import { ReviewabilityAgent } from "../../src/steps/reviewability-agent.ts";
 import { TriageAgent } from "../../src/steps/triage-agent.ts";
@@ -111,6 +112,7 @@ class ProgramScenarios {
         Promise.resolve(new ReviewabilityAgent(reviewabilityHarness, { projectDirectory: workingDirectory, pullRequestDirectory })),
       gateHandoff: (directory: string) => new GateHandoff(directory),
       ownerDecisionStep: () => Promise.resolve(new OwnerDecisionStep({ tracker, codeHost }, { now: () => new Date(), caps: DEFAULT_CAPS, owners: [OWNER] })),
+      mainMovedStep: () => Promise.resolve(new MainMovedStep({ tracker, codeHost }, { now: () => new Date(), caps: DEFAULT_CAPS })),
     };
     const output = new OutputCapture();
     const run = (args: readonly string[]) => FactoryProgram.create(root).configureOutput(output).parseAsync(args, { from: "user" });
@@ -338,6 +340,62 @@ describe("FactoryProgram owner-decision", () => {
 
     assert.deepEqual(codeHost.mergedPullRequests, []);
     assert.deepEqual(output.written, ["No Owner Decision to act on for PR #7\n"]);
+  });
+});
+
+describe("FactoryProgram main-moved", () => {
+  const inReviewIssue: Issue = { ...READY_ISSUE, status: "In Review" };
+  const otherInReviewIssue: Issue = { ...inReviewIssue, id: "issue-3", identifier: "FAC-3" };
+  const otherPullRequest = { ...PULL_REQUEST, number: 8, url: "https://code-host.test/pull/8", branch: "factory/FAC-3", headSha: "head-sha-3" } as const;
+
+  it("lists the main-moved command in its help", async () => {
+    const { root } = await ProgramScenarios.create([]);
+
+    assert.match(FactoryProgram.create(root).helpInformation(), /^\s+main-moved\b/m);
+  });
+
+  it("merges the default branch into the waiting Factory PRs, fails the Gate round of a conflicting one and prints both", async () => {
+    const { tracker, codeHost, output, run } = await ProgramScenarios.create([inReviewIssue, otherInReviewIssue]);
+    codeHost.addPullRequest(otherPullRequest);
+    codeHost.conflictWithMain(otherPullRequest.branch);
+
+    await run(["main-moved"]);
+
+    assert.deepEqual(codeHost.pullRequestsUpdatedFromMain, [PULL_REQUEST.number]);
+    assert.equal(tracker.issue(otherInReviewIssue.id).status, "Ready");
+    assert.deepEqual(output.written, ["Merged the default branch into PR #7\n", "PR #8 conflicts with the default branch; failed its Gate round\n"]);
+  });
+
+  it("prints that a conflict on the last Gate round went to the Owner", async () => {
+    const { tracker, codeHost, output, run } = await ProgramScenarios.create([inReviewIssue]);
+    await EarlierGateRounds.seed(tracker, 2);
+    codeHost.conflictWithMain(PULL_REQUEST.branch);
+
+    await run(["main-moved"]);
+
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "Backlog");
+    assert.deepEqual(output.written, ["PR #7 conflicts with the default branch on the last Gate round; closed it and returned FAC-1 to Backlog for the Owner\n"]);
+  });
+
+  it("prints a PR whose update failed and fails after updating the others", async () => {
+    const { codeHost, output, run } = await ProgramScenarios.create([inReviewIssue, otherInReviewIssue]);
+    codeHost.addPullRequest(otherPullRequest);
+    codeHost.failUpdateFromMain(PULL_REQUEST.branch, "Updating factory/FAC-1 failed: rejected");
+
+    await assert.rejects(run(["main-moved"]), /Could not update 1 Factory PR/);
+
+    assert.deepEqual(codeHost.pullRequestsUpdatedFromMain, [otherPullRequest.number]);
+    assert.deepEqual(output.written, ["Merged the default branch into PR #8\n", "Could not update PR #7: Updating factory/FAC-1 failed: rejected\n"]);
+  });
+
+  it("prints that no Factory PR waits for the default branch", async () => {
+    const { codeHost, output, run } = await ProgramScenarios.create([READY_ISSUE]);
+    codeHost.addPullRequest({ ...PULL_REQUEST, state: "closed" });
+
+    await run(["main-moved"]);
+
+    assert.deepEqual(codeHost.pullRequestsUpdatedFromMain, []);
+    assert.deepEqual(output.written, ["No Factory PR waits for the default branch\n"]);
   });
 });
 

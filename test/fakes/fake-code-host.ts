@@ -48,6 +48,7 @@ export class FakeCodeHost implements CodeHost {
   private readonly decisionEvents: OwnerDecisionEvent[] = [];
   private readonly closers = new Map<number, string>();
   private readonly branchesConflictingWithMain = new Set<string>();
+  private readonly updateFromMainFailures = new Map<string, string>();
 
   openPullRequest(draft: PullRequestDraft): Promise<PullRequestReference> {
     this.openedPullRequests.push(draft);
@@ -96,7 +97,13 @@ export class FakeCodeHost implements CodeHost {
     this.branchesConflictingWithMain.add(branch);
   }
 
+  failUpdateFromMain(branch: string, reason: string): void {
+    this.updateFromMainFailures.set(branch, reason);
+  }
+
   async updatePullRequestFromMain(pullRequest: PullRequest): Promise<UpdateFromMainOutcome> {
+    const failure = this.updateFromMainFailures.get(pullRequest.branch);
+    if (failure !== undefined) throw new Error(failure);
     const current = await this.readPullRequest(pullRequest.number);
     if (current.state !== "open") throw new Error(`FakeCodeHost PR #${String(pullRequest.number)} is not open`);
     if (current.headSha !== pullRequest.headSha) throw new Error(`FakeCodeHost PR #${String(pullRequest.number)} is at ${current.headSha}, not ${pullRequest.headSha}`);
