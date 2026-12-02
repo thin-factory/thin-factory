@@ -358,6 +358,34 @@ describe("GitHubCodeHost.closePullRequest deleting its branch", () => {
   });
 });
 
+describe("GitHubCodeHost.closePullRequest deleting a branch that is already gone", () => {
+  const MISSING_REFERENCE_STATUS = 422;
+  const FORBIDDEN_STATUS = 403;
+
+  function codeHostDeletingWith(deleteStatus: number, message = "Reference does not exist"): GitHubCodeHost {
+    const fetchClose: typeof fetch = (_input, init) => {
+      if (init?.method === "DELETE") return Promise.resolve(Response.json({ message }, { status: deleteStatus }));
+      return Promise.resolve(Response.json({ number: PULL_REQUEST_NUMBER, html_url: PULL_REQUEST_URL, state: "closed", head: { ref: BRANCH } }));
+    };
+    return new GitHubCodeHost({
+      octokit: new Octokit({ request: { fetch: fetchClose } }),
+      repository: REPOSITORY,
+      pushUrl: "https://github.com/mohasarc/kudospage.git",
+      token: TOKEN,
+      processRunner: new ProcessRunner(),
+    });
+  }
+
+  it("treats a branch GitHub reports as missing as deleted", async () => {
+    await codeHostDeletingWith(MISSING_REFERENCE_STATUS).closePullRequest(PULL_REQUEST_NUMBER, { deleteBranch: true });
+  });
+
+  it("rejects when GitHub refuses to delete the branch for another reason", async () => {
+    await assert.rejects(codeHostDeletingWith(FORBIDDEN_STATUS).closePullRequest(PULL_REQUEST_NUMBER, { deleteBranch: true }));
+    await assert.rejects(codeHostDeletingWith(MISSING_REFERENCE_STATUS, "Validation Failed").closePullRequest(PULL_REQUEST_NUMBER, { deleteBranch: true }));
+  });
+});
+
 describe("GitHubCodeHost.mergePullRequest", () => {
   it("merges the PR through the pulls API only while its head is still the given SHA", async () => {
     const requests: unknown[] = [];
