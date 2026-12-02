@@ -126,6 +126,10 @@ export class GitHubCodeHost implements CodeHost {
     await this.octokit.rest.pulls.merge({ ...this.coordinates, pull_number: pullRequestNumber, sha: headSha });
   }
 
+  async commentOnPullRequest(pullRequestNumber: number, body: string): Promise<void> {
+    await this.octokit.rest.issues.createComment({ ...this.coordinates, issue_number: pullRequestNumber, body });
+  }
+
   async readPullRequest(pullRequestNumber: number): Promise<PullRequest> {
     const { data } = await this.octokit.rest.pulls.get({ ...this.coordinates, pull_number: pullRequestNumber });
     return GitHubCodeHost.pullRequestOf(data, data.merged);

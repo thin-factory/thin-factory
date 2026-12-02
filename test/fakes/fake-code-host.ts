@@ -25,6 +25,11 @@ interface Approval {
   readonly headSha: string;
 }
 
+export interface PullRequestComment {
+  readonly pullRequestNumber: number;
+  readonly body: string;
+}
+
 export class FakeCodeHost implements CodeHost {
   readonly openedPullRequests: PullRequestDraft[] = [];
   readonly checkReads: CheckRead[] = [];
@@ -32,6 +37,7 @@ export class FakeCodeHost implements CodeHost {
   readonly updatedPullRequests: PullRequestUpdate[] = [];
   readonly closedPullRequests: number[] = [];
   readonly mergedPullRequests: number[] = [];
+  readonly pullRequestComments: PullRequestComment[] = [];
   private readonly pullRequests = new Map<number, PullRequest>();
   private readonly checks = new Map<string, CheckSummary>();
   private readonly approvals: Approval[] = [];
@@ -95,6 +101,11 @@ export class FakeCodeHost implements CodeHost {
     if (pullRequest.headSha !== headSha) throw new Error(`FakeCodeHost PR #${String(pullRequestNumber)} is at ${pullRequest.headSha}, not ${headSha}`);
     this.pullRequests.set(pullRequestNumber, { ...pullRequest, state: "merged" });
     this.mergedPullRequests.push(pullRequestNumber);
+  }
+
+  async commentOnPullRequest(pullRequestNumber: number, body: string): Promise<void> {
+    await this.readPullRequest(pullRequestNumber);
+    this.pullRequestComments.push({ pullRequestNumber, body });
   }
 
   readChecks(headSha: string, ciWorkflow: string): Promise<CheckSummary> {

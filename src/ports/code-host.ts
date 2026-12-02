@@ -42,6 +42,7 @@ export interface CodeHost {
   updatePullRequest(pullRequestNumber: number, description: PullRequestDescription): Promise<void>;
   closePullRequest(pullRequestNumber: number): Promise<void>;
   mergePullRequest(pullRequestNumber: number, headSha: string): Promise<void>;
+  commentOnPullRequest(pullRequestNumber: number, body: string): Promise<void>;
   readChecks(headSha: string, ciWorkflow: string): Promise<CheckSummary>;
   readOwnerDecision(pullRequestNumber: number, owners: readonly string[]): Promise<OwnerDecision | undefined>;
 }

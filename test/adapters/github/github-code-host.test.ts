@@ -360,6 +360,35 @@ describe("GitHubCodeHost.mergePullRequest", () => {
   });
 });
 
+describe("GitHubCodeHost.commentOnPullRequest", () => {
+  it("comments on the PR's conversation through the issues API", async () => {
+    const requests: unknown[] = [];
+    const fetchComment: typeof fetch = (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input.toString());
+      const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      requests.push({ method: init?.method, path: url.pathname, body });
+      return Promise.resolve(Response.json({ id: 1 }, { status: CREATED_STATUS }));
+    };
+    const codeHost = new GitHubCodeHost({
+      octokit: new Octokit({ request: { fetch: fetchComment } }),
+      repository: REPOSITORY,
+      pushUrl: "https://github.com/mohasarc/kudospage.git",
+      token: TOKEN,
+      processRunner: new ProcessRunner(),
+    });
+
+    await codeHost.commentOnPullRequest(PULL_REQUEST_NUMBER, "Waiting for the Gate.");
+
+    assert.deepEqual(requests, [
+      {
+        method: "POST",
+        path: `/repos/${REPOSITORY}/issues/${String(PULL_REQUEST_NUMBER)}/comments`,
+        body: { body: "Waiting for the Gate." },
+      },
+    ]);
+  });
+});
+
 describe("GitHubCodeHost.readPullRequest", () => {
   const pullRequestPath = `/repos/${REPOSITORY}/pulls/${String(PULL_REQUEST_NUMBER)}`;
   const sameRepository = { full_name: REPOSITORY };
