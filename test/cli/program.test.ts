@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { BuildHandoff } from "../../src/cli/build-handoff.ts";
+import { GateHandoff } from "../../src/cli/gate-handoff.ts";
 import { StartedBuildFile } from "../../src/cli/started-build-file.ts";
 import { StartedGateFile } from "../../src/cli/started-gate-file.ts";
 import { FactoryProgram } from "../../src/cli/program.ts";
@@ -12,7 +13,8 @@ import type { Issue } from "../../src/domain/issue.ts";
 import { ProcessRunner } from "../../src/process/process-runner.ts";
 import { BuildAgent } from "../../src/steps/build-agent.ts";
 import { BuildStep, type StartedBuild } from "../../src/steps/build-step.ts";
-import { GateStep } from "../../src/steps/gate-step.ts";
+import { GateStep, type StartedGate } from "../../src/steps/gate-step.ts";
+import { ReviewabilityAgent } from "../../src/steps/reviewability-agent.ts";
 import { FakeCodeHost } from "../fakes/fake-code-host.ts";
 import { FakeHarness } from "../fakes/fake-harness.ts";
 import { FakeTracker } from "../fakes/fake-tracker.ts";
@@ -35,6 +37,13 @@ const STARTED_BUILD: StartedBuild = { issue: READY_ISSUE, branch: BRANCH, starte
 const BRIEF_PATH = "decision-brief.md";
 const DECISION_BRIEF = "## Why\n";
 const HEAD_SHA = "head-sha-1";
+const STARTED_GATE: StartedGate = {
+  issue: { ...READY_ISSUE, status: "In Review" },
+  pullRequestNumber: 7,
+  headSha: HEAD_SHA,
+  pullRequestBody: DECISION_BRIEF,
+  startedAt: "2026-12-02T10:00:00.000Z",
+};
 const PULL_REQUEST = { number: 7, url: "https://code-host.test/pull/7", branch: BRANCH, headSha: HEAD_SHA, body: DECISION_BRIEF, state: "open", fromFork: false } as const;
 
 class OutputCapture {
@@ -58,15 +67,19 @@ class ProgramScenarios {
     codeHost.addPullRequest(PULL_REQUEST);
     const buildResult = { kind: "pull-request", branch: BRANCH, title: READY_ISSUE.title, briefPath: BRIEF_PATH };
     const harness = new FakeHarness([{ succeeded: true, output: `\`\`\`json\n${JSON.stringify(buildResult)}\n\`\`\`` }]);
+    const reviewabilityHarness = new FakeHarness([{ succeeded: true, output: `\`\`\`json\n${JSON.stringify({ verdict: "pass" })}\n\`\`\`` }]);
     const root = {
       buildStep: () => Promise.resolve(new BuildStep({ tracker, codeHost }, { now: () => new Date(), caps: DEFAULT_CAPS })),
       buildAgent: () => Promise.resolve(new BuildAgent(harness, { projectDirectory: workingDirectory, checkCommands: [] })),
       buildHandoff: (directory: string) => new BuildHandoff({ directory, projectDirectory: workingDirectory, processRunner: new ProcessRunner() }),
       gateStep: () => Promise.resolve(new GateStep({ tracker, codeHost }, { now: () => new Date(), caps: DEFAULT_CAPS, ciWorkflow: "CI" })),
+      reviewabilityAgent: (pullRequestDirectory: string) =>
+        Promise.resolve(new ReviewabilityAgent(reviewabilityHarness, { projectDirectory: workingDirectory, pullRequestDirectory })),
+      gateHandoff: (directory: string) => new GateHandoff(directory),
     };
     const output = new OutputCapture();
     const run = (args: readonly string[]) => FactoryProgram.create(root).configureOutput(output).parseAsync(args, { from: "user" });
-    return { tracker, codeHost, harness, startedBuildPath, startedGatePath, handoffDirectory, root, output, run };
+    return { tracker, codeHost, harness, reviewabilityHarness, startedBuildPath, startedGatePath, handoffDirectory, root, output, run };
   }
 }
 
@@ -238,5 +251,19 @@ describe("FactoryProgram gate start", () => {
     assert.equal(tracker.issue(READY_ISSUE.id).status, "Ready");
     assert.deepEqual(output.written, ["Gate failed FAC-1 on its checks; returned it to Ready\n"]);
     await assert.rejects(access(startedGatePath));
+  });
+});
+
+describe("FactoryProgram gate agent", () => {
+  it("runs the ReviewabilityAgent on the started Gate and the PR head checkout, and hands off its result", async () => {
+    const { reviewabilityHarness, startedGatePath, handoffDirectory, root, output, run } = await ProgramScenarios.create([]);
+    await StartedGateFile.write(startedGatePath, STARTED_GATE);
+
+    await run(["gate", "agent", "--started-gate", startedGatePath, "--pull-request-checkout", "/work/pull-request", "--handoff", handoffDirectory]);
+
+    assert.ok(reviewabilityHarness.requests[0]?.prompt.includes(`## PR description\n\n${DECISION_BRIEF}`));
+    assert.ok(reviewabilityHarness.requests[0]?.prompt.includes("## PR head checkout\n\n/work/pull-request"));
+    assert.deepEqual(await root.gateHandoff(handoffDirectory).readResult(), { verdict: "pass" });
+    assert.deepEqual(output.written, ["Handed off the Reviewability Check of FAC-1: pass\n"]);
   });
 });
