@@ -108,3 +108,13 @@ describe("KitPrompt.compose missing Project files", () => {
     ]);
   });
 });
+
+describe("KitPrompt.compose Factory directory", () => {
+  it("says Kit paths such as kits/… and providers/… are relative to the Factory directory", async () => {
+    const sources = await KitFixture.triageSources();
+
+    const prompt = await KitPrompt.compose("triage", sources, SCHEDULE_FACTS);
+
+    assert.ok(prompt.includes(`relative to the Factory directory: ${sources.factoryDirectory}\n`), prompt);
+  });
+});
