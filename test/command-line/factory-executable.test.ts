@@ -6,12 +6,18 @@ import { ProcessRunner, type ProcessOutcome } from "../../src/agent-run/process-
 
 const FACTORY_EXECUTABLE = fileURLToPath(new URL("../../bin/factory", import.meta.url));
 
+interface FactoryExecutableRun {
+  readonly workingDirectory: string;
+  readonly environment: NodeJS.ProcessEnv;
+}
+
 class FactoryExecutable {
-  static run(args: readonly string[]): Promise<ProcessOutcome> {
+  static run(args: readonly string[], executableRun: FactoryExecutableRun = { workingDirectory: tmpdir(), environment: process.env }): Promise<ProcessOutcome> {
     return new ProcessRunner().run({
       command: process.execPath,
       args: [FACTORY_EXECUTABLE, ...args],
-      workingDirectory: tmpdir(),
+      workingDirectory: executableRun.workingDirectory,
+      environment: executableRun.environment,
     });
   }
 }
