@@ -129,6 +129,33 @@ describe("Router.select with the default route table for the Gate", () => {
   it("selects the Gate when the default branch moves", () => {
     assert.deepEqual(router.select({ kind: "main.moved" }).steps, ["gate"]);
   });
+
+  const factoryPullRequestOpened: PullRequestOpenedEvent = {
+    kind: "pr.opened",
+    pullRequest: { branch: "factory/KUD-42", author: "factory-builder" },
+    actor: "factory-builder",
+  };
+
+  it("selects the Gate when a Factory PR opens in a Project without CI", () => {
+    const decision = new Router(RouteTable.default(), { ...NO_ROLES, continuousIntegration: "absent" }).select(factoryPullRequestOpened);
+
+    assert.deepEqual(decision.steps, ["gate"]);
+  });
+
+  it("selects no Step when a Factory PR opens in a Project with CI", () => {
+    const decision = new Router(RouteTable.default(), { ...NO_ROLES, continuousIntegration: "present" }).select(factoryPullRequestOpened);
+
+    assert.deepEqual(decision.steps, []);
+  });
+
+  it("selects no Step when another PR opens in a Project without CI", () => {
+    const decision = new Router(RouteTable.default(), { ...NO_ROLES, continuousIntegration: "absent" }).select({
+      ...factoryPullRequestOpened,
+      pullRequest: { branch: "feature/x", author: "mohasarc" },
+    });
+
+    assert.deepEqual(decision.steps, []);
+  });
 });
 
 describe("Router.select actor filter", () => {
