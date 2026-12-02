@@ -1,5 +1,6 @@
 import { access, readdir } from "node:fs/promises";
 import path from "node:path";
+import type { GateRoundAssessment } from "../guards/gate-round-guard.ts";
 import type { FactoryEvent, StepName } from "../routing/factory-event.ts";
 
 export interface KitPromptSources {
@@ -13,6 +14,7 @@ export type BuildCall = { readonly section: "pick" } | { readonly section: "buil
 
 export interface StepCallFacts {
   readonly buildCall?: BuildCall;
+  readonly gateRound?: GateRoundAssessment;
 }
 
 export interface KitPromptFacts extends StepCallFacts {
@@ -34,6 +36,7 @@ export class KitPrompt {
       KitPrompt.factoryDirectorySection(sources.factoryDirectory),
       KitPrompt.eventSection(facts.event),
       ...KitPrompt.buildCallSections(facts.buildCall),
+      ...KitPrompt.gateRoundSections(facts.gateRound),
       KitPrompt.statusLinesSection(facts.statusLines),
     ];
     return `${sections.join(KitPrompt.SECTION_SEPARATOR)}\n`;
@@ -103,6 +106,11 @@ export class KitPrompt {
     if (buildCall === undefined) return [];
     if (buildCall.section === "pick") return ["Build call: pick"];
     return [`Build call: build\n- claimed Issue: ${buildCall.issue}`];
+  }
+
+  private static gateRoundSections(gateRound: GateRoundAssessment | undefined): string[] {
+    if (gateRound === undefined) return [];
+    return [`Gate round: ${String(gateRound.round)} of ${String(gateRound.maxGateRounds)} (${gateRound.mode})`];
   }
 
   private static statusLinesSection(statusLines: boolean): string {
