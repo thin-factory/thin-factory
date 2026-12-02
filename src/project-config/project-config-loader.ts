@@ -84,7 +84,12 @@ export class ProjectConfigLoader {
   private static readonly UNKNOWN_KEY = "unknown key";
 
   static async load(projectDirectory: string): Promise<ProjectConfigResult> {
-    const configFile = await ProjectConfigLoader.configFileContent(path.join(projectDirectory, ProjectConfigLoader.CONFIG_PATH));
+    const configText = await ProjectConfigLoader.configText(path.join(projectDirectory, ProjectConfigLoader.CONFIG_PATH));
+    if (configText === undefined) return ProjectConfigLoader.validate(ProjectConfigLoader.NO_KEYS);
+    return ProjectConfigLoader.validate(parseYaml(configText));
+  }
+
+  private static validate(configFile: unknown): ProjectConfigResult {
     const parsed = ProjectConfigLoader.SCHEMA.safeParse(configFile);
     if (parsed.success) return { valid: true, config: parsed.data };
     return { valid: false, problems: parsed.error.issues.flatMap((issue) => ProjectConfigLoader.describeIssue(issue)) };
@@ -101,11 +106,11 @@ export class ProjectConfigLoader {
     return keys.map(String).join(ProjectConfigLoader.KEY_PATH_SEPARATOR);
   }
 
-  private static async configFileContent(configPath: string): Promise<unknown> {
+  private static async configText(configPath: string): Promise<string | undefined> {
     try {
-      return parseYaml(await readFile(configPath, "utf8"));
+      return await readFile(configPath, "utf8");
     } catch (error) {
-      if (ProjectConfigLoader.isMissingFile(error)) return ProjectConfigLoader.NO_KEYS;
+      if (ProjectConfigLoader.isMissingFile(error)) return undefined;
       throw error;
     }
   }
