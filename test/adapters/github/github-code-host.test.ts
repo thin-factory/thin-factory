@@ -331,6 +331,35 @@ describe("GitHubCodeHost.closePullRequest", () => {
   });
 });
 
+describe("GitHubCodeHost.mergePullRequest", () => {
+  it("merges the PR through the pulls API only while its head is still the given SHA", async () => {
+    const requests: unknown[] = [];
+    const fetchMerge: typeof fetch = (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input.toString());
+      const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      requests.push({ method: init?.method, path: url.pathname, body });
+      return Promise.resolve(Response.json({ sha: "merge-sha", merged: true, message: "Pull Request successfully merged" }));
+    };
+    const codeHost = new GitHubCodeHost({
+      octokit: new Octokit({ request: { fetch: fetchMerge } }),
+      repository: REPOSITORY,
+      pushUrl: "https://github.com/mohasarc/kudospage.git",
+      token: TOKEN,
+      processRunner: new ProcessRunner(),
+    });
+
+    await codeHost.mergePullRequest(PULL_REQUEST_NUMBER, "head-sha-2");
+
+    assert.deepEqual(requests, [
+      {
+        method: "PUT",
+        path: `/repos/${REPOSITORY}/pulls/${String(PULL_REQUEST_NUMBER)}/merge`,
+        body: { sha: "head-sha-2" },
+      },
+    ]);
+  });
+});
+
 describe("GitHubCodeHost.readPullRequest", () => {
   const pullRequestPath = `/repos/${REPOSITORY}/pulls/${String(PULL_REQUEST_NUMBER)}`;
   const sameRepository = { full_name: REPOSITORY };

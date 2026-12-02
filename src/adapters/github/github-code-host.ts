@@ -122,6 +122,10 @@ export class GitHubCodeHost implements CodeHost {
     await this.octokit.rest.pulls.update({ ...this.coordinates, pull_number: pullRequestNumber, state: GitHubCodeHost.CLOSED_STATE });
   }
 
+  async mergePullRequest(pullRequestNumber: number, headSha: string): Promise<void> {
+    await this.octokit.rest.pulls.merge({ ...this.coordinates, pull_number: pullRequestNumber, sha: headSha });
+  }
+
   async readPullRequest(pullRequestNumber: number): Promise<PullRequest> {
     const { data } = await this.octokit.rest.pulls.get({ ...this.coordinates, pull_number: pullRequestNumber });
     return GitHubCodeHost.pullRequestOf(data, data.merged);

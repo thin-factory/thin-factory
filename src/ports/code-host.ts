@@ -41,6 +41,7 @@ export interface CodeHost {
   pushPullRequestBranch(branchPush: BranchPush): Promise<void>;
   updatePullRequest(pullRequestNumber: number, description: PullRequestDescription): Promise<void>;
   closePullRequest(pullRequestNumber: number): Promise<void>;
+  mergePullRequest(pullRequestNumber: number, headSha: string): Promise<void>;
   readChecks(headSha: string, ciWorkflow: string): Promise<CheckSummary>;
   readOwnerDecision(pullRequestNumber: number, owners: readonly string[]): Promise<OwnerDecision | undefined>;
 }

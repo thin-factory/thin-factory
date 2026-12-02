@@ -31,6 +31,7 @@ export class FakeCodeHost implements CodeHost {
   readonly pushedBranches: BranchPush[] = [];
   readonly updatedPullRequests: PullRequestUpdate[] = [];
   readonly closedPullRequests: number[] = [];
+  readonly mergedPullRequests: number[] = [];
   private readonly pullRequests = new Map<number, PullRequest>();
   private readonly checks = new Map<string, CheckSummary>();
   private readonly approvals: Approval[] = [];
@@ -87,6 +88,13 @@ export class FakeCodeHost implements CodeHost {
     this.pullRequests.set(pullRequestNumber, { ...pullRequest, state: "closed" });
     this.closedPullRequests.push(pullRequestNumber);
     return Promise.resolve();
+  }
+
+  async mergePullRequest(pullRequestNumber: number, headSha: string): Promise<void> {
+    const pullRequest = await this.readPullRequest(pullRequestNumber);
+    if (pullRequest.headSha !== headSha) throw new Error(`FakeCodeHost PR #${String(pullRequestNumber)} is at ${pullRequest.headSha}, not ${headSha}`);
+    this.pullRequests.set(pullRequestNumber, { ...pullRequest, state: "merged" });
+    this.mergedPullRequests.push(pullRequestNumber);
   }
 
   readChecks(headSha: string, ciWorkflow: string): Promise<CheckSummary> {
