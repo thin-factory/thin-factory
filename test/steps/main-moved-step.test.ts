@@ -38,10 +38,16 @@ const OTHER_PULL_REQUEST: PullRequest = { ...PULL_REQUEST, number: 8, url: "http
 const CONFLICT_REPORT =
   "PR #7 conflicts with the default branch, so the Factory could not merge it in. Merge the default branch into factory/FAC-1, resolve the conflicts and commit the merge; do not rebase the branch.";
 
+class UpdateRejectingCodeHost extends FakeCodeHost {
+  override updatePullRequestFromMain(pullRequest: PullRequest): ReturnType<FakeCodeHost["updatePullRequestFromMain"]> {
+    if (pullRequest.number === PULL_REQUEST.number) return Promise.reject(new Error("Updating factory/FAC-1 failed:\n! [rejected] (fetch first)"));
+    return super.updatePullRequestFromMain(pullRequest);
+  }
+}
+
 class MainMovedScenarios {
-  static create(issues: readonly Issue[], pullRequests: readonly PullRequest[]) {
+  static create(issues: readonly Issue[], pullRequests: readonly PullRequest[], codeHost: FakeCodeHost = new FakeCodeHost()) {
     const tracker = new FakeTracker(issues);
-    const codeHost = new FakeCodeHost();
     for (const pullRequest of pullRequests) codeHost.addPullRequest(pullRequest);
     const step = new MainMovedStep({ tracker, codeHost }, { runLink: RUN_LINK, now: () => MOVED_AT, caps: DEFAULT_CAPS });
     return { tracker, codeHost, step };
@@ -67,7 +73,7 @@ describe("MainMovedStep.run", () => {
 
     const outcome = await step.run();
 
-    assert.deepEqual(outcome, { updated: [PULL_REQUEST, OTHER_PULL_REQUEST], conflicted: [], escalated: [] });
+    assert.deepEqual(outcome, { updated: [PULL_REQUEST, OTHER_PULL_REQUEST], conflicted: [], escalated: [], failed: [] });
     assert.deepEqual(codeHost.pullRequestsUpdatedFromMain, [PULL_REQUEST.number, OTHER_PULL_REQUEST.number]);
     assert.deepEqual(tracker.statusChanges, []);
     assert.deepEqual(
@@ -86,7 +92,7 @@ describe("MainMovedStep.run", () => {
 
     const outcome = await step.run();
 
-    assert.deepEqual(outcome, { updated: [], conflicted: [], escalated: [] });
+    assert.deepEqual(outcome, { updated: [], conflicted: [], escalated: [], failed: [] });
     assert.deepEqual(codeHost.pullRequestsUpdatedFromMain, []);
     assert.deepEqual(tracker.comments, []);
   });
@@ -97,7 +103,7 @@ describe("MainMovedStep.run", () => {
 
     const outcome = await step.run();
 
-    assert.deepEqual(outcome, { updated: [PULL_REQUEST], conflicted: [], escalated: [] });
+    assert.deepEqual(outcome, { updated: [PULL_REQUEST], conflicted: [], escalated: [], failed: [] });
     assert.deepEqual(codeHost.pullRequestsUpdatedFromMain, [PULL_REQUEST.number]);
     assert.deepEqual(tracker.statusChanges, []);
   });
@@ -108,7 +114,7 @@ describe("MainMovedStep.run", () => {
 
     const outcome = await step.run();
 
-    assert.deepEqual(outcome, { updated: [], conflicted: [], escalated: [] });
+    assert.deepEqual(outcome, { updated: [], conflicted: [], escalated: [], failed: [] });
     assert.deepEqual(codeHost.pullRequestsUpdatedFromMain, []);
     assert.deepEqual(tracker.comments, []);
   });
@@ -118,7 +124,7 @@ describe("MainMovedStep.run", () => {
 
     const outcome = await step.run();
 
-    assert.deepEqual(outcome, { updated: [OTHER_PULL_REQUEST], conflicted: [], escalated: [] });
+    assert.deepEqual(outcome, { updated: [OTHER_PULL_REQUEST], conflicted: [], escalated: [], failed: [] });
     assert.deepEqual(codeHost.pullRequestsUpdatedFromMain, [OTHER_PULL_REQUEST.number]);
   });
 
@@ -128,7 +134,7 @@ describe("MainMovedStep.run", () => {
 
     const outcome = await step.run();
 
-    assert.deepEqual(outcome, { updated: [OTHER_PULL_REQUEST], conflicted: [PULL_REQUEST], escalated: [] });
+    assert.deepEqual(outcome, { updated: [OTHER_PULL_REQUEST], conflicted: [PULL_REQUEST], escalated: [], failed: [] });
     assert.deepEqual(tracker.statusChanges, [{ issueId: IN_REVIEW_ISSUE.id, status: "Ready" }]);
     assert.deepEqual(await codeHost.readPullRequest(PULL_REQUEST.number), PULL_REQUEST);
     const conflictComments = tracker.comments.filter((comment) => comment.issueId === IN_REVIEW_ISSUE.id);
@@ -152,12 +158,33 @@ describe("MainMovedStep.run", () => {
 
     const outcome = await step.run();
 
-    assert.deepEqual(outcome, { updated: [], conflicted: [], escalated: [PULL_REQUEST] });
+    assert.deepEqual(outcome, { updated: [], conflicted: [], escalated: [PULL_REQUEST], failed: [] });
     assert.deepEqual(tracker.statusChanges, [{ issueId: IN_REVIEW_ISSUE.id, status: "Backlog" }]);
     assert.deepEqual(tracker.addedLabels, [{ issueId: IN_REVIEW_ISSUE.id, label: "needs-owner" }]);
     assert.deepEqual(codeHost.closedPullRequests, [PULL_REQUEST.number]);
     const escalation = tracker.comments.slice(commentsBefore);
     assert.equal(escalation.length, 1);
     assert.ok(escalation[0]?.body.includes(`Round 3 at ${PULL_REQUEST.headSha}:\n\n${CONFLICT_REPORT}`));
+  });
+
+  it("records a PR whose update fails on its Issue and still updates the others", async () => {
+    const { tracker, codeHost, step } = MainMovedScenarios.create([IN_REVIEW_ISSUE, OTHER_IN_REVIEW_ISSUE], [PULL_REQUEST, OTHER_PULL_REQUEST], new UpdateRejectingCodeHost());
+
+    const outcome = await step.run();
+
+    const reason = "Updating factory/FAC-1 failed:\n! [rejected] (fetch first)";
+    assert.deepEqual(outcome, { updated: [OTHER_PULL_REQUEST], conflicted: [], escalated: [], failed: [{ pullRequest: PULL_REQUEST, reason }] });
+    assert.deepEqual(codeHost.pullRequestsUpdatedFromMain, [OTHER_PULL_REQUEST.number]);
+    assert.deepEqual(tracker.statusChanges, []);
+    const failureComments = tracker.comments.filter((comment) => comment.issueId === IN_REVIEW_ISSUE.id);
+    assert.equal(failureComments.length, 1);
+    assert.deepEqual(RunComment.parse(failureComments[0]?.body ?? ""), {
+      step: "main-moved",
+      result: "failed",
+      startedAt: MOVED_AT.toISOString(),
+      endedAt: MOVED_AT.toISOString(),
+      runLink: RUN_LINK,
+      report: reason,
+    });
   });
 });
