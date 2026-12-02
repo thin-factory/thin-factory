@@ -17,7 +17,7 @@ export interface Route {
 export class RouteTable {
   private static readonly DEFAULT_TABLE_FILE = new URL("./default-route-table.yml", import.meta.url);
 
-  private static readonly ROUTES_SCHEMA: z.ZodType<readonly Route[]> = z.array(
+  static readonly SCHEMA: z.ZodType<RouteTable> = z.array(
     z.strictObject({
       on: z.enum(FACTORY_EVENT_KINDS),
       step: z.enum(STEP_NAMES),
@@ -26,7 +26,7 @@ export class RouteTable {
         step: z.enum(STEP_NAMES).exactOptional(),
       }).prefault({}),
     }),
-  );
+  ).transform((routes) => new RouteTable(routes));
 
   readonly routes: readonly Route[];
 
@@ -39,6 +39,6 @@ export class RouteTable {
   }
 
   static parse(yamlText: string): RouteTable {
-    return new RouteTable(RouteTable.ROUTES_SCHEMA.parse(parseYaml(yamlText)));
+    return RouteTable.SCHEMA.parse(parseYaml(yamlText));
   }
 }
