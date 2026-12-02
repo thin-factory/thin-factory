@@ -58,6 +58,33 @@ class ScriptedGitHub {
   }
 }
 
+class ScriptedGitHubReads {
+  readonly requestedPaths: string[] = [];
+  private readonly responses: ReadonlyMap<string, unknown>;
+
+  constructor(responses: Readonly<Record<string, unknown>>) {
+    this.responses = new Map(Object.entries(responses));
+  }
+
+  codeHost(): GitHubCodeHost {
+    return new GitHubCodeHost({
+      octokit: new Octokit({ request: { fetch: this.fetch } }),
+      repository: REPOSITORY,
+      pushUrl: "https://github.com/mohasarc/kudospage.git",
+      token: TOKEN,
+      processRunner: new ProcessRunner(),
+    });
+  }
+
+  private readonly fetch: typeof fetch = (input) => {
+    const url = new URL(input instanceof Request ? input.url : input.toString());
+    this.requestedPaths.push(url.pathname);
+    const body = this.responses.get(url.pathname);
+    if (body === undefined) return Promise.resolve(Response.json({ message: `Not scripted: ${url.pathname}` }, { status: 404 }));
+    return Promise.resolve(Response.json(body));
+  };
+}
+
 describe("GitHubCodeHost.openPullRequest", () => {
   it("pushes the branch to the push URL, then opens a PR against the default branch", async () => {
     const { workingDirectory, remoteDirectory } = await GitRepositories.withFactoryBranch();
@@ -177,5 +204,56 @@ describe("GitHubCodeHost.openPullRequest", () => {
       await GitRepositories.git(workingDirectory, ["rev-parse", BRANCH]),
     );
     assert.equal(await GitRepositories.git(decoyDirectory, ["branch", "--list"]), "");
+  });
+});
+
+describe("GitHubCodeHost.readPullRequest", () => {
+  const pullRequestPath = `/repos/${REPOSITORY}/pulls/${String(PULL_REQUEST_NUMBER)}`;
+  const sameRepository = { full_name: REPOSITORY };
+  const openPullRequest = {
+    number: PULL_REQUEST_NUMBER,
+    html_url: PULL_REQUEST_URL,
+    state: "open",
+    merged: false,
+    body: "## Why\n\nVisitors want to say thanks.\n",
+    head: { ref: BRANCH, sha: "head-sha-1", repo: sameRepository },
+    base: { repo: sameRepository },
+  };
+
+  it("maps the PR's number, url, branch, head SHA, body and state", async () => {
+    const gitHub = new ScriptedGitHubReads({ [pullRequestPath]: openPullRequest });
+
+    const pullRequest = await gitHub.codeHost().readPullRequest(PULL_REQUEST_NUMBER);
+
+    assert.deepEqual(gitHub.requestedPaths, [pullRequestPath]);
+    assert.deepEqual(pullRequest, {
+      number: PULL_REQUEST_NUMBER,
+      url: PULL_REQUEST_URL,
+      branch: BRANCH,
+      headSha: "head-sha-1",
+      body: "## Why\n\nVisitors want to say thanks.\n",
+      state: "open",
+      fromFork: false,
+    });
+  });
+
+  it("reads a PR whose head lives in another repository, or in a deleted one, as from a fork", async () => {
+    const forkHead = { ...openPullRequest.head, repo: { full_name: "someone/kudospage" } };
+    const deletedForkHead = { ...openPullRequest.head, repo: null };
+
+    for (const head of [forkHead, deletedForkHead]) {
+      const gitHub = new ScriptedGitHubReads({ [pullRequestPath]: { ...openPullRequest, head } });
+      assert.equal((await gitHub.codeHost().readPullRequest(PULL_REQUEST_NUMBER)).fromFork, true);
+    }
+  });
+
+  it("reads a merged PR as merged, a closed one as closed and a missing body as empty", async () => {
+    const merged = new ScriptedGitHubReads({ [pullRequestPath]: { ...openPullRequest, state: "closed", merged: true } });
+    const closed = new ScriptedGitHubReads({ [pullRequestPath]: { ...openPullRequest, state: "closed", body: null } });
+
+    assert.equal((await merged.codeHost().readPullRequest(PULL_REQUEST_NUMBER)).state, "merged");
+    const closedPullRequest = await closed.codeHost().readPullRequest(PULL_REQUEST_NUMBER);
+    assert.equal(closedPullRequest.state, "closed");
+    assert.equal(closedPullRequest.body, "");
   });
 });
