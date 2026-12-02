@@ -32,7 +32,7 @@ export class GateStepRunner {
     }
     const failedRounds = await this.collaborators.gateRoundReader.countFailedRounds(pullRequestNumber);
     const gateRound = GateRoundGuard.assess(failedRounds, context.config.caps.maxGateRounds);
-    return this.collaborators.stepRunner.run("gate", context, { gateRound });
+    return this.collaborators.stepRunner.run("gate", context, { gateRound, checkedHead: head.sha });
   }
 
   private static pullRequestNumberOf(event: FactoryEvent): number | undefined {

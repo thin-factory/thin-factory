@@ -15,6 +15,7 @@ export type BuildCall = { readonly section: "pick" } | { readonly section: "buil
 export interface StepCallFacts {
   readonly buildCall?: BuildCall;
   readonly gateRound?: GateRoundAssessment;
+  readonly checkedHead?: string;
 }
 
 export interface KitPromptFacts extends StepCallFacts {
@@ -37,6 +38,7 @@ export class KitPrompt {
       KitPrompt.eventSection(facts.event),
       ...KitPrompt.buildCallSections(facts.buildCall),
       ...KitPrompt.gateRoundSections(facts.gateRound),
+      ...KitPrompt.checkedHeadSections(facts.checkedHead),
       KitPrompt.statusLinesSection(facts.statusLines),
     ];
     return `${sections.join(KitPrompt.SECTION_SEPARATOR)}\n`;
@@ -111,6 +113,11 @@ export class KitPrompt {
   private static gateRoundSections(gateRound: GateRoundAssessment | undefined): string[] {
     if (gateRound === undefined) return [];
     return [`Gate round: ${String(gateRound.round)} of ${String(gateRound.maxGateRounds)} (${gateRound.mode})`];
+  }
+
+  private static checkedHeadSections(checkedHead: string | undefined): string[] {
+    if (checkedHead === undefined) return [];
+    return [`Checked head: ${checkedHead}`];
   }
 
   private static statusLinesSection(statusLines: boolean): string {

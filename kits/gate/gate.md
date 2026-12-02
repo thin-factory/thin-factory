@@ -6,7 +6,7 @@ You never edit the PR, push to its branch, or review code style or architecture.
 
 ## What your prompt gives you
 
-- **One PR**: the Factory Event names it as `pullRequest.number`, or `pullRequestNumber` for a `dispatch`, and the prompt has a `Gate round: <round> of <max> (<mode>)` line. The Factory counted the round from the PR's failed `factory/gate` statuses (`providers/github/guard-queries/gate-rounds.md`). Follow "Gate one PR".
+- **One PR**: the Factory Event names it as `pullRequest.number`, or `pullRequestNumber` for a `dispatch`. The prompt has a `Gate round: <round> of <max> (<mode>)` line and a `Checked head: <sha>` line: the PR head on which the Factory found every listed CI workflow finished. That SHA is the **judged head**. The Factory counted the round from the PR's failed `factory/gate` statuses (`providers/github/guard-queries/gate-rounds.md`). Follow "Gate one PR".
 - **No PR** (`main.moved`, or a `dispatch` without one): the default branch moved, or the Owner asked for a sweep. There is no round line. Follow "Re-check after the default branch moved".
 
 The round modes:
@@ -21,7 +21,7 @@ The round modes:
 
 ### 1. Read
 
-1. The PR: `gh pr view <number> --json number,state,headRefName,headRefOid,isCrossRepository,mergeable,body,title,files` (`providers/github/usage.md`). Note the head commit as the **judged head**.
+1. The PR: `gh pr view <number> --json number,state,headRefName,headRefOid,isCrossRepository,mergeable,body,title,files` (`providers/github/usage.md`). When `headRefOid` is not the judged head, a push arrived after the Factory checked: stop without changing anything. The new head gets its own Gate run.
 2. Stop without changing anything when it is not a Factory PR (`providers/github/mapping.md`), or it is not open.
 3. The Issue: the identifier in `factory/<identifier>`. Read its title, description, acceptance criteria, labels and Reports through the Tracker Provider docs.
 4. The Gate Overlay `.factory/steps/gate.md`, for its auto-merge policy. With no Overlay, or one that says nothing about it, the policy is **never**.
@@ -42,7 +42,7 @@ When it is `UNKNOWN`, GitHub is still computing it: wait a few seconds and read 
 
 ### 4. The Project's checks
 
-When `ci_workflows` in `.factory/config.yml` lists workflows, the Factory has already checked that every run of each one on the head finished, and runs no Gate before that. Read each one's latest run on the judged head (`providers/github/usage.md`). A run that did not succeed fails this round: summarise the failing jobs' output for the Report. A Project without CI workflows has no checks to read.
+When `ci_workflows` in `.factory/config.yml` lists workflows, the Factory has already checked that every run of each one on the judged head finished, and runs no Gate before that. Read each one's runs on the judged head (`providers/github/usage.md`). When one is missing, still running or its latest run was cancelled, a re-run started after the check: stop without changing anything. A latest run that did not succeed fails this round: summarise the failing jobs' output for the Report. A Project without CI workflows has no checks to read.
 
 ### 5. The Reviewability Check
 
