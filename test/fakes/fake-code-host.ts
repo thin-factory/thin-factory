@@ -1,8 +1,15 @@
-import type { CodeHost, PullRequest, PullRequestDraft, PullRequestReference } from "../../src/ports/code-host.ts";
+import type { CheckSummary, CodeHost, PullRequest, PullRequestDraft, PullRequestReference } from "../../src/ports/code-host.ts";
+
+export interface CheckRead {
+  readonly headSha: string;
+  readonly ciWorkflow: string;
+}
 
 export class FakeCodeHost implements CodeHost {
   readonly openedPullRequests: PullRequestDraft[] = [];
+  readonly checkReads: CheckRead[] = [];
   private readonly pullRequests = new Map<number, PullRequest>();
+  private readonly checks = new Map<string, CheckSummary>();
 
   openPullRequest(draft: PullRequestDraft): Promise<PullRequestReference> {
     this.openedPullRequests.push(draft);
@@ -16,5 +23,10 @@ export class FakeCodeHost implements CodeHost {
     const pullRequest = this.pullRequests.get(pullRequestNumber);
     if (pullRequest === undefined) return Promise.reject(new Error(`FakeCodeHost has no PR #${String(pullRequestNumber)}`));
     return Promise.resolve(pullRequest);
+  }
+
+  readChecks(headSha: string, ciWorkflow: string): Promise<CheckSummary> {
+    this.checkReads.push({ headSha, ciWorkflow });
+    return Promise.resolve(this.checks.get(headSha) ?? { state: "pending", summary: `The CI workflow ${ciWorkflow} has not run on ${headSha} yet.` });
   }
 }

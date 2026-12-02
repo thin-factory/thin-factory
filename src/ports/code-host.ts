@@ -20,7 +20,15 @@ export interface PullRequest extends PullRequestReference {
   readonly fromFork: boolean;
 }
 
+export type CheckState = "passed" | "failed" | "pending";
+
+export interface CheckSummary {
+  readonly state: CheckState;
+  readonly summary: string;
+}
+
 export interface CodeHost {
   openPullRequest(draft: PullRequestDraft): Promise<PullRequestReference>;
   readPullRequest(pullRequestNumber: number): Promise<PullRequest>;
+  readChecks(headSha: string, ciWorkflow: string): Promise<CheckSummary>;
 }

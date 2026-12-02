@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { devNull, tmpdir } from "node:os";
 import path from "node:path";
 import type { Octokit } from "@octokit/rest";
-import type { CodeHost, PullRequest, PullRequestDraft, PullRequestReference, PullRequestState } from "../../ports/code-host.ts";
+import type { CheckSummary, CodeHost, PullRequest, PullRequestDraft, PullRequestReference, PullRequestState } from "../../ports/code-host.ts";
 import type { ProcessRunner } from "../../process/process-runner.ts";
 
 export interface GitHubCodeHostOptions {
@@ -18,6 +18,12 @@ interface RepositoryCoordinates {
   readonly repo: string;
 }
 
+interface WorkflowRun {
+  readonly status: string | null;
+  readonly conclusion: string | null;
+  readonly html_url: string;
+}
+
 interface RepositoryName {
   readonly full_name: string;
 }
@@ -26,6 +32,14 @@ export class GitHubCodeHost implements CodeHost {
   private static readonly TOKEN_USER = "x-access-token";
 
   private static readonly OPEN_STATE = "open";
+
+  private static readonly COMPLETED_STATUS = "completed";
+
+  private static readonly ACTIVE_WORKFLOW_STATE = "active";
+
+  private static readonly PASSING_CONCLUSIONS: readonly string[] = ["success", "neutral", "skipped"];
+
+  private static readonly PAGE_SIZE = 100;
 
   private static readonly SUCCESS_EXIT_CODE = 0;
 
@@ -69,6 +83,54 @@ export class GitHubCodeHost implements CodeHost {
       state: GitHubCodeHost.pullRequestStateOf(data.state, data.merged),
       fromFork: GitHubCodeHost.isFork(data.head.repo, data.base.repo),
     };
+  }
+
+  async readChecks(headSha: string, ciWorkflow: string): Promise<CheckSummary> {
+    const workflowId = await this.activeWorkflowId(ciWorkflow);
+    const { data } = await this.octokit.rest.actions.listWorkflowRuns({
+      ...this.coordinates,
+      workflow_id: workflowId,
+      head_sha: headSha,
+      per_page: GitHubCodeHost.PAGE_SIZE,
+    });
+    return GitHubCodeHost.checkSummaryOf(data.workflow_runs, headSha, ciWorkflow);
+  }
+
+  private async activeWorkflowId(ciWorkflow: string): Promise<number> {
+    const workflows = await this.octokit.paginate(this.octokit.rest.actions.listRepoWorkflows, {
+      ...this.coordinates,
+      per_page: GitHubCodeHost.PAGE_SIZE,
+    });
+    const activeWorkflows = workflows.filter((candidate) => candidate.name === ciWorkflow && candidate.state === GitHubCodeHost.ACTIVE_WORKFLOW_STATE);
+    const [workflow, ...otherWorkflows] = activeWorkflows;
+    if (workflow === undefined) throw new Error(`The repository has no active workflow named ${ciWorkflow}.`);
+    if (otherWorkflows.length > 0) {
+      const paths = activeWorkflows.map((activeWorkflow) => activeWorkflow.path).join(", ");
+      throw new Error(`The repository has several active workflows named ${ciWorkflow}: ${paths}. Give the CI workflow a unique name.`);
+    }
+    return workflow.id;
+  }
+
+  private static checkSummaryOf(runs: readonly WorkflowRun[], headSha: string, ciWorkflow: string): CheckSummary {
+    if (runs.length === 0) return { state: "pending", summary: `The CI workflow ${ciWorkflow} has not run on ${headSha} yet.` };
+    const failedRuns = runs.filter((run) => GitHubCodeHost.isCompleted(run) && !GitHubCodeHost.isPassing(run));
+    if (failedRuns.length > 0) {
+      const failures = failedRuns.map((run) => `- ${run.conclusion ?? "no conclusion"}: ${run.html_url}`).join("\n");
+      return { state: "failed", summary: `The CI workflow ${ciWorkflow} failed on ${headSha}:\n${failures}` };
+    }
+    const runningRun = runs.find((run) => !GitHubCodeHost.isCompleted(run));
+    if (runningRun !== undefined) {
+      return { state: "pending", summary: `The CI workflow ${ciWorkflow} is still running on ${headSha}: ${runningRun.html_url}` };
+    }
+    return { state: "passed", summary: `The CI workflow ${ciWorkflow} passed on ${headSha}.` };
+  }
+
+  private static isCompleted(run: WorkflowRun): boolean {
+    return run.status === GitHubCodeHost.COMPLETED_STATUS;
+  }
+
+  private static isPassing(run: WorkflowRun): boolean {
+    return run.conclusion !== null && GitHubCodeHost.PASSING_CONCLUSIONS.includes(run.conclusion);
   }
 
   private static isFork(headRepository: RepositoryName | null, baseRepository: RepositoryName): boolean {
