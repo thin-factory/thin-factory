@@ -11,29 +11,30 @@ const EVERY_OPTION: LocalEventOptions = {
   actor: "mohasarc",
   state: "approved",
   conclusion: "success",
+  pr: 57,
 };
 
 const EVENT_BUILT_FROM_EVERY_OPTION: Readonly<Record<FactoryEventKind, FactoryEvent>> = {
   schedule: { kind: "schedule", schedule: "triage" },
   dispatch: { kind: "dispatch", step: "gate" },
-  "pr.opened": { kind: "pr.opened", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" }, actor: "mohasarc" },
+  "pr.opened": { kind: "pr.opened", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" }, actor: "mohasarc" },
   "pr.review": { kind: "pr.review", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc", state: "approved" },
   "pr.comment": { kind: "pr.comment", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc" },
   "pr.closed": { kind: "pr.closed", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc" },
   "pr.merged": { kind: "pr.merged", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" } },
-  "checks.completed": { kind: "checks.completed", pullRequest: { branch: "factory/KUD-42" }, conclusion: "success" },
+  "checks.completed": { kind: "checks.completed", pullRequest: { number: 57, branch: "factory/KUD-42" }, conclusion: "success" },
   "main.moved": { kind: "main.moved" },
 };
 
 const OPTIONS_NAMED_FOR: Readonly<Record<FactoryEventKind, readonly string[]>> = {
   schedule: ["--schedule"],
   dispatch: ["--step"],
-  "pr.opened": ["--branch", "--author", "--actor"],
+  "pr.opened": ["--pr", "--branch", "--author", "--actor"],
   "pr.review": ["--branch", "--actor", "--state"],
   "pr.comment": ["--branch", "--actor"],
   "pr.closed": ["--branch", "--actor"],
   "pr.merged": ["--branch", "--author"],
-  "checks.completed": ["--branch", "--conclusion"],
+  "checks.completed": ["--pr", "--branch", "--conclusion"],
   "main.moved": [],
 };
 

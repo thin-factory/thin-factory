@@ -63,7 +63,12 @@ export class GithubActionsEntry {
 
   private static readonly PULL_REQUEST_PAYLOAD_SCHEMA = z.object({
     action: z.string(),
-    pull_request: z.object({ head: GithubActionsEntry.PULL_REQUEST_HEAD_SCHEMA, user: z.object({ login: z.string() }), merged: z.boolean().nullable() }),
+    pull_request: z.object({
+      number: z.number(),
+      head: GithubActionsEntry.PULL_REQUEST_HEAD_SCHEMA,
+      user: z.object({ login: z.string() }),
+      merged: z.boolean().nullable(),
+    }),
     repository: GithubActionsEntry.REPOSITORY_SCHEMA,
     sender: GithubActionsEntry.SENDER_SCHEMA,
   });
@@ -90,7 +95,7 @@ export class GithubActionsEntry {
     workflow_run: z.object({
       conclusion: z.string(),
       head_repository: GithubActionsEntry.REPOSITORY_SCHEMA.nullable(),
-      pull_requests: z.array(z.object({ head: z.object({ ref: z.string() }) })),
+      pull_requests: z.array(z.object({ number: z.number(), head: z.object({ ref: z.string() }) })),
     }),
     repository: GithubActionsEntry.REPOSITORY_SCHEMA,
   });
@@ -189,7 +194,7 @@ export class GithubActionsEntry {
     const isCancelled = conclusion === GithubActionsEntry.CANCELLED_CONCLUSION;
     if (isCancelled || pullRequest === undefined) return undefined;
     if (!GithubActionsEntry.isFromRepository(headRepository?.full_name, repository.full_name)) return undefined;
-    return { kind: "checks.completed", pullRequest: { branch: pullRequest.head.ref }, conclusion };
+    return { kind: "checks.completed", pullRequest: { number: pullRequest.number, branch: pullRequest.head.ref }, conclusion };
   }
 
   private static mainMovedEventOf(payload: unknown): MainMovedEvent | undefined {
@@ -217,7 +222,9 @@ export class GithubActionsEntry {
     if (!GithubActionsEntry.isFromRepository(pullRequest.head.repo?.full_name, repository.full_name)) return undefined;
     const branch = pullRequest.head.ref;
     const author = pullRequest.user.login;
-    if (GithubActionsEntry.OPENING_PULL_REQUEST_ACTIONS.includes(action)) return { kind: "pr.opened", pullRequest: { branch, author }, actor: sender.login };
+    if (GithubActionsEntry.OPENING_PULL_REQUEST_ACTIONS.includes(action)) {
+      return { kind: "pr.opened", pullRequest: { number: pullRequest.number, branch, author }, actor: sender.login };
+    }
     if (action !== "closed") return undefined;
     if (pullRequest.merged === true) return { kind: "pr.merged", pullRequest: { branch, author } };
     return { kind: "pr.closed", pullRequest: { branch }, actor: sender.login };

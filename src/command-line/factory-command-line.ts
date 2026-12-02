@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { Argument, Command, CommanderError, Option } from "commander";
+import { Argument, Command, CommanderError, InvalidArgumentError, Option } from "commander";
 import { AgentRunner, type AgentRunOutcome } from "../agent-run/agent-runner.ts";
 import { ProcessRunner } from "../agent-run/process-runner.ts";
 import { GithubActionsEntry, type GithubActionsRun } from "../entries/github-actions-entry.ts";
@@ -70,6 +70,7 @@ export class FactoryCommandLine {
       .addArgument(new Argument("<event>", "Factory Event kind").choices(FACTORY_EVENT_KINDS))
       .option("--schedule <name>", "the schedule that fired (schedule)")
       .addOption(new Option("--step <step>", "the Step asked for (dispatch)").choices(STEP_NAMES))
+      .option("--pr <number>", "the PR number (pr.opened, checks.completed)", (value) => FactoryCommandLine.pullRequestNumberOf(value))
       .option("--branch <branch>", "the PR head branch (pr.*, checks.completed)")
       .option("--author <login>", "the PR author (pr.opened, pr.merged)")
       .option("--actor <login>", "who acted (pr.opened, pr.review, pr.comment, pr.closed)")
@@ -193,6 +194,13 @@ export class FactoryCommandLine {
       pickSnapshotReader: new LinearPickSnapshotReader(client, team),
       issueClaim: new LinearIssueClaim(client, team),
     });
+  }
+
+  private static pullRequestNumberOf(value: string): number {
+    const pullRequestNumber = Number(value);
+    const isPullRequestNumber = Number.isSafeInteger(pullRequestNumber) && pullRequestNumber > 0;
+    if (!isPullRequestNumber) throw new InvalidArgumentError("a PR number is a positive whole number");
+    return pullRequestNumber;
   }
 
   private static dispatchEventOf(step: StepName, options: RunOptions): DispatchEvent {

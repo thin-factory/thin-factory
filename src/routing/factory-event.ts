@@ -31,13 +31,19 @@ export interface PullRequestFacts {
   readonly branch: string;
 }
 
+export interface NumberedPullRequestFacts extends PullRequestFacts {
+  readonly number: number;
+}
+
 export interface AuthoredPullRequestFacts extends PullRequestFacts {
   readonly author: string;
 }
 
+export interface OpenedPullRequestFacts extends NumberedPullRequestFacts, AuthoredPullRequestFacts {}
+
 export interface PullRequestOpenedEvent {
   readonly kind: "pr.opened";
-  readonly pullRequest: AuthoredPullRequestFacts;
+  readonly pullRequest: OpenedPullRequestFacts;
   readonly actor: string;
 }
 
@@ -67,7 +73,7 @@ export interface PullRequestMergedEvent {
 
 export interface ChecksCompletedEvent {
   readonly kind: "checks.completed";
-  readonly pullRequest: PullRequestFacts;
+  readonly pullRequest: NumberedPullRequestFacts;
   readonly conclusion: string;
 }
 

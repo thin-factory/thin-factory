@@ -132,7 +132,7 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request", () => {
 
     const event = await entry.toFactoryEvent(await GithubEventFixture.read("pull_request", "pull-request.json"));
 
-    assert.deepEqual(event, { kind: "pr.opened", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" });
+    assert.deepEqual(event, { kind: "pr.opened", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" });
   });
 
   it("converts a reopened PR and a pushed PR to pr.opened, so the Gate runs again without CI", async () => {
@@ -141,8 +141,8 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request", () => {
     const reopened = await entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "reopened", sender: "mohasarc" }));
     const pushed = await entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "synchronize" }));
 
-    assert.deepEqual(reopened, { kind: "pr.opened", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" }, actor: "mohasarc" });
-    assert.deepEqual(pushed, { kind: "pr.opened", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" });
+    assert.deepEqual(reopened, { kind: "pr.opened", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" }, actor: "mohasarc" });
+    assert.deepEqual(pushed, { kind: "pr.opened", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" });
   });
 
   it("converts a merged PR to pr.merged with its branch and author", async () => {
@@ -301,8 +301,8 @@ describe("GithubActionsEntry.toFactoryEvent for workflow_run", () => {
     const succeeded = await entry.toFactoryEvent(await GithubEventFixture.read("workflow_run", "workflow-run.json"));
     const failed = await entry.toFactoryEvent(await WorkflowRunEventFixture.with({ conclusion: "failure" }));
 
-    assert.deepEqual(succeeded, { kind: "checks.completed", pullRequest: { branch: "factory/KUD-42" }, conclusion: "success" });
-    assert.deepEqual(failed, { kind: "checks.completed", pullRequest: { branch: "factory/KUD-42" }, conclusion: "failure" });
+    assert.deepEqual(succeeded, { kind: "checks.completed", pullRequest: { number: 57, branch: "factory/KUD-42" }, conclusion: "success" });
+    assert.deepEqual(failed, { kind: "checks.completed", pullRequest: { number: 57, branch: "factory/KUD-42" }, conclusion: "failure" });
   });
 
   it("converts no event for a cancelled CI run", async () => {

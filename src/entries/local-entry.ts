@@ -8,18 +8,21 @@ export interface LocalEventOptions {
   readonly actor?: string;
   readonly state?: string;
   readonly conclusion?: string;
+  readonly pr?: number;
 }
 
 export type LocalEventResult =
   | { readonly built: true; readonly event: FactoryEvent }
   | { readonly built: false; readonly missingOptions: readonly string[] };
 
-type TextOptionName = Exclude<keyof LocalEventOptions, "step">;
+type TextOptionName = Exclude<keyof LocalEventOptions, "step" | "pr">;
 
 export class LocalEntry {
   private static readonly MISSING_TEXT = "";
 
   private static readonly MISSING_STEP: StepName = "triage";
+
+  private static readonly MISSING_NUMBER = 0;
 
   private readonly options: LocalEventOptions;
 
@@ -43,7 +46,11 @@ export class LocalEntry {
       case "dispatch":
         return { kind, step: this.requiredStep() };
       case "pr.opened":
-        return { kind, pullRequest: { branch: this.required("branch"), author: this.required("author") }, actor: this.required("actor") };
+        return {
+          kind,
+          pullRequest: { number: this.requiredPullRequestNumber(), branch: this.required("branch"), author: this.required("author") },
+          actor: this.required("actor"),
+        };
       case "pr.review":
         return { kind, pullRequest: { branch: this.required("branch") }, actor: this.required("actor"), state: this.required("state") };
       case "pr.comment":
@@ -52,7 +59,7 @@ export class LocalEntry {
       case "pr.merged":
         return { kind, pullRequest: { branch: this.required("branch"), author: this.required("author") } };
       case "checks.completed":
-        return { kind, pullRequest: { branch: this.required("branch") }, conclusion: this.required("conclusion") };
+        return { kind, pullRequest: { number: this.requiredPullRequestNumber(), branch: this.required("branch") }, conclusion: this.required("conclusion") };
       case "main.moved":
         return { kind };
     }
@@ -63,6 +70,12 @@ export class LocalEntry {
     if (value !== undefined) return value;
     this.missingOptions.push(`--${optionName}`);
     return LocalEntry.MISSING_TEXT;
+  }
+
+  private requiredPullRequestNumber(): number {
+    if (this.options.pr !== undefined) return this.options.pr;
+    this.missingOptions.push("--pr");
+    return LocalEntry.MISSING_NUMBER;
   }
 
   private requiredStep(): StepName {

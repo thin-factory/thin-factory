@@ -115,13 +115,13 @@ describe("Router.select with the default route table for the Gate", () => {
   const router = new Router(RouteTable.default(), NO_ROLES);
 
   it("selects the Gate when checks complete on a Factory PR", () => {
-    const decision = router.select({ kind: "checks.completed", pullRequest: { branch: "factory/KUD-42" }, conclusion: "success" });
+    const decision = router.select({ kind: "checks.completed", pullRequest: { number: 57, branch: "factory/KUD-42" }, conclusion: "success" });
 
     assert.deepEqual(decision.steps, ["gate"]);
   });
 
   it("selects no Step when checks complete on another PR", () => {
-    const decision = router.select({ kind: "checks.completed", pullRequest: { branch: "feature/x" }, conclusion: "success" });
+    const decision = router.select({ kind: "checks.completed", pullRequest: { number: 57, branch: "feature/x" }, conclusion: "success" });
 
     assert.deepEqual(decision.steps, []);
   });
@@ -132,7 +132,7 @@ describe("Router.select with the default route table for the Gate", () => {
 
   const factoryPullRequestOpened: PullRequestOpenedEvent = {
     kind: "pr.opened",
-    pullRequest: { branch: "factory/KUD-42", author: "factory-builder" },
+    pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" },
     actor: "factory-builder",
   };
 
@@ -151,7 +151,7 @@ describe("Router.select with the default route table for the Gate", () => {
   it("selects no Step when another PR opens in a Project without CI", () => {
     const decision = new Router(RouteTable.default(), { ...NO_ROLES, continuousIntegration: "absent" }).select({
       ...factoryPullRequestOpened,
-      pullRequest: { branch: "feature/x", author: "mohasarc" },
+      pullRequest: { number: 58, branch: "feature/x", author: "mohasarc" },
     });
 
     assert.deepEqual(decision.steps, []);
@@ -204,7 +204,7 @@ describe("Router.select pr.author filter", () => {
   const router = new Router(authorFilteredTable, { owners: ["mohasarc"], builder: "Factory-Builder", continuousIntegration: "present" });
 
   function openedBy(author: string): PullRequestOpenedEvent {
-    return { kind: "pr.opened", pullRequest: { branch: "factory/KUD-42", author }, actor: author };
+    return { kind: "pr.opened", pullRequest: { number: 57, branch: "factory/KUD-42", author }, actor: author };
   }
 
   it("matches the Builder login, whatever its case, as the builder author", () => {
@@ -315,7 +315,7 @@ describe("RoutingDecision.describe", () => {
 
   it("names the PR author and actor of an opened PR", () => {
     const decision = new RoutingDecision(
-      { kind: "pr.opened", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" },
+      { kind: "pr.opened", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" },
       ["gate"],
     );
 
@@ -341,7 +341,7 @@ describe("RoutingDecision.describe", () => {
   });
 
   it("names the conclusion of completed checks", () => {
-    const decision = new RoutingDecision({ kind: "checks.completed", pullRequest: { branch: "factory/KUD-42" }, conclusion: "success" }, ["gate"]);
+    const decision = new RoutingDecision({ kind: "checks.completed", pullRequest: { number: 57, branch: "factory/KUD-42" }, conclusion: "success" }, ["gate"]);
 
     assert.equal(decision.describe(), "event checks.completed (pr factory/KUD-42, conclusion success) → gate");
   });

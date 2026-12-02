@@ -99,7 +99,7 @@ describe("bin/factory route", () => {
   it("routes an opened Factory PR to the Gate only when the Project lists no CI workflows", async () => {
     const withoutContinuousIntegration = await ConfiguredProject.withConfig("ci_workflows: []\n");
     const withContinuousIntegration = await ConfiguredProject.withConfig("ci_workflows: [CI]\n");
-    const openedArgs = ["route", "pr.opened", "--branch", "factory/KUD-42", "--author", "factory-builder", "--actor", "factory-builder"];
+    const openedArgs = ["route", "pr.opened", "--pr", "57", "--branch", "factory/KUD-42", "--author", "factory-builder", "--actor", "factory-builder"];
 
     const withoutOutcome = await FactoryExecutable.run(openedArgs, { workingDirectory: withoutContinuousIntegration, environment: process.env });
     const withOutcome = await FactoryExecutable.run(openedArgs, { workingDirectory: withContinuousIntegration, environment: process.env });
@@ -113,6 +113,14 @@ describe("bin/factory route", () => {
 
     assert.notEqual(outcome.exitCode, 0);
     assert.match(outcome.stderr, /--actor/);
+    assert.equal(outcome.stdout, "");
+  });
+
+  it("rejects a --pr that is not a PR number", async () => {
+    const outcome = await FactoryExecutable.run(["route", "checks.completed", "--pr", "KUD-42", "--branch", "factory/KUD-42", "--conclusion", "success"]);
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /--pr/);
     assert.equal(outcome.stdout, "");
   });
 
