@@ -380,6 +380,28 @@ describe("Main Loop on fakes", () => {
     );
   });
 
+  it("keeps an escalated needs-owner Issue out of Ready through the next Triage, so its Gate rounds wait for the Owner", async () => {
+    const escalated = MainLoop.readyIssue("FAC-1", 1);
+    const loop = await MainLoop.create([escalated], NEXT_DAY_TICK_TIMES);
+    await loop.build();
+    await loop.passChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityFail());
+    await loop.build();
+    await loop.failChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityPass());
+    await loop.build();
+    await loop.passChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityFail());
+
+    const triage = await loop.triage([{ issueId: escalated.id, rank: 2, ready: true }]);
+
+    assert.deepEqual(triage, { triaged: [{ ...escalated, status: "Backlog", needsOwner: true }] });
+    assert.equal(loop.tracker.issue(escalated.id).rank, 2);
+    assert.equal(loop.tracker.issue(escalated.id).status, "Backlog");
+    assert.equal(loop.tracker.statusChanges.at(-1)?.status, "Backlog");
+    assert.equal(RunComment.parse(loop.tracker.comments.at(-1)?.body ?? "")?.step, "triage");
+  });
+
   it("merges a PR the Owner approved after its Gate passed and sets the Issue to Done", async () => {
     const issue = MainLoop.readyIssue("FAC-1", 1);
     const loop = await MainLoop.create([issue]);
