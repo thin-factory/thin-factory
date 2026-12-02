@@ -17,7 +17,16 @@ export class TriageAgent {
 
   async run(input: TriageInput): Promise<TriageResult> {
     const request = { prompt: await TriageAgent.buildPrompt(input), workingDirectory: this.projectDirectory };
-    return TriageResultParser.parse(await this.harness.run(request));
+    try {
+      return TriageResultParser.parse(await this.harness.run(request));
+    } catch (error) {
+      return { kind: "failed", report: `The Harness threw: ${TriageAgent.messageOf(error)}` };
+    }
+  }
+
+  private static messageOf(error: unknown): string {
+    if (error instanceof Error) return error.message;
+    return String(error);
   }
 
   private static async buildPrompt(input: TriageInput): Promise<string> {
