@@ -1,0 +1,15 @@
+{
+  "inputs": {
+    "step": "build",
+    "issue": "KUD-7"
+  },
+  "ref": "refs/heads/main",
+  "repository": {
+    "full_name": "mohasarc/sandbox",
+    "default_branch": "main"
+  },
+  "sender": {
+    "login": "mohasarc"
+  },
+  "workflow": ".github/workflows/factory.yml"
+}

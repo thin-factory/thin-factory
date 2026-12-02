@@ -59,3 +59,29 @@ describe("GithubActionsEntry.toFactoryEvent for schedule", () => {
     assert.equal(event, undefined);
   });
 });
+
+describe("GithubActionsEntry.toFactoryEvent for workflow_dispatch", () => {
+  it("dispatches the Step and Issue the Owner asked for", async () => {
+    const entry = await DefaultEntry.create();
+
+    const event = entry.toFactoryEvent(await GithubEventFixture.read("workflow_dispatch", "workflow-dispatch.json"));
+
+    assert.deepEqual(event, { kind: "dispatch", step: "build", issue: "KUD-7" });
+  });
+
+  it("dispatches the Step without an Issue when the issue input is empty", async () => {
+    const entry = await DefaultEntry.create();
+
+    const event = entry.toFactoryEvent({ name: "workflow_dispatch", payload: { inputs: { step: "triage", issue: "" } } });
+
+    assert.deepEqual(event, { kind: "dispatch", step: "triage" });
+  });
+
+  it("converts no event for a Step that doesn't exist", async () => {
+    const entry = await DefaultEntry.create();
+
+    const event = entry.toFactoryEvent({ name: "workflow_dispatch", payload: { inputs: { step: "deploy" } } });
+
+    assert.equal(event, undefined);
+  });
+});
