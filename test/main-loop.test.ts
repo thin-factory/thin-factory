@@ -32,6 +32,10 @@ const TICK_TIMES = [
 ];
 const NEXT_DAY_TICK_TIMES = [...TICK_TIMES, "2026-12-02T13:00:00.000Z", "2026-12-03T08:00:00.000Z"];
 const REIMPLEMENT_TICK_TIMES = [...TICK_TIMES, "2026-12-02T13:00:00.000Z", "2026-12-02T14:00:00.000Z", "2026-12-03T08:00:00.000Z", "2026-12-03T09:00:00.000Z"];
+const FULL_LOOP_TICK_TIMES = [
+  ...["08", "09", "10", "11", "12", "13", "14", "15"].map((hour) => `2026-12-02T${hour}:00:00.000Z`),
+  ...["08", "09", "10", "11", "12", "13"].map((hour) => `2026-12-03T${hour}:00:00.000Z`),
+];
 const REIMPLEMENT_NOTE = "Store kudos per page, not globally.";
 const REJECT_REASON = "Kudos belong in the guestbook instead.";
 const REVIEWABILITY_FAIL_REPORT = "The PR description has no before and after.";
@@ -39,6 +43,20 @@ const CI_FAIL_REPORT = "The CI workflow CI failed.";
 const OWNER = "mohasarc";
 const OWNER_PULL_REQUEST_NUMBER = 100;
 const ACCEPTANCE_CRITERIA = "## Acceptance criteria\n\n- A kudos shows on the page after posting.";
+
+class StatusHistory {
+  static of(loop: MainLoop, issueId: string): string[] {
+    return loop.tracker.statusChanges.filter((change) => change.issueId === issueId).map((change) => change.status);
+  }
+
+  static runRecordsOf(loop: MainLoop, issueId: string): [string, string][] {
+    return loop.tracker.comments.flatMap((comment) => {
+      const record = RunComment.parse(comment.body);
+      if (comment.issueId !== issueId || record === undefined) return [];
+      return [[record.step, record.result]];
+    });
+  }
+}
 
 class MainLoop {
   readonly tracker: FakeTracker;
@@ -681,5 +699,73 @@ describe("Main Loop on fakes", () => {
     assert.ok(fixPrompt.includes(`## Gate report\n\n${REVIEWABILITY_FAIL_REPORT}\n\nPR #1 conflicts with the default branch`));
     const runRecords = loop.tracker.comments.flatMap((comment) => RunComment.parse(comment.body) ?? []);
     assert.equal(GateRounds.failedRounds(runRecords).length, 1);
+  });
+
+  it("runs the whole Main Loop: Ideas through Triage, a Gate fail fixed by a Build, then an approve, a reimplement and a reject, within the Builds of a day", async () => {
+    const ideaOf = (identifier: string): Issue => ({ ...MainLoop.readyIssue(identifier, 0), status: "Idea", description: "", priority: "none" });
+    const ideas = [ideaOf("FAC-1"), ideaOf("FAC-2"), ideaOf("FAC-3")];
+    const [approved, reimplemented, rejected] = ["id-FAC-1", "id-FAC-2", "id-FAC-3"] as const;
+    const loop = await MainLoop.create(ideas, FULL_LOOP_TICK_TIMES);
+    for (const idea of ideas) await loop.tracker.setStatus(idea.id, "Backlog");
+
+    await loop.triage(ideas.map((idea, index) => ({ issueId: idea.id, fieldWrites: { description: ACCEPTANCE_CRITERIA, priority: "medium" }, rank: index + 1, ready: true })));
+    await loop.build();
+    await loop.passChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityFail());
+    await loop.build();
+    await loop.passChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityPass());
+    await loop.codeHost.approve(1, OWNER);
+    await loop.ownerDecision(1);
+    await loop.build();
+    const fourthBuildOfTheDay = await loop.build();
+    await loop.build();
+    await loop.passChecksOfHead(2);
+    await loop.gate(2, MainLoop.reviewabilityPass());
+    await loop.passChecksOfHead(3);
+    await loop.gate(3, MainLoop.reviewabilityPass());
+    await loop.codeHost.requestReimplement(2, OWNER, REIMPLEMENT_NOTE);
+    await loop.ownerDecision(2);
+    await loop.codeHost.requestReject(3, OWNER, REJECT_REASON);
+    await loop.ownerDecision(3);
+    await loop.build();
+
+    assert.deepEqual(fourthBuildOfTheDay, { kind: "idle", reason: "builds-today" });
+    assert.deepEqual(StatusHistory.of(loop, approved), ["Backlog", "Ready", "Building", "In Review", "Ready", "Building", "In Review", "Done"]);
+    assert.deepEqual(StatusHistory.of(loop, reimplemented), ["Backlog", "Ready", "Building", "In Review", "Ready", "Building", "In Review"]);
+    assert.deepEqual(StatusHistory.of(loop, rejected), ["Backlog", "Ready", "Building", "In Review", "Canceled"]);
+    assert.deepEqual(StatusHistory.runRecordsOf(loop, approved), [
+      ["triage", "succeeded"],
+      ["build", "succeeded"],
+      ["gate", "failed"],
+      ["build", "succeeded"],
+      ["gate", "succeeded"],
+      ["owner-decision", "succeeded"],
+    ]);
+    assert.deepEqual(StatusHistory.runRecordsOf(loop, reimplemented), [
+      ["triage", "succeeded"],
+      ["build", "succeeded"],
+      ["gate", "succeeded"],
+      ["owner-decision", "succeeded"],
+      ["build", "succeeded"],
+    ]);
+    assert.deepEqual(StatusHistory.runRecordsOf(loop, rejected), [
+      ["triage", "succeeded"],
+      ["build", "succeeded"],
+      ["gate", "succeeded"],
+      ["owner-decision", "succeeded"],
+    ]);
+    assert.deepEqual(loop.codeHost.mergedPullRequests, [1]);
+    assert.deepEqual(loop.codeHost.closedPullRequests, [2, 3]);
+    assert.deepEqual(
+      loop.codeHost.openedPullRequests.map((draft) => draft.branch),
+      ["factory/FAC-1", "factory/FAC-2", "factory/FAC-3", "factory/FAC-2"],
+    );
+    const buildPrompts = loop.buildHarnesses.map((harness) => harness.requests[0]?.prompt ?? "");
+    assert.equal(buildPrompts.length, 5);
+    assert.ok(buildPrompts.every((prompt) => prompt.includes(ACCEPTANCE_CRITERIA)));
+    assert.ok(buildPrompts[1]?.includes(`## Gate report\n\n${REVIEWABILITY_FAIL_REPORT}`));
+    assert.ok(buildPrompts[4]?.includes(REIMPLEMENT_NOTE));
+    assert.ok(loop.tracker.comments.some((comment) => comment.issueId === rejected && comment.body.includes(REJECT_REASON)));
   });
 });
