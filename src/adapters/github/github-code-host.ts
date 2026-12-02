@@ -48,6 +48,18 @@ interface Review {
   readonly user: { readonly login: string } | null;
   readonly state: string;
   readonly commit_id: string | null;
+  readonly submitted_at?: string;
+}
+
+interface ConversationComment {
+  readonly user: { readonly login: string } | null;
+  readonly body?: string;
+  readonly created_at: string;
+}
+
+interface ReimplementRequest {
+  readonly requestedAt: number;
+  readonly note: string;
 }
 
 interface PullRequestData {
@@ -77,6 +89,8 @@ export class GitHubCodeHost implements CodeHost {
   private static readonly APPROVED_REVIEW_STATE = "APPROVED";
 
   private static readonly DECISIVE_REVIEW_STATES: readonly string[] = [GitHubCodeHost.APPROVED_REVIEW_STATE, "CHANGES_REQUESTED"];
+
+  private static readonly REIMPLEMENT_COMMAND = /^\/reimplement(?:\s+(?<note>[\s\S]*))?$/;
 
   private static readonly SUCCESS_EXIT_CODE = 0;
 
@@ -174,14 +188,43 @@ export class GitHubCodeHost implements CodeHost {
 
   async readOwnerDecision(pullRequestNumber: number, owners: readonly string[]): Promise<OwnerDecision | undefined> {
     const { headSha } = await this.readPullRequest(pullRequestNumber);
+    const latestOwnerVerdict = await this.latestOwnerVerdict(pullRequestNumber, headSha, owners);
+    const latestReimplementRequest = await this.latestOwnerReimplementRequest(pullRequestNumber, owners);
+    const verdictTime = GitHubCodeHost.timeOf(latestOwnerVerdict?.submitted_at);
+    const isReimplementLatest = latestReimplementRequest !== undefined && latestReimplementRequest.requestedAt > verdictTime;
+    if (isReimplementLatest) return { kind: "reimplement", note: latestReimplementRequest.note };
+    if (latestOwnerVerdict?.state !== GitHubCodeHost.APPROVED_REVIEW_STATE) return undefined;
+    return { kind: "approve", headSha };
+  }
+
+  private async latestOwnerVerdict(pullRequestNumber: number, headSha: string, owners: readonly string[]): Promise<Review | undefined> {
     const reviews = await this.octokit.paginate(this.octokit.rest.pulls.listReviews, {
       ...this.coordinates,
       pull_number: pullRequestNumber,
       per_page: GitHubCodeHost.PAGE_SIZE,
     });
-    const latestOwnerVerdict = reviews.filter((review) => GitHubCodeHost.isOwnerVerdictOn(review, headSha, owners)).at(-1);
-    if (latestOwnerVerdict?.state !== GitHubCodeHost.APPROVED_REVIEW_STATE) return undefined;
-    return { kind: "approve", headSha };
+    return reviews.filter((review) => GitHubCodeHost.isOwnerVerdictOn(review, headSha, owners)).at(-1);
+  }
+
+  private async latestOwnerReimplementRequest(pullRequestNumber: number, owners: readonly string[]): Promise<ReimplementRequest | undefined> {
+    const comments = await this.octokit.paginate(this.octokit.rest.issues.listComments, {
+      ...this.coordinates,
+      issue_number: pullRequestNumber,
+      per_page: GitHubCodeHost.PAGE_SIZE,
+    });
+    return comments.flatMap((comment) => GitHubCodeHost.ownerReimplementRequestOf(comment, owners)).at(-1);
+  }
+
+  private static ownerReimplementRequestOf(comment: ConversationComment, owners: readonly string[]): ReimplementRequest[] {
+    const isByOwner = comment.user !== null && owners.includes(comment.user.login);
+    const command = GitHubCodeHost.REIMPLEMENT_COMMAND.exec(comment.body ?? "");
+    if (!isByOwner || command === null) return [];
+    return [{ requestedAt: Date.parse(comment.created_at), note: (command.groups?.note ?? "").trim() }];
+  }
+
+  private static timeOf(timestamp: string | undefined): number {
+    if (timestamp === undefined) return Number.NEGATIVE_INFINITY;
+    return Date.parse(timestamp);
   }
 
   private static isOwnerVerdictOn(review: Review, headSha: string, owners: readonly string[]): boolean {
