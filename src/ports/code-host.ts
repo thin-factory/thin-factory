@@ -8,10 +8,12 @@ export interface BranchPush {
   readonly branchSource: string;
 }
 
-export interface PullRequestDraft extends BranchPush {
+export interface PullRequestDescription {
   readonly title: string;
   readonly body: string;
 }
+
+export interface PullRequestDraft extends BranchPush, PullRequestDescription {}
 
 export type PullRequestState = "open" | "closed" | "merged";
 
