@@ -74,3 +74,11 @@ describe("TriagePolicy.apply fields", () => {
     assert.equal(changes.makeReady, true);
   });
 });
+
+describe("TriagePolicy.apply labels", () => {
+  it("drops the Factory's own labels from the proposed labels and keeps the rest", () => {
+    const changes = TriagePolicy.apply(BACKLOG_ISSUE, { ...PROPOSAL, labels: ["frontend", "owner-held", "needs-owner", "self-healing", "kudos"] });
+
+    assert.deepEqual(changes.labels, ["frontend", "kudos"]);
+  });
+});
