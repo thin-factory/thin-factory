@@ -8,7 +8,7 @@ import { AgentRunner, type AgentRequest, type AgentRunOutcome } from "../../src/
 import { KitPrompt } from "../../src/agent-run/kit-prompt.ts";
 import { ProcessRunner } from "../../src/agent-run/process-runner.ts";
 import { StepRunner } from "../../src/step-run/step-runner.ts";
-import { ClaudeStub } from "../support/claude-stub.ts";
+import { HarnessStub } from "../support/harness-stub.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
 
 const FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
@@ -28,7 +28,7 @@ class RecordingAgentRunner extends AgentRunner {
 
 describe("StepRunner.run", () => {
   it("runs the Step's agent with the Kit prompt for its Step, Linear and the default Status Lines", async () => {
-    const claudeStub = await ClaudeStub.install(0);
+    const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));
     await writeFile(path.join(projectDirectory, "AGENTS.md"), "# Project\n");
     const event = { kind: "dispatch", step: "triage" } as const;
@@ -37,7 +37,7 @@ describe("StepRunner.run", () => {
       event,
       projectDirectory,
       factoryDirectory: FACTORY_DIRECTORY,
-      environment: { PATH: claudeStub.searchPath() },
+      environment: { PATH: harnessStub.searchPath() },
       config: await ConfiguredProject.validConfigOf(projectDirectory),
     });
 
@@ -47,7 +47,7 @@ describe("StepRunner.run", () => {
       { event, statusLines: true },
     );
     assert.deepEqual(outcome, { kind: "succeeded" });
-    assert.equal(await claudeStub.recordedInput(), expectedPrompt);
+    assert.equal(await harnessStub.recordedInput(), expectedPrompt);
   });
 
   it("runs the agent with the Harness, timeout and Status Lines the Project config sets", async () => {

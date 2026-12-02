@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { describe, it } from "node:test";
 import { AgentRunner, type AgentRequest } from "../../src/agent-run/agent-runner.ts";
 import { ProcessRunner } from "../../src/agent-run/process-runner.ts";
-import { ClaudeStub } from "../support/claude-stub.ts";
+import { HarnessStub } from "../support/harness-stub.ts";
 
 const FAILING_EXIT_CODE = 3;
 
@@ -14,12 +14,12 @@ const SHORT_AGENT_TIMEOUT_MINUTES = 0.002;
 const TEST_TIMEOUT_MILLISECONDS = 3_000;
 
 class AgentRequests {
-  static triage(claudeStub: ClaudeStub, environment: NodeJS.ProcessEnv = {}): AgentRequest {
+  static triage(harnessStub: HarnessStub, environment: NodeJS.ProcessEnv = {}): AgentRequest {
     return {
       selection: { harness: "claude-code" },
       prompt: "Triage the Backlog.",
       projectDirectory: tmpdir(),
-      environment: { ...environment, PATH: claudeStub.searchPath() },
+      environment: { ...environment, PATH: harnessStub.searchPath() },
       timeoutMinutes: AGENT_TIMEOUT_MINUTES,
     };
   }
@@ -27,18 +27,18 @@ class AgentRequests {
 
 describe("AgentRunner.run outcome", () => {
   it("reports success when the agent exits with 0", async () => {
-    const claudeStub = await ClaudeStub.install(0);
+    const harnessStub = await HarnessStub.install(0);
 
-    const outcome = await new AgentRunner(new ProcessRunner()).run(AgentRequests.triage(claudeStub));
+    const outcome = await new AgentRunner(new ProcessRunner()).run(AgentRequests.triage(harnessStub));
 
     assert.deepEqual(outcome, { kind: "succeeded" });
-    assert.equal(await claudeStub.recordedInput(), "Triage the Backlog.");
+    assert.equal(await harnessStub.recordedInput(), "Triage the Backlog.");
   });
 
   it("reports a failure with the agent's exit code", async () => {
-    const claudeStub = await ClaudeStub.install(FAILING_EXIT_CODE);
+    const harnessStub = await HarnessStub.install(FAILING_EXIT_CODE);
 
-    const outcome = await new AgentRunner(new ProcessRunner()).run(AgentRequests.triage(claudeStub));
+    const outcome = await new AgentRunner(new ProcessRunner()).run(AgentRequests.triage(harnessStub));
 
     assert.deepEqual(outcome, { kind: "failed", exitCode: FAILING_EXIT_CODE });
   });
@@ -46,12 +46,12 @@ describe("AgentRunner.run outcome", () => {
 
 describe("AgentRunner.run environment", () => {
   it("passes the agent only the variables on its allowlist", async () => {
-    const claudeStub = await ClaudeStub.install(0);
+    const harnessStub = await HarnessStub.install(0);
     const environment = { HOME: "/home/factory", LINEAR_API_KEY: "linear-key", CLAUDE_CODE_OAUTH_TOKEN: "claude-token", FACTORY_UNLISTED_SECRET: "secret" };
 
-    await new AgentRunner(new ProcessRunner()).run(AgentRequests.triage(claudeStub, environment));
+    await new AgentRunner(new ProcessRunner()).run(AgentRequests.triage(harnessStub, environment));
 
-    const variableNames = await claudeStub.recordedVariableNames();
+    const variableNames = await harnessStub.recordedVariableNames();
     assert.ok(["PATH", "HOME", "LINEAR_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"].every((name) => variableNames.includes(name)), variableNames.join(", "));
     assert.ok(!variableNames.includes("FACTORY_UNLISTED_SECRET"), variableNames.join(", "));
   });
@@ -59,9 +59,9 @@ describe("AgentRunner.run environment", () => {
 
 describe("AgentRunner.run timeout", () => {
   it("reports an agent still running after its timeout as timed out", { timeout: TEST_TIMEOUT_MILLISECONDS }, async () => {
-    const claudeStub = await ClaudeStub.installHanging();
+    const harnessStub = await HarnessStub.installHanging();
 
-    const outcome = await new AgentRunner(new ProcessRunner()).run({ ...AgentRequests.triage(claudeStub), timeoutMinutes: SHORT_AGENT_TIMEOUT_MINUTES });
+    const outcome = await new AgentRunner(new ProcessRunner()).run({ ...AgentRequests.triage(harnessStub), timeoutMinutes: SHORT_AGENT_TIMEOUT_MINUTES });
 
     assert.deepEqual(outcome, { kind: "timed-out" });
   });
