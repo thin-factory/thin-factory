@@ -21,3 +21,12 @@
   when: { pr.branch: "factory/*" }
 - on: main.moved
   step: gate
+- on: pr.review
+  step: owner-decision
+  when: { pr.branch: "factory/*", actor: owner }
+- on: pr.comment
+  step: owner-decision
+  when: { pr.branch: "factory/*", actor: owner }
+- on: pr.closed
+  step: owner-decision
+  when: { pr.branch: "factory/*", actor: owner }
