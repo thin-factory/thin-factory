@@ -6,7 +6,7 @@ import { CapsGuard } from "../guards/caps-guard.ts";
 import type { LinearCapsSnapshotReader } from "../guards/linear-caps-snapshot-reader.ts";
 import type { LinearIssueClaim } from "../guards/linear-issue-claim.ts";
 import type { LinearPickSnapshotReader } from "../guards/linear-pick-snapshot-reader.ts";
-import { PickGuard, type PickRejection } from "../guards/pick-guard.ts";
+import { PickGuard, type PickCandidate, type PickRejection } from "../guards/pick-guard.ts";
 import { PickFile } from "./pick-file.ts";
 import type { StepRunContext, StepRunner } from "./step-runner.ts";
 
@@ -26,6 +26,8 @@ export class BuildStepRunner {
   private static readonly PICK_FILE_VARIABLE = "FACTORY_PICK_FILE";
 
   private static readonly PICK_FILE_NAME = "pick";
+
+  private static readonly NOT_FOUND_REASON = "not found in the team";
 
   private readonly collaborators: BuildStepRunnerCollaborators;
 
@@ -52,12 +54,30 @@ export class BuildStepRunner {
     const capsAfterPick = CapsGuard.afterPick(await this.collaborators.capsSnapshotReader.read(), context.config.caps);
     if (capsAfterPick.kind === "idle") return capsAfterPick;
     const pickedIdentifiers = await PickFile.read(pickFilePath);
-    const pickResult = PickGuard.firstEligible(await this.collaborators.pickSnapshotReader.read(pickedIdentifiers));
-    if (pickResult.kind === "idle") return { kind: "idle", reason: BuildStepRunner.idleReasonOf(pickResult.rejections) };
+    const candidates = await this.collaborators.pickSnapshotReader.read(pickedIdentifiers);
+    const pickResult = PickGuard.firstEligible(candidates);
+    if (pickResult.kind === "idle") {
+      const rejections = BuildStepRunner.rejectionsInPickOrder(pickedIdentifiers, candidates, pickResult.rejections);
+      return { kind: "idle", reason: BuildStepRunner.idleReasonOf(rejections) };
+    }
     const { candidate } = pickResult;
     await this.collaborators.issueClaim.moveToBuilding(candidate.issueId);
     const agentOutcome = await this.collaborators.stepRunner.run("build", context, { section: "build", issue: candidate.identifier });
     return { kind: "built", identifier: candidate.identifier, agentOutcome };
+  }
+
+  private static rejectionsInPickOrder(
+    pickedIdentifiers: readonly string[],
+    candidates: readonly PickCandidate[],
+    guardRejections: readonly PickRejection[],
+  ): PickRejection[] {
+    return pickedIdentifiers.flatMap((identifier) => {
+      const guardRejection = guardRejections.find((rejection) => rejection.identifier === identifier);
+      if (guardRejection !== undefined) return [guardRejection];
+      const isFound = candidates.some((candidate) => candidate.identifier === identifier);
+      if (isFound) return [];
+      return [{ identifier, reason: BuildStepRunner.NOT_FOUND_REASON }];
+    });
   }
 
   private static idleReasonOf(rejections: readonly PickRejection[]): string {
