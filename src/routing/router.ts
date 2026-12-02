@@ -1,5 +1,5 @@
 import type { FactoryEvent, StepName } from "./factory-event.ts";
-import type { ActorRole, AuthorRole, Route, RouteTable } from "./route-table.ts";
+import type { ActorRole, AuthorRole, ContinuousIntegrationPresence, Route, RouteTable } from "./route-table.ts";
 
 export class RoutingDecision {
   private static readonly NO_ROUTE = "no route";
@@ -49,6 +49,7 @@ export class RoutingDecision {
 export interface RoleDirectory {
   readonly owners: readonly string[];
   readonly builder: string | undefined;
+  readonly continuousIntegration: ContinuousIntegrationPresence;
 }
 
 export class Router {

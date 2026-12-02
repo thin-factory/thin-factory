@@ -11,6 +11,8 @@ const ACTOR_ROLES = ["owner", "any"] as const;
 
 export type ActorRole = (typeof ACTOR_ROLES)[number];
 
+export type ContinuousIntegrationPresence = "present" | "absent";
+
 export interface RouteFilters {
   readonly schedule?: string;
   readonly step?: StepName;
