@@ -15,6 +15,12 @@ export class ProjectConfigLoader {
 
   private static readonly CRON_FIELD_SEPARATOR = /\s+/;
 
+  private static readonly CRON_FIELD_PATTERN = String.raw`(?:\*|\d+(?:-\d+)?)(?:/\d+)?(?:,(?:\*|\d+(?:-\d+)?)(?:/\d+)?)*`;
+
+  private static readonly CRON_PATTERN = new RegExp(String.raw`^\s*${ProjectConfigLoader.CRON_FIELD_PATTERN}(?:\s+${ProjectConfigLoader.CRON_FIELD_PATTERN}){4}\s*$`);
+
+  private static readonly NOT_A_CRON = "expected a five-field cron expression";
+
   private static readonly STEP_HARNESS_SCHEMA = z
     .strictObject({
       provider: z.enum(HARNESS_NAMES),
@@ -60,7 +66,7 @@ export class ProjectConfigLoader {
       ci_workflows: z.array(z.string()).default([]),
       caps: ProjectConfigLoader.CAPS_SCHEMA,
       schedules: z
-        .record(z.string(), z.string())
+        .record(z.string(), z.string().regex(ProjectConfigLoader.CRON_PATTERN, ProjectConfigLoader.NOT_A_CRON))
         .superRefine((schedules, context) => {
           ProjectConfigLoader.reportRepeatedCrons(schedules, context);
         })
