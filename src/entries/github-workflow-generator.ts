@@ -15,6 +15,8 @@ export class GithubWorkflowGenerator {
 
   private static readonly ROUTE_JOB_TIMEOUT_MINUTES = 10;
 
+  private static readonly JOB_TIMEOUT_MARGIN_MINUTES = 10;
+
   private static readonly NODE_VERSION = 24;
 
   private static readonly CHECKOUT_ACTION = "actions/checkout@11d5960a326750d5838078e36cf38b85af677262";
@@ -40,6 +42,7 @@ export class GithubWorkflowGenerator {
       permissions: { contents: "read" },
       jobs: {
         route: GithubWorkflowGenerator.routeJobOf(config),
+        run: GithubWorkflowGenerator.runJobOf(config),
       },
     };
     return `#${GithubWorkflowGenerator.GENERATED_NOTICE}\n${stringifyYaml(workflow, { lineWidth: GithubWorkflowGenerator.UNWRAPPED_LINE_WIDTH })}`;
@@ -69,6 +72,29 @@ export class GithubWorkflowGenerator {
           id: "route",
           run: `node ${GithubWorkflowGenerator.FACTORY_EXECUTABLE} entry github`,
           "working-directory": GithubWorkflowGenerator.PROJECT_DIRECTORY,
+        },
+      ],
+    };
+  }
+
+  private static runJobOf(config: PinnedProjectConfig): object {
+    return {
+      needs: "route",
+      if: "needs.route.outputs.steps != '[]'",
+      strategy: { "fail-fast": false, matrix: { step: "${{ fromJSON(needs.route.outputs.steps) }}" } },
+      concurrency: { group: "factory-${{ matrix.step }}", "cancel-in-progress": false },
+      "runs-on": GithubWorkflowGenerator.RUNNER,
+      "timeout-minutes": Math.ceil(config.agentTimeoutMinutes) + GithubWorkflowGenerator.JOB_TIMEOUT_MARGIN_MINUTES,
+      steps: [
+        ...GithubWorkflowGenerator.factorySetupStepsOf(config),
+        {
+          name: "Run the Step",
+          run: `node ${GithubWorkflowGenerator.FACTORY_EXECUTABLE} entry github --run "$FACTORY_STEP"`,
+          "working-directory": GithubWorkflowGenerator.PROJECT_DIRECTORY,
+          env: {
+            FACTORY_STEP: "${{ matrix.step }}",
+            LINEAR_API_KEY: "${{ secrets.LINEAR_API_KEY }}",
+          },
         },
       ],
     };
