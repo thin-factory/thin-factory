@@ -81,6 +81,16 @@ class RecordingIssueClaim extends LinearIssueClaim {
   }
 }
 
+class FailingIssueClaim extends LinearIssueClaim {
+  constructor() {
+    super(UNREACHABLE_LINEAR_CLIENT, "KUD");
+  }
+
+  override moveToBuilding(issueId: string): Promise<void> {
+    return Promise.reject(new Error(`Linear did not move Issue ${issueId} to Building`));
+  }
+}
+
 class BuildRun {
   static async context(harnessStub: HarnessStub): Promise<StepRunContext> {
     const projectDirectory = await ConfiguredProject.withoutConfig();
@@ -181,6 +191,16 @@ describe("BuildStepRunner.run", () => {
     assert.deepEqual(outcome, { kind: "idle", reason: "max_building reached (1/1)" });
     assert.match((await harnessStub.recordedPickInput()) ?? "", /^Build call: pick$/m);
     assert.deepEqual(issueClaim.claims, []);
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
+
+  it("fails without the build call when the claim fails", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"] });
+    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.ready("KUD-5")]);
+
+    const run = BuildRun.runnerOf(pickSnapshotReader, new FailingIssueClaim()).run(await BuildRun.context(harnessStub));
+
+    await assert.rejects(run, /did not move Issue id-KUD-5 to Building/);
     assert.equal(await harnessStub.recordedBuildInput(), undefined);
   });
 });
