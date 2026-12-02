@@ -37,6 +37,9 @@ interface GeneratedWorkflow {
     readonly schedule: readonly { readonly cron: string }[];
     readonly workflow_dispatch: { readonly inputs: { readonly step: WorkflowDispatchInput; readonly issue: WorkflowDispatchInput } };
     readonly workflow_run?: { readonly workflows: readonly string[]; readonly types: readonly string[] };
+    readonly pull_request: { readonly types: readonly string[] };
+    readonly pull_request_review: { readonly types: readonly string[] };
+    readonly issue_comment: { readonly types: readonly string[] };
   };
 }
 
@@ -67,6 +70,25 @@ describe("GithubWorkflowGenerator.generate triggers", () => {
     assert.equal(inputs.step.required, true);
     assert.equal(inputs.issue.type, "string");
     assert.equal(inputs.issue.required, false);
+  });
+});
+
+describe("GithubWorkflowGenerator.generate PR and default-branch triggers", () => {
+  it("subscribes to exactly the native events GithubActionsEntry converts", async () => {
+    const withoutCi = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+    const withCi = await GeneratedWorkflowOf.config(`${PINNED_CONFIG}ci_workflows: [CI]\n`);
+
+    const convertedEvents = ["issue_comment", "pull_request", "pull_request_review", "push", "schedule", "workflow_dispatch"];
+    assert.deepEqual(Object.keys(withoutCi.on).sort(), convertedEvents);
+    assert.deepEqual(Object.keys(withCi.on).sort(), [...convertedEvents, "workflow_run"]);
+  });
+
+  it("fires only for the PR actions the Entry converts", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    assert.deepEqual(workflow.on.pull_request, { types: ["opened", "reopened", "synchronize", "closed"] });
+    assert.deepEqual(workflow.on.pull_request_review, { types: ["submitted"] });
+    assert.deepEqual(workflow.on.issue_comment, { types: ["created"] });
   });
 });
 
