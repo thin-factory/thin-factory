@@ -165,6 +165,17 @@ describe("FactoryProgram triage", () => {
 
     assert.match(FactoryProgram.create(root).helpInformation(), /^\s+triage\b/m);
   });
+
+  it("lists the start, agent and finish subcommands of triage", async () => {
+    const { root } = await ProgramScenarios.create([]);
+
+    const triageCommand = FactoryProgram.create(root).commands.find((command) => command.name() === "triage");
+
+    assert.deepEqual(
+      triageCommand?.commands.map((command) => command.name()),
+      ["start", "agent", "finish"],
+    );
+  });
 });
 
 describe("FactoryProgram triage start", () => {
@@ -201,6 +212,52 @@ describe("FactoryProgram triage agent", () => {
     assert.deepEqual(await root.triageHandoff(handoffDirectory).readResult(), { kind: "proposals", proposals: [TRIAGE_PROPOSAL] });
     assert.deepEqual(output.written, ["Handed off the Triage of 1 Backlog Issue: proposals\n"]);
   });
+});
+
+describe("FactoryProgram triage finish", () => {
+  class TriageFinishScenarios {
+    static async create() {
+      const scenario = await ProgramScenarios.create([BACKLOG_ISSUE]);
+      await StartedTriageFile.write(scenario.startedTriagePath, { issueIds: [BACKLOG_ISSUE.id], startedAt: "2026-12-02T06:00:00.000Z" });
+      const finish = (agentJobResult: string) =>
+        scenario.run(["triage", "finish", "--started-triage", scenario.startedTriagePath, "--handoff", scenario.handoffDirectory, "--agent-job-result", agentJobResult]);
+      return { ...scenario, handoff: scenario.root.triageHandoff(scenario.handoffDirectory), finish };
+    }
+  }
+
+  it("applies the handed-off proposals to the started Triage's Issues and prints them", async () => {
+    const { tracker, handoff, output, finish } = await TriageFinishScenarios.create();
+    await handoff.write({ kind: "proposals", proposals: [TRIAGE_PROPOSAL] });
+
+    await finish("success");
+
+    assert.deepEqual(tracker.issue(BACKLOG_ISSUE.id), { ...BACKLOG_ISSUE, status: "Ready", priority: "high", rank: 2 });
+    assert.equal(RunComment.parse(tracker.comments[0]?.body ?? "")?.step, "triage");
+    assert.deepEqual(output.written, ["Triaged FAC-2\n"]);
+  });
+
+  it("writes nothing and fails when the agent job succeeded but handed off nothing", async () => {
+    const { tracker, output, finish } = await TriageFinishScenarios.create();
+
+    await assert.rejects(finish("success"), /handed off no Triage result/);
+
+    assert.deepEqual(tracker.issue(BACKLOG_ISSUE.id), BACKLOG_ISSUE);
+    assert.deepEqual(tracker.comments, []);
+    assert.deepEqual(output.written, []);
+  });
+
+  for (const agentJobResult of ["failure", "cancelled"]) {
+    it(`writes nothing and fails without reading the handoff after an agent job ${agentJobResult}`, async () => {
+      const { tracker, handoff, finish } = await TriageFinishScenarios.create();
+      await handoff.write({ kind: "proposals", proposals: [TRIAGE_PROPOSAL] });
+
+      await assert.rejects(finish(agentJobResult), new RegExp(`The Triage agent job ended with result ${agentJobResult}`));
+
+      assert.deepEqual(tracker.issue(BACKLOG_ISSUE.id), BACKLOG_ISSUE);
+      assert.deepEqual(tracker.statusChanges, []);
+      assert.deepEqual(tracker.comments, []);
+    });
+  }
 });
 
 describe("FactoryProgram owner-decision", () => {
