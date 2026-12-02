@@ -181,8 +181,8 @@ export class FactoryCommandLine {
   }
 
   private exitCodeOfGate(outcome: GateRunOutcome, command: Command): number {
-    if (outcome.kind !== "waiting") return FactoryCommandLine.exitCodeOf(outcome, command);
-    this.output.write(`gate: waiting, ${outcome.reason}\n`);
+    if (outcome.kind !== "waiting" && outcome.kind !== "skipped") return FactoryCommandLine.exitCodeOf(outcome, command);
+    this.output.write(`gate: ${outcome.kind}, ${outcome.reason}\n`);
     return FactoryCommandLine.SUCCESS_EXIT_CODE;
   }
 

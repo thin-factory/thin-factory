@@ -9,6 +9,8 @@ You never edit the PR, push to its branch, or review code style or architecture.
 - **One PR**: the Factory Event names it as `pullRequest.number`, or `pullRequestNumber` for a `dispatch`. The prompt has a `Gate round: <round> of <max> (<mode>)` line and a `Checked head: <sha>` line: the PR head on which the Factory found every listed CI workflow finished. That SHA is the **judged head**. The Factory counted the round from the PR's failed `factory/gate` statuses (`providers/github/guard-queries/gate-rounds.md`). Follow "Gate one PR".
 - **No PR** (`main.moved`, or a `dispatch` without one): the default branch moved, or the Owner asked for a sweep. There is no round line. Follow "Re-check after the default branch moved".
 
+The Factory runs no Gate on a head that already has a `factory/gate` `success` or `failure` set after its CI last finished. Only an Owner's `dispatch` for the PR judges such a head again; then judge it as usual.
+
 The round modes:
 
 | Mode | Meaning | You |

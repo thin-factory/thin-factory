@@ -11,7 +11,10 @@ export interface GateStepRunnerCollaborators {
   readonly pullRequestHeadReader: GithubPullRequestHeadReader;
 }
 
-export type GateRunOutcome = AgentRunOutcome | { readonly kind: "waiting"; readonly reason: string };
+export type GateRunOutcome =
+  | AgentRunOutcome
+  | { readonly kind: "waiting"; readonly reason: string }
+  | { readonly kind: "skipped"; readonly reason: string };
 
 export class GateStepRunner {
   private static readonly SHORT_SHA_LENGTH = 7;
@@ -26,10 +29,10 @@ export class GateStepRunner {
     const pullRequestNumber = GateStepRunner.pullRequestNumberOf(context.event);
     if (pullRequestNumber === undefined) return this.collaborators.stepRunner.run("gate", context);
     const head = await this.collaborators.pullRequestHeadReader.read(pullRequestNumber, context.config.ciWorkflows);
-    if (head.unfinishedWorkflows.length > 0) {
-      const shortSha = head.sha.slice(0, GateStepRunner.SHORT_SHA_LENGTH);
-      return { kind: "waiting", reason: `CI not finished on ${shortSha} (${head.unfinishedWorkflows.join(", ")})` };
-    }
+    const shortSha = head.sha.slice(0, GateStepRunner.SHORT_SHA_LENGTH);
+    if (head.unfinishedWorkflows.length > 0) return { kind: "waiting", reason: `CI not finished on ${shortSha} (${head.unfinishedWorkflows.join(", ")})` };
+    const isOwnerDispatch = context.event.kind === "dispatch";
+    if (head.hasGateResultAfterChecks && !isOwnerDispatch) return { kind: "skipped", reason: `${shortSha} already judged` };
     const failedRounds = await this.collaborators.gateRoundReader.countFailedRounds(pullRequestNumber);
     const gateRound = GateRoundGuard.assess(failedRounds, context.config.caps.maxGateRounds);
     return this.collaborators.stepRunner.run("gate", context, { gateRound, checkedHead: head.sha });

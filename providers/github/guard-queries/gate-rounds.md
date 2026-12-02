@@ -24,3 +24,7 @@ Each workflow in `ci_workflows` sends its own `checks.completed`. Before countin
 2. `GET /repos/{repository}/actions/runs?head_sha={sha}&per_page=100&page={page}`: the head's workflow runs, page by page, matched to `ci_workflows` by `name`.
 
 A listed workflow that never runs on a Factory PR (for example one filtered by paths) keeps the Gate waiting. List only workflows that run on every PR.
+
+## Already judged
+
+Each CI workflow, a CI re-run and queued Gate runs can all bring the same head back. The Factory skips the Gate when the head already has a `factory/gate` `success` or `failure` created at or after the time every listed workflow's runs on it last finished (`updated_at`), or any such status when no workflows are listed. An Owner's `dispatch` for the PR judges it again. It reads `GET /repos/{repository}/commits/{sha}/statuses?per_page=100` for the head.
