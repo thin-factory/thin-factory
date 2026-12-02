@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { ProjectConfig } from "../project-config/project-config.ts";
 import {
   STEP_NAMES,
+  type ChecksCompletedEvent,
   type DispatchEvent,
   type FactoryEvent,
   type PullRequestClosedEvent,
@@ -74,6 +75,13 @@ export class GithubActionsEntry {
     sender: GithubActionsEntry.SENDER_SCHEMA,
   });
 
+  private static readonly CANCELLED_CONCLUSION = "cancelled";
+
+  private static readonly WORKFLOW_RUN_PAYLOAD_SCHEMA = z.object({
+    action: z.literal("completed"),
+    workflow_run: z.object({ conclusion: z.string(), pull_requests: z.array(z.object({ head: z.object({ ref: z.string() }) })) }),
+  });
+
   private readonly config: ProjectConfig;
 
   private readonly pullRequestLookup: PullRequestLookup;
@@ -126,6 +134,8 @@ export class GithubActionsEntry {
         return GithubActionsEntry.pullRequestReviewEventOf(nativeEvent.payload);
       case "issue_comment":
         return await this.pullRequestCommentEventOf(nativeEvent.payload);
+      case "workflow_run":
+        return GithubActionsEntry.checksCompletedEventOf(nativeEvent.payload);
       default:
         return undefined;
     }
@@ -148,6 +158,16 @@ export class GithubActionsEntry {
     if (!isPullRequest) return undefined;
     const pullRequest = await this.pullRequestLookup.find(issue.number);
     return { kind: "pr.comment", pullRequest, actor: sender.login };
+  }
+
+  private static checksCompletedEventOf(payload: unknown): ChecksCompletedEvent | undefined {
+    const parsed = GithubActionsEntry.WORKFLOW_RUN_PAYLOAD_SCHEMA.safeParse(payload);
+    if (!parsed.success) return undefined;
+    const { conclusion, pull_requests: pullRequests } = parsed.data.workflow_run;
+    const [pullRequest] = pullRequests;
+    const isCancelled = conclusion === GithubActionsEntry.CANCELLED_CONCLUSION;
+    if (isCancelled || pullRequest === undefined) return undefined;
+    return { kind: "checks.completed", pullRequest: { branch: pullRequest.head.ref }, conclusion };
   }
 
   private static dispatchEventOf(payload: unknown): DispatchEvent | undefined {
