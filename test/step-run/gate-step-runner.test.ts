@@ -150,4 +150,12 @@ describe("GateStepRunner.run", () => {
     assert.deepEqual(outcome, { kind: "succeeded" });
     assert.match(await harnessStub.recordedInput(), /^Gate round: 1 of 3 \(normal\)$/m);
   });
+
+  it("states the head whose CI it checked, so the agent judges exactly that commit", async () => {
+    const harnessStub = await HarnessStub.install(0);
+
+    await GateRun.runnerOf({}).run(await GateRun.context(harnessStub, CHECKS_COMPLETED, CONFIG_WITH_TWO_WORKFLOWS));
+
+    assert.match(await harnessStub.recordedInput(), /^Checked head: 6dcbd2575d7d97bf08b14409965af613a8f808f8$/m);
+  });
 });

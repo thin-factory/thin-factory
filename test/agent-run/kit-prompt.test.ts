@@ -68,11 +68,12 @@ describe("KitPrompt.compose run facts", () => {
     const gateSources = { ...(await KitFixture.triageSources()), factoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/gate/gate.md", "providers/linear/usage.md", "providers/github/usage.md"]) };
     const facts = { event: { kind: "dispatch", step: "gate" }, statusLines: true } as const;
 
-    const roundPrompt = await KitPrompt.compose("gate", gateSources, { ...facts, gateRound: { round: 3, maxGateRounds: 3, mode: "final" } });
+    const roundPrompt = await KitPrompt.compose("gate", gateSources, { ...facts, gateRound: { round: 3, maxGateRounds: 3, mode: "final" }, checkedHead: "6dcbd2575d7d97bf08b14409965af613a8f808f8" });
     const sweepPrompt = await KitPrompt.compose("gate", gateSources, facts);
 
     assert.match(roundPrompt, /^Gate round: 3 of 3 \(final\)$/m);
-    assert.doesNotMatch(sweepPrompt, /Gate round/);
+    assert.match(roundPrompt, /^Checked head: 6dcbd2575d7d97bf08b14409965af613a8f808f8$/m);
+    assert.doesNotMatch(sweepPrompt, /Gate round|Checked head/);
   });
 
   it("says Status Lines are on when the Project keeps them", async () => {
