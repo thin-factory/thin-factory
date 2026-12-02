@@ -63,6 +63,8 @@ export class LinearTracker implements Tracker {
 
   private static readonly HELD_LABEL: FactoryLabel = "owner-held";
 
+  private static readonly NEEDS_OWNER_LABEL: FactoryLabel = "needs-owner";
+
   private static readonly BLOCKS_RELATION_TYPE = "blocks";
 
   private static readonly UNKNOWN_BLOCKER_STATUS: IssueStatus = "Backlog";
@@ -308,6 +310,7 @@ export class LinearTracker implements Tracker {
   }
 
   private static issueOf(node: IssueNode, status: IssueStatus): Issue {
+    const labelNames = node.labels.nodes.map((label) => label.name);
     return {
       id: node.id,
       identifier: node.identifier,
@@ -316,7 +319,8 @@ export class LinearTracker implements Tracker {
       status,
       priority: LinearTracker.priorityOf(node.priority),
       rank: node.sortOrder,
-      held: node.labels.nodes.some((label) => label.name === LinearTracker.HELD_LABEL),
+      held: labelNames.includes(LinearTracker.HELD_LABEL),
+      needsOwner: labelNames.includes(LinearTracker.NEEDS_OWNER_LABEL),
       blockers: LinearTracker.blockersOf(node.inverseRelations.nodes),
     };
   }

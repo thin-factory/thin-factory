@@ -18,5 +18,6 @@ export interface Issue {
   readonly priority: IssuePriority;
   readonly rank: number;
   readonly held: boolean;
+  readonly needsOwner: boolean;
   readonly blockers: readonly IssueBlocker[];
 }

@@ -80,6 +80,7 @@ describe("LinearTracker.listIssues", () => {
         priority: "high",
         rank: -3.5,
         held: false,
+        needsOwner: false,
         blockers: [],
       },
     ]);
@@ -212,6 +213,7 @@ describe("LinearTracker.findIssue", () => {
       priority: "high",
       rank: 4,
       held: false,
+      needsOwner: false,
       blockers: [],
     });
   });
