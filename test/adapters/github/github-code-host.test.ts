@@ -266,6 +266,49 @@ describe("GitHubCodeHost.readPullRequest", () => {
   });
 });
 
+describe("GitHubCodeHost.listOpenFactoryPullRequests", () => {
+  const pullRequestsPath = `/repos/${REPOSITORY}/pulls`;
+  const sameRepository = { full_name: REPOSITORY };
+
+  function listedPullRequest(number: number, ref: string, headRepository: { readonly full_name: string } | null) {
+    return {
+      number,
+      html_url: `https://github.com/${REPOSITORY}/pull/${String(number)}`,
+      state: "open",
+      merged_at: null,
+      body: `Decision Brief of #${String(number)}`,
+      head: { ref, sha: `head-sha-${String(number)}`, repo: headRepository },
+      base: { repo: sameRepository },
+    };
+  }
+
+  it("returns only the open PRs on factory/ branches of the repository itself", async () => {
+    const gitHub = new ScriptedGitHubReads({
+      [pullRequestsPath]: [
+        listedPullRequest(7, "factory/FAC-1", sameRepository),
+        listedPullRequest(8, "factory/FAC-2", { full_name: "someone/kudospage" }),
+        listedPullRequest(9, "factory/FAC-3", null),
+        listedPullRequest(10, "kudos-copy", sameRepository),
+      ],
+    });
+
+    const pullRequests = await gitHub.codeHost().listOpenFactoryPullRequests();
+
+    assert.equal(gitHub.requestedUrls[0]?.searchParams.get("state"), "open");
+    assert.deepEqual(pullRequests, [
+      {
+        number: 7,
+        url: `https://github.com/${REPOSITORY}/pull/7`,
+        branch: "factory/FAC-1",
+        headSha: "head-sha-7",
+        body: "Decision Brief of #7",
+        state: "open",
+        fromFork: false,
+      },
+    ]);
+  });
+});
+
 describe("GitHubCodeHost.readChecks", () => {
   const headSha = "head-sha-1";
   const workflowsPath = `/repos/${REPOSITORY}/actions/workflows`;
