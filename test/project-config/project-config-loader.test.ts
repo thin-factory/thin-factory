@@ -117,4 +117,15 @@ describe("ProjectConfigLoader.load", () => {
 
     assert.deepEqual(result, { valid: false, problems: ["schedules.nightly: same cron as schedules.triage"] });
   });
+
+  it("reports a schedule that is not a five-field cron by its path", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig("schedules:\n  triage: banana\n  build: '0 * * *'\n  nightly: '*/15 0-6 * * 1,3'\n");
+
+    const result = await ProjectConfigLoader.load(projectDirectory);
+
+    assert.deepEqual(result, {
+      valid: false,
+      problems: ["schedules.triage: expected a five-field cron expression", "schedules.build: expected a five-field cron expression"],
+    });
+  });
 });
