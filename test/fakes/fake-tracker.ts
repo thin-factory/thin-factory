@@ -2,12 +2,18 @@ import type { FactoryLabel } from "../../src/domain/factory-label.ts";
 import type { Issue, IssueStatus } from "../../src/domain/issue.ts";
 import { RunComment } from "../../src/domain/run-comment.ts";
 import type { IssueRunRecord } from "../../src/domain/run-record.ts";
+import type { IssueFieldWrites } from "../../src/domain/triage-proposal.ts";
 import type { PullRequestReference } from "../../src/ports/code-host.ts";
 import type { IssueComment, RunRecordQuery, Tracker } from "../../src/ports/tracker.ts";
 
 export interface StatusChange {
   readonly issueId: string;
   readonly status: IssueStatus;
+}
+
+export interface FieldUpdate {
+  readonly issueId: string;
+  readonly fields: IssueFieldWrites;
 }
 
 export interface RecordedComment {
@@ -34,6 +40,7 @@ export class FakeTracker implements Tracker {
   private static readonly COMMENT_INTERVAL_MILLISECONDS = 1000;
 
   readonly statusChanges: StatusChange[] = [];
+  readonly fieldUpdates: FieldUpdate[] = [];
   readonly addedLabels: AddedLabel[] = [];
   readonly comments: RecordedComment[] = [];
   readonly pullRequestLinks: PullRequestLink[] = [];
@@ -61,6 +68,12 @@ export class FakeTracker implements Tracker {
   setStatus(issueId: string, status: IssueStatus): Promise<void> {
     this.issues.set(issueId, { ...this.issue(issueId), status });
     this.statusChanges.push({ issueId, status });
+    return Promise.resolve();
+  }
+
+  updateFields(issueId: string, fields: IssueFieldWrites): Promise<void> {
+    this.issues.set(issueId, { ...this.issue(issueId), ...fields });
+    this.fieldUpdates.push({ issueId, fields });
     return Promise.resolve();
   }
 

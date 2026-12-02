@@ -3,6 +3,7 @@ import type { FactoryLabel } from "../../domain/factory-label.ts";
 import { ISSUE_STATUSES, type Issue, type IssueBlocker, type IssuePriority, type IssueStatus } from "../../domain/issue.ts";
 import { RunComment } from "../../domain/run-comment.ts";
 import type { IssueRunRecord } from "../../domain/run-record.ts";
+import type { IssueFieldWrites } from "../../domain/triage-proposal.ts";
 import type { PullRequestReference } from "../../ports/code-host.ts";
 import type { IssueComment, RunRecordQuery, Tracker } from "../../ports/tracker.ts";
 import type { LinearGraphQLClient } from "./linear-graphql-client.ts";
@@ -116,6 +117,11 @@ export class LinearTracker implements Tracker {
       issueUpdate(id: $issueId, input: { stateId: $stateId }) { success }
     }`;
 
+  private static readonly UPDATE_FIELDS_MUTATION = `
+    mutation FactoryUpdateFields($issueId: String!, $input: IssueUpdateInput!) {
+      issueUpdate(id: $issueId, input: $input) { success }
+    }`;
+
   private static readonly TEAM_LABELS_QUERY = `
     query FactoryTeamLabels($teamKey: String!, $name: String!) {
       issueLabels(filter: { name: { eq: $name }, team: { key: { eq: $teamKey } } }) { nodes { id } }
@@ -209,6 +215,12 @@ export class LinearTracker implements Tracker {
   async setStatus(issueId: string, status: IssueStatus): Promise<void> {
     const stateId = await this.stateId(status);
     await this.client.request(LinearTracker.SET_STATUS_MUTATION, { issueId, stateId }, LinearTracker.ISSUE_UPDATE_SCHEMA);
+  }
+
+  async updateFields(issueId: string, fields: IssueFieldWrites): Promise<void> {
+    const { priority, ...textFields } = fields;
+    const input = priority === undefined ? textFields : { ...textFields, priority: LinearTracker.linearPriorityOf(priority) };
+    await this.client.request(LinearTracker.UPDATE_FIELDS_MUTATION, { issueId, input }, LinearTracker.ISSUE_UPDATE_SCHEMA);
   }
 
   async addLabel(issueId: string, label: FactoryLabel): Promise<void> {
@@ -333,6 +345,10 @@ export class LinearTracker implements Tracker {
 
   private static blockerStatusOf(stateName: string): IssueStatus {
     return ISSUE_STATUSES.find((status) => status === stateName) ?? LinearTracker.UNKNOWN_BLOCKER_STATUS;
+  }
+
+  private static linearPriorityOf(priority: IssuePriority): number {
+    return LinearTracker.PRIORITIES_BY_LINEAR_PRIORITY.indexOf(priority);
   }
 
   private static priorityOf(linearPriority: number): IssuePriority {
