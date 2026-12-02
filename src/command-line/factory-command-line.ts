@@ -1,6 +1,11 @@
+import { fileURLToPath } from "node:url";
 import { Argument, Command, CommanderError } from "commander";
+import { AgentRunner, type AgentRunOutcome } from "../agent-run/agent-runner.ts";
+import { ProcessRunner } from "../agent-run/process-runner.ts";
+import { STEP_NAMES, type DispatchEvent, type StepName } from "../routing/factory-event.ts";
 import { RouteTable } from "../routing/route-table.ts";
 import { Router } from "../routing/router.ts";
+import { StepRunner } from "../step-run/step-runner.ts";
 
 export interface CommandLineOutput {
   write(text: string): void;
@@ -13,7 +18,11 @@ interface RouteOptions {
 export class FactoryCommandLine {
   private static readonly SUCCESS_EXIT_CODE = 0;
 
+  private static readonly TIMED_OUT_EXIT_CODE = 1;
+
   private static readonly ROUTABLE_EVENT_KINDS = ["schedule"];
+
+  private static readonly FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
   private readonly output: CommandLineOutput;
 
@@ -43,11 +52,43 @@ export class FactoryCommandLine {
       .action((_eventKind: string, options: RouteOptions) => {
         this.printRoute(options);
       });
+    program
+      .command("run")
+      .description("dispatch a Step and run the Steps it selects in the Project in the current directory")
+      .addArgument(new Argument("<step>", "the Step to dispatch").choices(STEP_NAMES))
+      .action(async (step: StepName) => {
+        await this.runDispatchedStep(step);
+      });
     return program;
   }
 
   private printRoute(options: RouteOptions): void {
     const decision = new Router(RouteTable.default()).select({ kind: "schedule", schedule: options.schedule });
     this.output.write(`${decision.describe()}\n`);
+  }
+
+  private async runDispatchedStep(step: StepName): Promise<void> {
+    const event: DispatchEvent = { kind: "dispatch", step };
+    const decision = new Router(RouteTable.default()).select(event);
+    this.output.write(`${decision.describe()}\n`);
+    const stepRunner = new StepRunner(new AgentRunner(new ProcessRunner()));
+    const context = { event, projectDirectory: process.cwd(), factoryDirectory: FactoryCommandLine.FACTORY_DIRECTORY, environment: process.env };
+    const exitCodes: number[] = [];
+    for (const selectedStep of decision.steps) {
+      exitCodes.push(FactoryCommandLine.exitCodeOf(await stepRunner.run(selectedStep, context)));
+    }
+    const firstFailedExitCode = exitCodes.find((exitCode) => exitCode !== FactoryCommandLine.SUCCESS_EXIT_CODE);
+    if (firstFailedExitCode !== undefined) throw new CommanderError(firstFailedExitCode, "factory.stepFailed", `${step} failed`);
+  }
+
+  private static exitCodeOf(outcome: AgentRunOutcome): number {
+    switch (outcome.kind) {
+      case "succeeded":
+        return FactoryCommandLine.SUCCESS_EXIT_CODE;
+      case "failed":
+        return outcome.exitCode;
+      case "timed-out":
+        return FactoryCommandLine.TIMED_OUT_EXIT_CODE;
+    }
   }
 }
