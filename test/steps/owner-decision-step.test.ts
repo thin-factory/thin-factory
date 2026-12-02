@@ -99,4 +99,32 @@ describe("OwnerDecisionStep.run", () => {
     assert.deepEqual(codeHost.mergedPullRequests, []);
     assert.deepEqual(tracker.statusChanges, []);
   });
+
+  it("waits with a comment on the PR when the Gate passed only an earlier head of the approved PR", async () => {
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create();
+    await OwnerDecisionScenarios.recordGate(tracker, "succeeded", "head-sha-1");
+    await codeHost.approve(PULL_REQUEST.number, OWNER);
+    const commentsBefore = tracker.comments.length;
+
+    const outcome = await step.run(PULL_REQUEST.number);
+
+    assert.deepEqual(outcome, { kind: "waiting-for-gate" });
+    assert.deepEqual(codeHost.mergedPullRequests, []);
+    assert.deepEqual(tracker.statusChanges, []);
+    assert.equal(tracker.comments.length, commentsBefore);
+    const [waitingComment, ...otherComments] = codeHost.pullRequestComments;
+    assert.ok(waitingComment);
+    assert.deepEqual(otherComments, []);
+    assert.equal(waitingComment.pullRequestNumber, PULL_REQUEST.number);
+    assert.ok(waitingComment.body.includes(HEAD_SHA));
+  });
+
+  it("waits when the latest Gate of the approved head failed", async () => {
+    const { tracker, codeHost, step } = OwnerDecisionScenarios.create();
+    await OwnerDecisionScenarios.recordGate(tracker, "failed", HEAD_SHA);
+    await codeHost.approve(PULL_REQUEST.number, OWNER);
+
+    assert.deepEqual(await step.run(PULL_REQUEST.number), { kind: "waiting-for-gate" });
+    assert.deepEqual(codeHost.mergedPullRequests, []);
+  });
 });

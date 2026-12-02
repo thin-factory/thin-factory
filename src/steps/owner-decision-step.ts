@@ -5,7 +5,7 @@ import { RunComment } from "../domain/run-comment.ts";
 import type { RunRecord } from "../domain/run-record.ts";
 import type { StepEnvironment, StepPorts } from "./step.ts";
 
-export type OwnerDecisionStepOutcome = { readonly kind: "no-decision" } | { readonly kind: "merged"; readonly issue: Issue };
+export type OwnerDecisionStepOutcome = { readonly kind: "no-decision" } | { readonly kind: "waiting-for-gate" } | { readonly kind: "merged"; readonly issue: Issue };
 
 export interface OwnerDecisionEnvironment extends StepEnvironment {
   readonly owners: readonly string[];
@@ -38,8 +38,16 @@ export class OwnerDecisionStep {
     const decision = await this.ports.codeHost.readOwnerDecision(pullRequestNumber, this.environment.owners);
     if (decision === undefined) return OwnerDecisionStep.NO_DECISION;
     const records = await this.ports.tracker.listRunRecords({ issueId: issue.id });
-    if (!GateVerdict.passedFor(records, decision.headSha)) return OwnerDecisionStep.NO_DECISION;
-    return this.merge(issue, { pullRequestNumber, headSha: decision.headSha, startedAt });
+    const approval = { pullRequestNumber, headSha: decision.headSha, startedAt };
+    if (!GateVerdict.passedFor(records, decision.headSha)) return this.waitForGate(approval);
+    return this.merge(issue, approval);
+  }
+
+  private async waitForGate(approval: OwnerApproval): Promise<OwnerDecisionStepOutcome> {
+    const { pullRequestNumber, headSha } = approval;
+    const body = `The Owner approved ${headSha}, but the Gate has not passed on it, so the Factory did not merge PR #${String(pullRequestNumber)}. Approve again once the Gate passes.`;
+    await this.ports.codeHost.commentOnPullRequest(pullRequestNumber, body);
+    return { kind: "waiting-for-gate" };
   }
 
   private async merge(issue: Issue, approval: OwnerApproval): Promise<OwnerDecisionStepOutcome> {
