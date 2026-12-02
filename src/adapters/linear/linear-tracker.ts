@@ -228,6 +228,15 @@ export class LinearTracker implements Tracker {
     await this.client.request(LinearTracker.ADD_LABEL_MUTATION, { issueId, labelId }, LinearTracker.ADD_LABEL_SCHEMA);
   }
 
+  async addLabels(issueId: string, labels: readonly string[]): Promise<string[]> {
+    const labelIds = await Promise.all(labels.map((label) => this.teamLabelId(label)));
+    for (const labelId of labelIds) {
+      if (labelId === undefined) continue;
+      await this.client.request(LinearTracker.ADD_LABEL_MUTATION, { issueId, labelId }, LinearTracker.ADD_LABEL_SCHEMA);
+    }
+    return labels.filter((_label, index) => labelIds[index] === undefined);
+  }
+
   async comment(issueId: string, body: string): Promise<void> {
     await this.client.request(LinearTracker.COMMENT_MUTATION, { issueId, body }, LinearTracker.COMMENT_SCHEMA);
   }
@@ -301,10 +310,14 @@ export class LinearTracker implements Tracker {
   }
 
   private async labelId(label: FactoryLabel): Promise<string> {
+    const labelId = await this.teamLabelId(label);
+    if (labelId === undefined) throw new MissingTrackerSetupError(this.teamKey, `label named ${label}`);
+    return labelId;
+  }
+
+  private async teamLabelId(label: string): Promise<string | undefined> {
     const data = await this.client.request(LinearTracker.TEAM_LABELS_QUERY, { teamKey: this.teamKey, name: label }, LinearTracker.TEAM_LABELS_SCHEMA);
-    const teamLabel = data.issueLabels.nodes[0];
-    if (teamLabel === undefined) throw new MissingTrackerSetupError(this.teamKey, `label named ${label}`);
-    return teamLabel.id;
+    return data.issueLabels.nodes[0]?.id;
   }
 
   private issueNumberOf(identifier: string): number | undefined {

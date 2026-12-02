@@ -23,7 +23,7 @@ export interface RecordedComment {
 
 export interface AddedLabel {
   readonly issueId: string;
-  readonly label: FactoryLabel;
+  readonly label: string;
 }
 
 export interface PullRequestLink {
@@ -80,6 +80,11 @@ export class FakeTracker implements Tracker {
   addLabel(issueId: string, label: FactoryLabel): Promise<void> {
     this.addedLabels.push({ issueId, label });
     return Promise.resolve();
+  }
+
+  addLabels(issueId: string, labels: readonly string[]): Promise<string[]> {
+    this.addedLabels.push(...labels.map((label) => ({ issueId, label })));
+    return Promise.resolve([]);
   }
 
   comment(issueId: string, body: string): Promise<void> {
