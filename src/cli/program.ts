@@ -52,15 +52,21 @@ interface StartedTriageOptions {
   readonly startedTriage: string;
 }
 
-interface TriageStartOptions extends StartedTriageOptions {
+interface TriageInputOptions {
   readonly input: string;
+}
+
+interface TriageStartOptions extends StartedTriageOptions, TriageInputOptions {}
+
+interface TriageAgentOptions extends TriageInputOptions {
+  readonly handoff: string;
 }
 
 interface OwnerDecisionOptions {
   readonly pullRequest: number;
 }
 
-type TriageCompositionRoot = Pick<CompositionRoot, "triageStep">;
+type TriageCompositionRoot = Pick<CompositionRoot, "triageStep" | "triageAgent" | "triageHandoff">;
 type BuildCompositionRoot = Pick<CompositionRoot, "buildStep" | "buildAgent" | "buildHandoff">;
 type GateCompositionRoot = Pick<CompositionRoot, "gateStep" | "reviewabilityAgent" | "gateHandoff">;
 type OwnerDecisionCompositionRoot = Pick<CompositionRoot, "ownerDecisionStep">;
@@ -96,6 +102,17 @@ export class FactoryProgram {
           await TriageInputFile.write(options.input, outcome.input);
         }
         FactoryProgram.write(program, FactoryProgram.describeTriageStart(outcome));
+      });
+    triage
+      .command("agent")
+      .description("Run the Triage agent on the Triage input and hand off its proposals. Needs only the Harness credential.")
+      .requiredOption(FactoryProgram.TRIAGE_INPUT_OPTION, "Triage input written by triage start")
+      .requiredOption(FactoryProgram.HANDOFF_OPTION, "directory to write the proposals to")
+      .action(async (options: TriageAgentOptions) => {
+        const input = await TriageInputFile.read(options.input);
+        const result = await compositionRoot.triageAgent().run(input);
+        await compositionRoot.triageHandoff(options.handoff).write(result);
+        FactoryProgram.write(program, `Handed off the Triage of ${FactoryProgram.backlogIssueCount(input.issues.length)}: ${result.kind}`);
       });
   }
 
