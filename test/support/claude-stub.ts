@@ -15,6 +15,10 @@ export class ClaudeStub {
     return ClaudeStub.installWithLastLine(`exit ${String(exitCode)}`);
   }
 
+  static installFailing(exitCode: number, reason: string): Promise<ClaudeStub> {
+    return ClaudeStub.installWithLastLine(`echo '${reason}' >&2; exit ${String(exitCode)}`);
+  }
+
   static installHanging(): Promise<ClaudeStub> {
     return ClaudeStub.installWithLastLine("sleep 30; true");
   }

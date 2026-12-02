@@ -109,4 +109,17 @@ describe("bin/factory run", () => {
     assert.match(outcome.stderr, /build/);
     assert.equal(outcome.stdout, "");
   });
+
+  it("shows the agent's output, so a failed run names its cause", async () => {
+    const claudeStub = await ClaudeStub.installFailing(FAILING_EXIT_CODE, "Invalid API key");
+    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));
+
+    const outcome = await FactoryExecutable.run(["run", "triage"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: claudeStub.searchPath() },
+    });
+
+    assert.equal(outcome.exitCode, FAILING_EXIT_CODE);
+    assert.match(outcome.stderr, /Invalid API key/);
+  });
 });
