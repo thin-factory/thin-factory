@@ -78,6 +78,8 @@ export class GitHubCodeHost implements CodeHost {
 
   private static readonly CLOSED_STATE = "closed";
 
+  private static readonly ALL_STATES = "all";
+
   private static readonly COMPLETED_STATUS = "completed";
 
   private static readonly ACTIVE_WORKFLOW_STATE = "active";
@@ -161,6 +163,18 @@ export class GitHubCodeHost implements CodeHost {
     return listedPullRequests
       .map((listedPullRequest) => GitHubCodeHost.pullRequestOf(listedPullRequest, listedPullRequest.merged_at !== null))
       .filter((pullRequest) => !pullRequest.fromFork && FactoryBranch.issueIdentifier(pullRequest.branch) !== undefined);
+  }
+
+  async listPullRequestsOn(branch: string): Promise<PullRequest[]> {
+    const listedPullRequests = await this.octokit.paginate(this.octokit.rest.pulls.list, {
+      ...this.coordinates,
+      head: `${this.coordinates.owner}:${branch}`,
+      state: GitHubCodeHost.ALL_STATES,
+      per_page: GitHubCodeHost.PAGE_SIZE,
+    });
+    return listedPullRequests
+      .map((listedPullRequest) => GitHubCodeHost.pullRequestOf(listedPullRequest, listedPullRequest.merged_at !== null))
+      .filter((pullRequest) => !pullRequest.fromFork && pullRequest.branch === branch);
   }
 
   private static pullRequestOf(data: PullRequestData, merged: boolean): PullRequest {

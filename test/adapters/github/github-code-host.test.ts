@@ -510,6 +510,45 @@ describe("GitHubCodeHost.listOpenFactoryPullRequests", () => {
   });
 });
 
+describe("GitHubCodeHost.listPullRequestsOn", () => {
+  const pullRequestsPath = `/repos/${REPOSITORY}/pulls`;
+  const sameRepository = { full_name: REPOSITORY };
+
+  function listedPullRequest(number: number, state: string, mergedAt: string | null) {
+    return {
+      number,
+      html_url: `https://github.com/${REPOSITORY}/pull/${String(number)}`,
+      state,
+      merged_at: mergedAt,
+      body: null,
+      head: { ref: BRANCH, sha: `head-sha-${String(number)}`, repo: sameRepository },
+      base: { repo: sameRepository },
+    };
+  }
+
+  it("lists the branch's PRs of the repository itself in every state", async () => {
+    const forkPullRequest = { ...listedPullRequest(10, "open", null), head: { ref: BRANCH, sha: "head-sha-10", repo: { full_name: "someone/kudospage" } } };
+    const gitHub = new ScriptedGitHubReads({
+      [pullRequestsPath]: [listedPullRequest(7, "closed", null), listedPullRequest(8, "closed", "2026-12-02T12:00:00Z"), listedPullRequest(9, "open", null), forkPullRequest],
+    });
+
+    const pullRequests = await gitHub.codeHost().listPullRequestsOn(BRANCH);
+
+    const query = gitHub.requestedUrls[0]?.searchParams;
+    assert.ok(query);
+    assert.equal(query.get("state"), "all");
+    assert.equal(query.get("head"), `mohasarc:${BRANCH}`);
+    assert.deepEqual(
+      pullRequests.map((pullRequest) => [pullRequest.number, pullRequest.state]),
+      [
+        [7, "closed"],
+        [8, "merged"],
+        [9, "open"],
+      ],
+    );
+  });
+});
+
 describe("GitHubCodeHost.readChecks", () => {
   const headSha = "head-sha-1";
   const workflowsPath = `/repos/${REPOSITORY}/actions/workflows`;

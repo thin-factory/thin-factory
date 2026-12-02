@@ -73,6 +73,10 @@ export class FakeCodeHost implements CodeHost {
     );
   }
 
+  listPullRequestsOn(branch: string): Promise<PullRequest[]> {
+    return Promise.resolve([...this.pullRequests.values()].filter((pullRequest) => pullRequest.branch === branch && !pullRequest.fromFork));
+  }
+
   pushPullRequestBranch(branchPush: BranchPush): Promise<void> {
     this.pushedBranches.push(branchPush);
     const pullRequest = [...this.pullRequests.values()].find((candidate) => candidate.branch === branchPush.branch && candidate.state === "open");
