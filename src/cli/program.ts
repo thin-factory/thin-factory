@@ -1,7 +1,9 @@
 import { Command, InvalidArgumentError, Option } from "commander";
+import { FactoryBranch } from "../domain/factory-branch.ts";
 import type { AgentBuildReport } from "../steps/build-agent.ts";
 import type { BuildFinishOutcome, BuildStartOutcome } from "../steps/build-step.ts";
 import type { GateFinishOutcome, GateStartOutcome, StartedGate } from "../steps/gate-step.ts";
+import type { MainMovedOutcome } from "../steps/main-moved-step.ts";
 import type { OwnerDecisionStepOutcome } from "../steps/owner-decision-step.ts";
 import type { ReviewabilityResult } from "../steps/reviewability-result.ts";
 import type { TriageResult } from "../steps/triage-result.ts";
@@ -77,6 +79,7 @@ type TriageCompositionRoot = Pick<CompositionRoot, "triageStep" | "triageAgent" 
 type BuildCompositionRoot = Pick<CompositionRoot, "buildStep" | "buildAgent" | "buildHandoff">;
 type GateCompositionRoot = Pick<CompositionRoot, "gateStep" | "reviewabilityAgent" | "gateHandoff">;
 type OwnerDecisionCompositionRoot = Pick<CompositionRoot, "ownerDecisionStep">;
+type MainMovedCompositionRoot = Pick<CompositionRoot, "mainMovedStep">;
 
 export class FactoryProgram {
   private static readonly STARTED_BUILD_OPTION = "--started-build <path>";
@@ -86,12 +89,15 @@ export class FactoryProgram {
   private static readonly TRIAGE_INPUT_OPTION = "--input <path>";
   private static readonly PULL_REQUEST_NUMBER_PATTERN = /^[1-9]\d*$/;
 
-  static create(compositionRoot: TriageCompositionRoot & BuildCompositionRoot & GateCompositionRoot & OwnerDecisionCompositionRoot): Command {
+  static create(
+    compositionRoot: TriageCompositionRoot & BuildCompositionRoot & GateCompositionRoot & OwnerDecisionCompositionRoot & MainMovedCompositionRoot,
+  ): Command {
     const program = new Command("factory").description("Run the Factory's Main Loop steps for this Project.");
     FactoryProgram.addTriageCommand(program, compositionRoot);
     FactoryProgram.addBuildCommand(program, compositionRoot);
     FactoryProgram.addGateCommand(program, compositionRoot);
     FactoryProgram.addOwnerDecisionCommand(program, compositionRoot);
+    FactoryProgram.addMainMovedCommand(program, compositionRoot);
     return program;
   }
 
@@ -176,6 +182,38 @@ export class FactoryProgram {
     if (outcome.kind === "merge-recorded") return `${pullRequest} is merged; recorded ${outcome.issue.identifier} as Done`;
     if (outcome.kind === "reimplemented") return `Closed ${pullRequest} and deleted its branch on an Owner /reimplement; ${outcome.issue.identifier} is Ready for a fresh Build`;
     return `Merged ${pullRequest} on an Owner approval; ${outcome.issue.identifier} is Done`;
+  }
+
+  private static addMainMovedCommand(program: Command, compositionRoot: MainMovedCompositionRoot): void {
+    program
+      .command("main-moved")
+      .description(
+        "Merge the default branch into each Factory PR whose Issue is In Review or Ready after it moved, so its Gate runs on it. A PR that conflicts fails its Gate round and returns its Issue to Ready, or to the Owner on the last round. Runs no Project code, and fails after trying every PR if any update failed. Needs the Provider secrets.",
+      )
+      .action(async () => {
+        const outcome = await (await compositionRoot.mainMovedStep()).run();
+        for (const line of FactoryProgram.describeMainMoved(outcome)) FactoryProgram.write(program, line);
+        if (outcome.failed.length > 0) throw new Error(`Could not update ${FactoryProgram.factoryPullRequestCount(outcome.failed.length)}.`);
+      });
+  }
+
+  private static describeMainMoved(outcome: MainMovedOutcome): string[] {
+    const lines = [
+      ...outcome.updated.map((pullRequest) => `Merged the default branch into PR #${String(pullRequest.number)}`),
+      ...outcome.conflicted.map((pullRequest) => `PR #${String(pullRequest.number)} conflicts with the default branch; failed its Gate round`),
+      ...outcome.escalated.map((pullRequest) => {
+        const identifier = FactoryBranch.issueIdentifier(pullRequest.branch) ?? pullRequest.branch;
+        return `PR #${String(pullRequest.number)} conflicts with the default branch on the last Gate round; closed it and returned ${identifier} to Backlog for the Owner`;
+      }),
+      ...outcome.failed.map(({ pullRequest, reason }) => `Could not update PR #${String(pullRequest.number)}: ${reason}`),
+    ];
+    if (lines.length === 0) return ["No Factory PR waits for the default branch"];
+    return lines;
+  }
+
+  private static factoryPullRequestCount(count: number): string {
+    if (count === 1) return "1 Factory PR";
+    return `${String(count)} Factory PRs`;
   }
 
   private static addGateCommand(program: Command, compositionRoot: GateCompositionRoot): void {
