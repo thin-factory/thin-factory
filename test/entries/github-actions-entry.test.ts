@@ -103,11 +103,19 @@ describe("GithubActionsEntry.toFactoryEvent for workflow_dispatch", () => {
   });
 });
 
+interface PullRequestEventChanges {
+  readonly action: string;
+  readonly merged?: boolean;
+  readonly sender?: string;
+  readonly headRepository?: { readonly full_name: string } | null;
+}
+
 class PullRequestEventFixture {
-  static async with(changes: { readonly action: string; readonly merged?: boolean; readonly sender?: string }): Promise<GithubNativeEvent> {
+  static async with(changes: PullRequestEventChanges): Promise<GithubNativeEvent> {
     const opened = await GithubEventFixture.read("pull_request", "pull-request.json");
-    const payload = opened.payload as { readonly pull_request: object; readonly sender: object };
-    const pullRequest = { ...payload.pull_request, merged: changes.merged ?? false };
+    const payload = opened.payload as { readonly pull_request: { readonly head: { readonly repo: object | null } }; readonly sender: object };
+    const head = { ...payload.pull_request.head, repo: changes.headRepository === undefined ? payload.pull_request.head.repo : changes.headRepository };
+    const pullRequest = { ...payload.pull_request, head, merged: changes.merged ?? false };
     const sender = changes.sender === undefined ? payload.sender : { login: changes.sender };
     return { name: "pull_request", payload: { ...payload, action: changes.action, pull_request: pullRequest, sender } };
   }
@@ -152,6 +160,24 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request", () => {
     const entry = await DefaultEntry.create();
 
     const event = await entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "labeled" }));
+
+    assert.equal(event, undefined);
+  });
+
+  it("converts no event for a PR from a fork, even on a factory/* branch", async () => {
+    const entry = await DefaultEntry.create();
+
+    const opened = await entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "opened", headRepository: { full_name: "outsider/sandbox" } }));
+    const closed = await entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "closed", headRepository: { full_name: "outsider/sandbox" } }));
+
+    assert.equal(opened, undefined);
+    assert.equal(closed, undefined);
+  });
+
+  it("converts no event for a PR whose fork was deleted", async () => {
+    const entry = await DefaultEntry.create();
+
+    const event = await entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "synchronize", headRepository: null }));
 
     assert.equal(event, undefined);
   });

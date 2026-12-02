@@ -7,10 +7,16 @@
     "merged": false,
     "head": {
       "ref": "factory/KUD-42",
-      "sha": "6dcbd2575d7d97bf08b14409965af613a8f808f8"
+      "sha": "6dcbd2575d7d97bf08b14409965af613a8f808f8",
+      "repo": {
+        "full_name": "mohasarc/sandbox"
+      }
     },
     "base": {
-      "ref": "main"
+      "ref": "main",
+      "repo": {
+        "full_name": "mohasarc/sandbox"
+      }
     },
     "user": {
       "login": "factory-builder"
