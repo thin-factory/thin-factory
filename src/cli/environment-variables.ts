@@ -20,7 +20,11 @@ export class EnvironmentVariables {
   }
 
   providerSecrets(): ProviderSecrets {
-    return { linearApiKey: this.secret("LINEAR_API_KEY"), githubToken: this.secret("FACTORY_GITHUB_TOKEN") };
+    return { linearApiKey: this.linearApiKey(), githubToken: this.secret("FACTORY_GITHUB_TOKEN") };
+  }
+
+  linearApiKey(): string {
+    return this.secret("LINEAR_API_KEY");
   }
 
   private secret(name: string): string {

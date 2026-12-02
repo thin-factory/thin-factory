@@ -38,3 +38,13 @@ describe("EnvironmentVariables.providerSecrets", () => {
     assert.throws(() => variables.providerSecrets(), /LINEAR_API_KEY/);
   });
 });
+
+describe("EnvironmentVariables.linearApiKey", () => {
+  it("reads the Linear API key without the Factory GitHub token", () => {
+    assert.equal(new EnvironmentVariables({ LINEAR_API_KEY: "lin_api_test" }).linearApiKey(), "lin_api_test");
+  });
+
+  it("names the missing Linear API key", () => {
+    assert.throws(() => new EnvironmentVariables({ FACTORY_GITHUB_TOKEN: "ghp_test" }).linearApiKey(), /LINEAR_API_KEY/);
+  });
+});
