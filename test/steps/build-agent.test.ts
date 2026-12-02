@@ -24,6 +24,13 @@ const BUILDING_ISSUE: Issue = {
 
 const BRANCH = "factory/FAC-1";
 const FRESH_BUILD: StartedBuild = { issue: BUILDING_ISSUE, branch: BRANCH, startedAt: "2026-12-02T09:00:00.000Z", from: "ready" };
+const GATE_REPORT = "The PR description has no before and after.";
+const FIX_BUILD: StartedBuild = {
+  ...FRESH_BUILD,
+  from: "gate",
+  pullRequest: { number: 7, url: "https://github.com/mohasarc/kudospage/pull/7" },
+  gateReport: GATE_REPORT,
+};
 const BRIEF_PATH = "decision-brief.md";
 const DECISION_BRIEF = "## Why\n\nVisitors want to say thanks.\n";
 const PULL_REQUEST_TITLE = "Let visitors leave kudos";
@@ -175,5 +182,25 @@ describe("BuildAgent.run", () => {
     await agent.run(FRESH_BUILD);
 
     assert.ok(!harness.requests[0]?.prompt.includes("## Project guidance"));
+  });
+
+  it("tells a fix Build to continue the PR's existing branch and puts the Gate report in the prompt", async () => {
+    const { harness, agent } = await AgentScenarios.create(PULL_REQUEST_RESULT);
+
+    await agent.run(FIX_BUILD);
+
+    const prompt = harness.requests[0]?.prompt ?? "";
+    assert.ok(prompt.includes(`## Fix Build\n\nThe Gate failed PR #7 (https://github.com/mohasarc/kudospage/pull/7). Continue its existing branch origin/${BRANCH}`));
+    assert.ok(prompt.includes(`## Gate report\n\n${GATE_REPORT}`));
+  });
+
+  it("leaves the fix Build and the Gate report out of a fresh Build's prompt", async () => {
+    const { harness, agent } = await AgentScenarios.create(PULL_REQUEST_RESULT);
+
+    await agent.run(FRESH_BUILD);
+
+    const prompt = harness.requests[0]?.prompt ?? "";
+    assert.ok(!prompt.includes("## Fix Build"));
+    assert.ok(!prompt.includes("## Gate report"));
   });
 });
