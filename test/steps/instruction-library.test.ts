@@ -17,4 +17,12 @@ describe("InstructionLibrary.read", () => {
     assert.match(instruction, /"verdict": "pass"/);
     assert.match(instruction, /"verdict": "fail", "report"/);
   });
+
+  it("reads the Triage instruction, which ends in an array of proposals", async () => {
+    const instruction = await InstructionLibrary.read("triage");
+
+    assert.match(instruction, /^# Triage/m);
+    assert.match(instruction, /"issueId": /);
+    assert.match(instruction, /"ready": /);
+  });
 });
