@@ -9,6 +9,7 @@ export interface PickCandidate {
   readonly statusName: string;
   readonly labelNames: readonly string[];
   readonly blockers: readonly BlockerSnapshot[];
+  readonly subIssueCount: number;
 }
 
 export interface PickRejection {
@@ -40,6 +41,7 @@ export class PickGuard {
     if (candidate.labelNames.includes(PickGuard.HELD_LABEL)) return "held";
     const openBlockers = candidate.blockers.filter((blocker) => !blocker.finished);
     if (openBlockers.length > 0) return `blocked by ${openBlockers.map((blocker) => blocker.identifier).join(", ")}`;
+    if (candidate.subIssueCount > 0) return "parent of Sub-Issues";
     return undefined;
   }
 }
