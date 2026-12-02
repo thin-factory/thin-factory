@@ -132,3 +132,14 @@ With the commands in `providers/github/usage.md` under Repository setup:
 ## 10. Gap scan
 
 Follow `kits/install/gap-scan.md`.
+
+## 11. Doctor
+
+1. Tell the Owner, in a short list:
+   - what Install set up
+   - what the Owner still has to do: the tokens, secrets, invitations and settings named in the steps above, and the push when step 9 left it
+   - the gap Issues filed, by identifier
+   - the known limits the Owner accepted
+2. Run Doctor: follow `kits/doctor/doctor.md`, and show its result last. Every `✗` in it is what still stands between the Project and its first scheduled run.
+
+When Install stops halfway after writing `.factory/`, running it again stops at "Before you start". Doctor then names what is left.
