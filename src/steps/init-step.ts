@@ -23,6 +23,10 @@ export class InitStep {
 
   private static readonly REPOSITORY_PLACEHOLDER = '"{{repository}}"';
 
+  private static readonly CREATE_ONLY_FLAG = "wx";
+
+  private static readonly FILE_EXISTS_CODE = "EEXIST";
+
   private readonly tracker: Tracker;
   private readonly projectDirectory: string;
 
@@ -32,17 +36,28 @@ export class InitStep {
   }
 
   async run(options: InitOptions): Promise<InitOutcome> {
-    await this.writeConfig(options);
-    await writeFile(path.join(this.projectDirectory, ProjectConfigLoader.GUIDANCE_PATH), "");
+    const configWritten = await this.writeConfig(options);
+    await InitStep.writeUnlessPresent(path.join(this.projectDirectory, ProjectConfigLoader.GUIDANCE_PATH), "");
     const statuses = await this.tracker.ensureStatuses();
     const labels = await this.tracker.ensureLabels();
-    return { configWritten: true, createdStatuses: statuses.created, createdLabels: labels.created };
+    return { configWritten, createdStatuses: statuses.created, createdLabels: labels.created };
   }
 
-  private async writeConfig(options: InitOptions): Promise<void> {
+  private async writeConfig(options: InitOptions): Promise<boolean> {
     const configPath = path.join(this.projectDirectory, ProjectConfigLoader.CONFIG_PATH);
     await mkdir(path.dirname(configPath), { recursive: true });
-    await writeFile(configPath, await InitStep.configText(options));
+    return InitStep.writeUnlessPresent(configPath, await InitStep.configText(options));
+  }
+
+  private static async writeUnlessPresent(filePath: string, text: string): Promise<boolean> {
+    try {
+      await writeFile(filePath, text, { flag: InitStep.CREATE_ONLY_FLAG });
+      return true;
+    } catch (error) {
+      const isPresent = error instanceof Error && "code" in error && error.code === InitStep.FILE_EXISTS_CODE;
+      if (isPresent) return false;
+      throw error;
+    }
   }
 
   private static async configText(options: InitOptions): Promise<string> {
