@@ -111,3 +111,13 @@ With the commands in `providers/github/usage.md` under Repository setup:
    - Every other secret: when your environment holds its value under the secret's own name, store it yourself the same way. Otherwise the Owner stores it in their own terminal, which asks for the value without showing it. A Harness credential is the long-lived token for headless runs that the Harness's own docs say how to create.
 6. List the secret names, and name each one still missing.
 7. Tell the Owner how Doctor checks a secret: with one real call, only when the shell it runs in holds the value under the secret's own name. Otherwise Doctor marks the token lines `✗ not verified`, and only a successful Factory run shows that a stored secret works.
+
+## 8. Repository rules
+
+With the commands in `providers/github/usage.md` under Repository setup:
+
+1. **Workflow tokens only read.** When the repository's default workflow permissions are `write`, name the workflows from step 1 that have no `permissions` key and would lose write access, ask the Owner, and on a yes set them to `read`. Name each workflow that grants `statuses: write` or `write-all` to the Owner: Install doesn't change the Project's workflows, and Doctor shows them until the Owner does.
+2. **Auto-merge allowed** on the repository.
+3. **The default branch ruleset.** Read the default branch's classic protection first. When it has any, show it to the Owner: it applies on top of the ruleset, and with `enforce_admins` on, the Owners can't bypass. Then create the default branch ruleset: `factory/gate` required, one approval, stale approvals dismissed, code owner review required, and the repository's admins may bypass. The Owners bypass as admins; tell the Owner that an Owner who isn't an admin can't, and can't merge their own PRs either, because the Gate never judges an Owner PR. Tell the Owner too that a ruleset can't tell Factory PRs from others: every PR into the default branch needs `factory/gate`, which only Factory PRs get, so every other PR, a collaborator's or a dependency bot's, merges only through an admin's bypass.
+4. **Code owners.** Add three lines to the end of `.github/CODEOWNERS`, creating it when it is missing: `/.factory/ <owners>`, `/.github/ <owners>` and `/kits/ <owners>`, where `<owners>` is every Owner's `@login`. A PR that changes them then needs an Owner's approval, whatever the Gate Overlay's auto-merge policy says.
+5. **The Factory branch ruleset**: no force pushes to Factory branches, so every failed Gate round stays in its PR.
