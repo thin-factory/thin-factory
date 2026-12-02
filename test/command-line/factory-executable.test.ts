@@ -27,6 +27,8 @@ const CONFIG_WITH_WRONG_TYPE = "caps: { max_building: one }\n";
 
 const CONFIG_WITH_OWNER = "owners: [mohasarc]\n";
 
+const CONFIG_WITH_TRACKER = "tracker: { provider: linear, team: KUD }\n";
+
 interface FactoryExecutableRun {
   readonly workingDirectory: string;
   readonly environment: NodeJS.ProcessEnv;
@@ -338,14 +340,42 @@ describe("bin/factory run", () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));
 
+    const outcome = await FactoryExecutable.run(["run", "gate"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath() },
+    });
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /gate/);
+    assert.equal(outcome.stdout, "");
+  });
+
+  it("runs the Build pick call and logs why the Build idles when the agent picks nothing", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: [] });
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
+
+    const outcome = await FactoryExecutable.run(["run", "build"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key" },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (build) → build\nbuild: idle, nothing picked\n");
+    assert.match((await harnessStub.recordedPickInput()) ?? "", /^Build call: pick$/m);
+  });
+
+  it("refuses to run the Build without LINEAR_API_KEY or tracker.team, naming both, without calling an agent", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: [] });
+    const projectDirectory = await ConfiguredProject.withoutConfig();
+
     const outcome = await FactoryExecutable.run(["run", "build"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath() },
     });
 
     assert.notEqual(outcome.exitCode, 0);
-    assert.match(outcome.stderr, /build/);
-    assert.equal(outcome.stdout, "");
+    assert.match(outcome.stderr, /LINEAR_API_KEY.*tracker\.team/);
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
   });
 
   it("shows the agent's output, so a failed run names its cause", async () => {
