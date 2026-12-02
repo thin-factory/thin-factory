@@ -8,6 +8,7 @@ import { ProcessRunner } from "../process/process-runner.ts";
 import { BuildAgent, type BuildAgentEnvironment } from "../steps/build-agent.ts";
 import { BuildStep } from "../steps/build-step.ts";
 import { GateStep, type GateEnvironment } from "../steps/gate-step.ts";
+import { OwnerDecisionStep, type OwnerDecisionEnvironment } from "../steps/owner-decision-step.ts";
 import { ReviewabilityAgent, type ReviewabilityAgentEnvironment } from "../steps/reviewability-agent.ts";
 import type { StepEnvironment, StepPorts } from "../steps/step.ts";
 import { BuildHandoff } from "./build-handoff.ts";
@@ -55,6 +56,11 @@ export class CompositionRoot {
     return new GateHandoff(directory);
   }
 
+  async ownerDecisionStep(): Promise<OwnerDecisionStep> {
+    const loaded = await ProjectConfigLoader.load(this.projectDirectory);
+    return new OwnerDecisionStep(this.ports(loaded.config), this.ownerDecisionEnvironment(loaded));
+  }
+
   agentEnvironment(loaded: LoadedProjectConfig): BuildAgentEnvironment {
     const environment = { projectDirectory: this.projectDirectory, checkCommands: loaded.config.checkCommands };
     const guidance = loaded.guidance;
@@ -74,6 +80,10 @@ export class CompositionRoot {
     const ciWorkflow = loaded.config.ciWorkflow;
     if (ciWorkflow === undefined) return environment;
     return { ...environment, ciWorkflow };
+  }
+
+  ownerDecisionEnvironment(loaded: LoadedProjectConfig): OwnerDecisionEnvironment {
+    return { ...this.stepEnvironment(loaded), owners: loaded.config.owners };
   }
 
   async reviewabilityAgentEnvironment(pullRequestDirectory: string): Promise<ReviewabilityAgentEnvironment> {

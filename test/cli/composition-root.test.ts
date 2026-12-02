@@ -8,6 +8,7 @@ import { ProjectConfigLoader, type ProjectConfig } from "../../src/config/projec
 import { BuildAgent } from "../../src/steps/build-agent.ts";
 import { BuildStep } from "../../src/steps/build-step.ts";
 import { GateStep } from "../../src/steps/gate-step.ts";
+import { OwnerDecisionStep } from "../../src/steps/owner-decision-step.ts";
 import { ReviewabilityAgent } from "../../src/steps/reviewability-agent.ts";
 import { GitRepositories } from "../support/git-repositories.ts";
 
@@ -138,6 +139,29 @@ describe("CompositionRoot.gateEnvironment", () => {
 
     assert.equal(root.gateEnvironment({ config: { ...VALID_CONFIG, ciWorkflow: "CI" } }).ciWorkflow, "CI");
     assert.equal(root.gateEnvironment({ config: VALID_CONFIG }).ciWorkflow, undefined);
+  });
+});
+
+describe("CompositionRoot.ownerDecisionStep", () => {
+  it("builds an OwnerDecisionStep from the Project Config and the secrets", async () => {
+    const projectDirectory = await ProjectDirectories.withValidConfig();
+
+    assert.ok((await new CompositionRoot(SECRETS, projectDirectory).ownerDecisionStep()) instanceof OwnerDecisionStep);
+  });
+
+  it("rejects naming a missing secret", async () => {
+    const projectDirectory = await ProjectDirectories.withValidConfig();
+
+    await assert.rejects(new CompositionRoot({}, projectDirectory).ownerDecisionStep(), /LINEAR_API_KEY/);
+  });
+});
+
+describe("CompositionRoot.ownerDecisionEnvironment", () => {
+  it("gives the OwnerDecisionStep the Project Config's Owners and the Actions run link", () => {
+    const environment = new CompositionRoot({ ...SECRETS, ...ACTIONS_VARIABLES }, "/work/kudospage").ownerDecisionEnvironment({ config: VALID_CONFIG });
+
+    assert.deepEqual(environment.owners, ["mohasarc"]);
+    assert.equal(environment.runLink, "https://github.com/mohasarc/kudospage/actions/runs/42");
   });
 });
 
