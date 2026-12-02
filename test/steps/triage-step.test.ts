@@ -204,3 +204,53 @@ describe("TriageStep.finish labels the team lacks", () => {
     assert.ok(secondComment.includes("- Skipped the labels the team lacks: invented."));
   });
 });
+
+describe("TriageStep.finish dropped proposals", () => {
+  it("drops proposals for Issues outside the started Triage and for Issues that left Backlog", async () => {
+    const started = TriageScenarios.backlogIssue("FAC-1");
+    const leftBacklog = TriageScenarios.backlogIssue("FAC-2");
+    const addedLater = TriageScenarios.backlogIssue("FAC-3");
+    const { tracker, step } = TriageScenarios.create([started, leftBacklog, addedLater]);
+    const startedTriage = TriageScenarios.startedTriage([started, leftBacklog]);
+    await tracker.setStatus(leftBacklog.id, "Ready");
+
+    const outcome = await step.finish(startedTriage, {
+      kind: "proposals",
+      proposals: [
+        TriageScenarios.proposal(started, { rank: 1 }),
+        TriageScenarios.proposal(leftBacklog, { rank: 2, fieldWrites: { priority: "high" } }),
+        TriageScenarios.proposal(addedLater, { rank: 3, ready: true }),
+        { ...TriageScenarios.proposal(started, { rank: 4 }), issueId: "id-unknown" },
+      ],
+    });
+
+    assert.deepEqual(
+      outcome.triaged.map((issue) => issue.identifier),
+      ["FAC-1"],
+    );
+    assert.deepEqual(
+      [tracker.issue(started.id).rank, tracker.issue(leftBacklog.id).rank, tracker.issue(addedLater.id).rank],
+      [1, leftBacklog.rank, addedLater.rank],
+    );
+    assert.deepEqual(tracker.fieldUpdates, []);
+    assert.equal(tracker.issue(addedLater.id).status, "Backlog");
+    assert.deepEqual(
+      tracker.comments.map((comment) => comment.issueId),
+      [started.id],
+    );
+  });
+
+  it("applies only the first of several proposals for one Issue", async () => {
+    const issue = TriageScenarios.backlogIssue("FAC-1");
+    const { tracker, step } = TriageScenarios.create([issue]);
+
+    await step.finish(TriageScenarios.startedTriage([issue]), {
+      kind: "proposals",
+      proposals: [TriageScenarios.proposal(issue, { rank: 1 }), TriageScenarios.proposal(issue, { rank: 2, ready: true })],
+    });
+
+    assert.equal(tracker.issue(issue.id).rank, 1);
+    assert.equal(tracker.issue(issue.id).status, "Backlog");
+    assert.equal(tracker.comments.length, 1);
+  });
+});
