@@ -107,14 +107,18 @@ export class FactoryCommandLine {
   private async runDispatchedStep(event: DispatchEvent, config: ProjectConfig, command: Command): Promise<void> {
     const decision = FactoryCommandLine.routerOf(config).select(event);
     this.output.write(`${decision.describe()}\n`);
+    await FactoryCommandLine.runSteps(decision.steps, event, config, command);
+  }
+
+  private static async runSteps(steps: readonly StepName[], event: FactoryEvent, config: ProjectConfig, command: Command): Promise<void> {
     const stepRunner = new StepRunner(new AgentRunner(new ProcessRunner()));
-    const context = { event, projectDirectory: process.cwd(), factoryDirectory: FactoryCommandLine.FACTORY_DIRECTORY, environment: process.env, config };
+    const context = { event, config, projectDirectory: process.cwd(), factoryDirectory: FactoryCommandLine.FACTORY_DIRECTORY, environment: process.env };
     const exitCodes: number[] = [];
-    for (const selectedStep of decision.steps) {
+    for (const selectedStep of steps) {
       exitCodes.push(FactoryCommandLine.exitCodeOf(await stepRunner.run(selectedStep, context), command));
     }
     const firstFailedExitCode = exitCodes.find((exitCode) => exitCode !== FactoryCommandLine.SUCCESS_EXIT_CODE);
-    if (firstFailedExitCode !== undefined) throw new CommanderError(firstFailedExitCode, "factory.stepFailed", `${event.step} failed`);
+    if (firstFailedExitCode !== undefined) throw new CommanderError(firstFailedExitCode, "factory.stepFailed", `${steps.join(", ")} failed`);
   }
 
   private static dispatchEventOf(step: StepName, options: RunOptions): DispatchEvent {
