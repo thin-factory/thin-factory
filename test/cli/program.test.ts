@@ -435,6 +435,18 @@ describe("FactoryProgram init", () => {
     ]);
   });
 
+  it("prints the gh commands of the secret setup and the token the Owner must make", async () => {
+    const { output, run } = await ProgramScenarios.create([]);
+
+    await run(INIT_ARGUMENTS);
+
+    const secretSetup = output.written.slice(3);
+    assert.equal(secretSetup[0], "Run these with gh, as someone allowed to change the repository's settings, to keep the Provider secrets in the factory Environment:\n");
+    assert.ok(secretSetup.includes("  gh secret set LINEAR_API_KEY --env factory --repo mohasarc/kudospage\n"));
+    assert.ok(secretSetup.includes("  gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo mohasarc/kudospage\n"));
+    assert.equal(secretSetup.at(-1), "Make FACTORY_GITHUB_TOKEN a fine-grained token or GitHub App token without Workflows write permission.\n");
+  });
+
   it("prints that it kept an existing Project Config and that the team had every Status and label", async () => {
     const { initDirectory, output, run } = await ProgramScenarios.create([]);
     await mkdir(path.join(initDirectory, ".factory"));
