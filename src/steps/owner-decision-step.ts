@@ -59,12 +59,16 @@ export class OwnerDecisionStep {
     if (isEarlierPullRequest) return OwnerDecisionStep.NO_DECISION;
     if (pullRequest.state === "merged") return this.recordMerge(issue, pullRequest, startedAt);
     if (pullRequest.state !== "open") return OwnerDecisionStep.NO_DECISION;
-    const decision = await this.ports.codeHost.readOwnerDecision(pullRequestNumber, this.environment.owners);
+    return this.actOnOwnerDecision(issue, pullRequest, startedAt);
+  }
+
+  private async actOnOwnerDecision(issue: Issue, pullRequest: PullRequest, startedAt: string): Promise<OwnerDecisionStepOutcome> {
+    const decision = await this.ports.codeHost.readOwnerDecision(pullRequest.number, this.environment.owners);
     if (decision === undefined) return OwnerDecisionStep.NO_DECISION;
     if (decision.kind === "reimplement") return this.reimplement(issue, { pullRequest, note: decision.note, startedAt });
     if (decision.kind === "reject") return this.reject(issue, { pullRequest, reason: decision.reason, startedAt });
     const records = await this.ports.tracker.listRunRecords({ issueId: issue.id });
-    const approval = { pullRequestNumber, headSha: decision.headSha, startedAt };
+    const approval = { pullRequestNumber: pullRequest.number, headSha: decision.headSha, startedAt };
     if (!GateVerdict.passedFor(records, decision.headSha)) return this.waitForGate(approval);
     return this.merge(issue, approval);
   }
