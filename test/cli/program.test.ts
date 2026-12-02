@@ -190,6 +190,19 @@ describe("FactoryProgram triage start", () => {
   });
 });
 
+describe("FactoryProgram triage agent", () => {
+  it("runs the TriageAgent on the Triage input and hands off its proposals", async () => {
+    const { triageHarness, triageInputPath, handoffDirectory, root, output, run } = await ProgramScenarios.create([]);
+    await TriageInputFile.write(triageInputPath, { issues: [BACKLOG_ISSUE], priorities: PRIORITIES });
+
+    await run(["triage", "agent", "--input", triageInputPath, "--handoff", handoffDirectory]);
+
+    assert.ok(triageHarness.requests[0]?.prompt.includes("## Priorities\n\n- Visitors first"));
+    assert.deepEqual(await root.triageHandoff(handoffDirectory).readResult(), { kind: "proposals", proposals: [TRIAGE_PROPOSAL] });
+    assert.deepEqual(output.written, ["Handed off the Triage of 1 Backlog Issue: proposals\n"]);
+  });
+});
+
 describe("FactoryProgram owner-decision", () => {
   const inReviewIssue: Issue = { ...READY_ISSUE, status: "In Review" };
 
