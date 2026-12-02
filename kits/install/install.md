@@ -2,7 +2,7 @@
 
 You set the Factory up in a Project, with its Owner present, so the Main Loop runs. The Owner runs you in their own Harness, from the Project root, by asking for it ("install the factory").
 
-`<factory>` below is the Factory checkout at the version Install pins.
+`<factory>` below is the Factory checkout at the version Install pins. The entry skill `skills/factory/SKILL.md` keeps it.
 
 ## Before you start
 
@@ -83,7 +83,8 @@ Read `docs/known-limits.md`. Walk the Owner through each limit that applies to t
 2. Fill `.factory/config.yml` with the values from step 3. Leave out `identities` and `routes` when step 3 left them out.
 3. Copy `schema/project-config.schema.json` to `.factory/config.schema.json`. The first line of `.factory/config.yml` points editors at it.
 4. Write the answers from step 2 into the sections of `.factory/project.md`. Never repeat `AGENTS.md` there.
-5. Run `node <factory>/bin/factory route schedule --schedule triage` from the Project root. It exits 0 when the config is valid, and otherwise names the bad key: fix that value with the Owner, and run it again.
+5. Add the entry skill: copy `skills/factory/SKILL.md`, as SKILL.md in a folder named factory, into the skills folder of every Harness the Owners use and the config selects, unless the Owner's agent already added it there. One shared folder that the other Harnesses' folders link to does too. Ask the Owner which Harnesses they use when the Project doesn't show it.
+6. Run `node <factory>/bin/factory route schedule --schedule triage` from the Project root. It exits 0 when the config is valid, and otherwise names the bad key: fix that value with the Owner, and run it again.
 
 ## 6. Set up Linear
 
@@ -125,7 +126,7 @@ With the commands in `providers/github/usage.md` under Repository setup:
 ## 9. The Factory workflow
 
 1. From the Project root, write the output of `node <factory>/bin/factory workflow github` to `.github/workflows/factory.yml`. It runs the pinned `factory_version`, with schedules generated from `schedules`. Never edit it by hand: Doctor and Upgrade regenerate it.
-2. Commit everything Install wrote, and nothing else, in one commit titled `Install the Factory` on the default branch, checked out and up to date with `origin`: `.factory/`, `.github/workflows/factory.yml` and `.github/CODEOWNERS`.
+2. Commit everything Install wrote, and nothing else, in one commit titled `Install the Factory` on the default branch, checked out and up to date with `origin`: `.factory/`, `.github/workflows/factory.yml`, `.github/CODEOWNERS` and the entry skill.
 3. When every secret from step 7 is stored, ask the Owner, and on a yes push the commit to the default branch. The Owners bypass its rules as admins. The push makes the schedules and event triggers active: they fire only from the default branch. It is also a `main.moved`, so it starts one Gate run, which finds no Factory PR and changes nothing.
 4. When a secret is still missing, don't push: every Factory run would fail without it. Tell the Owner to push the commit once the missing secrets are stored. Until then the Main Loop stays idle, and Doctor shows the workflow as not current.
 
