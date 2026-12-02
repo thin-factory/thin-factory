@@ -22,6 +22,10 @@ export class CapsGuard {
     ]);
   }
 
+  static afterPick(snapshot: CapsSnapshot, caps: CapsConfig): CapsVerdict {
+    return CapsGuard.firstReached([{ capName: "max_building", count: snapshot.buildingCount, limit: caps.maxBuilding }]);
+  }
+
   private static firstReached(capCounts: readonly CapCount[]): CapsVerdict {
     const reachedCap = capCounts.find((capCount) => capCount.count >= capCount.limit);
     if (reachedCap === undefined) return { kind: "within" };
