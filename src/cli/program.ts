@@ -71,7 +71,7 @@ export class FactoryProgram {
     program
       .command("owner-decision")
       .description(
-        "Act on the Owner Decision on a Factory PR: merge it on an approval of a head the Gate passed and set its Issue to Done, or close it on /reimplement and return its Issue to Ready. Needs the Provider secrets.",
+        "Act on the Owner Decision on a Factory PR: merge it on an approval of a head the Gate passed and set its Issue to Done, close it on /reimplement and return its Issue to Ready, or close it on /reject or an Owner's close and cancel its Issue. A PR merged without the Factory sets its Issue to Done. Needs the Provider secrets.",
       )
       .requiredOption("--pull-request <number>", "number of the PR to decide on", (value: string) => FactoryProgram.pullRequestNumber(value))
       .action(async (options: OwnerDecisionOptions) => {
