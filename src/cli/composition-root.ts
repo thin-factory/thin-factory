@@ -11,9 +11,12 @@ import { GateStep, type GateEnvironment } from "../steps/gate-step.ts";
 import { OwnerDecisionStep, type OwnerDecisionEnvironment } from "../steps/owner-decision-step.ts";
 import { ReviewabilityAgent, type ReviewabilityAgentEnvironment } from "../steps/reviewability-agent.ts";
 import type { StepEnvironment, StepPorts } from "../steps/step.ts";
+import { TriageAgent } from "../steps/triage-agent.ts";
+import { TriageStep, type TriageEnvironment } from "../steps/triage-step.ts";
 import { BuildHandoff } from "./build-handoff.ts";
 import { EnvironmentVariables } from "./environment-variables.ts";
 import { GateHandoff } from "./gate-handoff.ts";
+import { TriageHandoff } from "./triage-handoff.ts";
 
 export class CompositionRoot {
   private static readonly GITHUB_URL = "https://github.com";
@@ -26,6 +29,19 @@ export class CompositionRoot {
     this.environment = environment;
     this.variables = new EnvironmentVariables(environment);
     this.projectDirectory = projectDirectory;
+  }
+
+  async triageStep(): Promise<TriageStep> {
+    const loaded = await ProjectConfigLoader.load(this.projectDirectory);
+    return new TriageStep(this.ports(loaded.config), this.triageEnvironment(loaded));
+  }
+
+  triageAgent(): TriageAgent {
+    return new TriageAgent(new ClaudeCodeHarness(new ProcessRunner(), this.environment), this.projectDirectory);
+  }
+
+  triageHandoff(directory: string): TriageHandoff {
+    return new TriageHandoff(directory);
   }
 
   async buildStep(): Promise<BuildStep> {
@@ -73,6 +89,13 @@ export class CompositionRoot {
     const environment = { now: () => new Date(), caps: loaded.config.caps };
     if (runLink === undefined) return environment;
     return { ...environment, runLink };
+  }
+
+  triageEnvironment(loaded: LoadedProjectConfig): TriageEnvironment {
+    const environment = { ...this.stepEnvironment(loaded), priorities: loaded.config.priorities };
+    const guidance = loaded.guidance;
+    if (guidance === undefined) return environment;
+    return { ...environment, guidance };
   }
 
   gateEnvironment(loaded: LoadedProjectConfig): GateEnvironment {
