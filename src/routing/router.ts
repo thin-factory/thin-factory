@@ -20,7 +20,8 @@ export class Router {
 
   select(event: FactoryEvent): RoutingDecision {
     const matchingRoutes = this.routeTable.routes.filter((route) => Router.matches(route, event));
-    return new RoutingDecision(event, matchingRoutes.map((route) => route.step));
+    const distinctSteps = new Set(matchingRoutes.map((route) => route.step));
+    return new RoutingDecision(event, [...distinctSteps]);
   }
 
   private static matches(route: Route, event: FactoryEvent): boolean {
