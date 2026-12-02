@@ -294,6 +294,29 @@ describe("bin/factory entry github", () => {
     await assert.rejects(harnessStub.recordedInput());
   });
 
+  it("runs the Owner Decision for an Owner's comment on a Factory PR, stating the PR number in the agent's prompt", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_OWNER);
+    const issueCommentEventPath = fileURLToPath(new URL("../fixtures/github-events/issue-comment.json", import.meta.url));
+    const githubAnswers = { "/repos/mohasarc/sandbox/pulls/57": { head: { ref: "factory/KUD-42", repo: { full_name: "mohasarc/sandbox" } } } };
+
+    const outcome = await FactoryExecutable.run(["entry", "github", "--run", "owner-decision"], {
+      workingDirectory: projectDirectory,
+      environment: {
+        PATH: harnessStub.searchPath(),
+        ...GithubActionsRun.REPOSITORY_AND_TOKEN,
+        ...GithubApiPreload.environmentOf(githubAnswers),
+        GITHUB_EVENT_NAME: "issue_comment",
+        GITHUB_EVENT_PATH: issueCommentEventPath,
+        GITHUB_OUTPUT: await GithubActionsRun.outputFile(),
+      },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event pr.comment (pr factory/KUD-42, actor mohasarc) → owner-decision\n");
+    assert.match(await harnessStub.recordedInput(), /^- pullRequest\.number: 57$/m);
+  });
+
   it("runs nothing when the event it routes doesn't select its matrix Step", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withoutConfig();
@@ -362,6 +385,23 @@ describe("bin/factory run", () => {
     assert.equal(outcome.stdout, "event dispatch (triage) → triage\n");
     const triageKit = path.join(FACTORY_DIRECTORY, "kits/triage/triage.md");
     assert.ok((await harnessStub.recordedInput()).includes(`. ${triageKit}\n`), "the prompt lists the Triage Kit");
+  });
+
+  it("runs the Owner Decision agent with its Kit for the PR named by --pr", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withoutConfig();
+
+    const outcome = await FactoryExecutable.run(["run", "owner-decision", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath() },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (owner-decision) → owner-decision\n");
+    const recordedInput = await harnessStub.recordedInput();
+    const ownerDecisionKit = path.join(FACTORY_DIRECTORY, "kits/owner-decision/owner-decision.md");
+    assert.ok(recordedInput.includes(`. ${ownerDecisionKit}\n`), "the prompt lists the Owner Decision Kit");
+    assert.match(recordedInput, /^- pullRequestNumber: 57$/m);
   });
 
   it("states the Issue named by --issue in the agent's prompt", async () => {
