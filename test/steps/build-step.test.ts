@@ -5,7 +5,6 @@ import type { Issue } from "../../src/domain/issue.ts";
 import { RunComment } from "../../src/domain/run-comment.ts";
 import type { AgentBuildReport } from "../../src/steps/build-agent.ts";
 import { BuildStep, type StartedBuild } from "../../src/steps/build-step.ts";
-import type { CodeHost } from "../../src/ports/code-host.ts";
 import { FakeCodeHost } from "../fakes/fake-code-host.ts";
 import { FakeTracker } from "../fakes/fake-tracker.ts";
 
@@ -217,7 +216,8 @@ describe("BuildStep.finish", () => {
 
   it("returns a Build whose PR the code host refuses as failed, naming the error", async () => {
     const tracker = new FakeTracker([{ ...READY_ISSUE, status: "Building" }]);
-    const refusingCodeHost: CodeHost = { openPullRequest: () => Promise.reject(new Error("Pushing factory/FAC-1 failed: refusing to allow a token to update workflow")) };
+    const refusingCodeHost = new FakeCodeHost();
+    refusingCodeHost.openPullRequest = () => Promise.reject(new Error("Pushing factory/FAC-1 failed: refusing to allow a token to update workflow"));
     const step = new BuildStep({ tracker, codeHost: refusingCodeHost }, { runLink: RUN_LINK, now: () => ENDED_AT, caps: DEFAULT_CAPS });
 
     const outcome = await step.finish(STARTED_BUILD, PULL_REQUEST_REPORT, BUNDLE_PATH);

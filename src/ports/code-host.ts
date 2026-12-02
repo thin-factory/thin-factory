@@ -10,6 +10,17 @@ export interface PullRequestDraft {
   readonly branchSource: string;
 }
 
+export type PullRequestState = "open" | "closed" | "merged";
+
+export interface PullRequest extends PullRequestReference {
+  readonly branch: string;
+  readonly headSha: string;
+  readonly body: string;
+  readonly state: PullRequestState;
+  readonly fromFork: boolean;
+}
+
 export interface CodeHost {
   openPullRequest(draft: PullRequestDraft): Promise<PullRequestReference>;
+  readPullRequest(pullRequestNumber: number): Promise<PullRequest>;
 }

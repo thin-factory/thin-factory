@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { devNull, tmpdir } from "node:os";
 import path from "node:path";
 import type { Octokit } from "@octokit/rest";
-import type { CodeHost, PullRequestDraft, PullRequestReference } from "../../ports/code-host.ts";
+import type { CodeHost, PullRequest, PullRequestDraft, PullRequestReference, PullRequestState } from "../../ports/code-host.ts";
 import type { ProcessRunner } from "../../process/process-runner.ts";
 
 export interface GitHubCodeHostOptions {
@@ -18,8 +18,14 @@ interface RepositoryCoordinates {
   readonly repo: string;
 }
 
+interface RepositoryName {
+  readonly full_name: string;
+}
+
 export class GitHubCodeHost implements CodeHost {
   private static readonly TOKEN_USER = "x-access-token";
+
+  private static readonly OPEN_STATE = "open";
 
   private static readonly SUCCESS_EXIT_CODE = 0;
 
@@ -50,6 +56,30 @@ export class GitHubCodeHost implements CodeHost {
       body: draft.body,
     });
     return { number: pullRequest.data.number, url: pullRequest.data.html_url };
+  }
+
+  async readPullRequest(pullRequestNumber: number): Promise<PullRequest> {
+    const { data } = await this.octokit.rest.pulls.get({ ...this.coordinates, pull_number: pullRequestNumber });
+    return {
+      number: data.number,
+      url: data.html_url,
+      branch: data.head.ref,
+      headSha: data.head.sha,
+      body: data.body ?? "",
+      state: GitHubCodeHost.pullRequestStateOf(data.state, data.merged),
+      fromFork: GitHubCodeHost.isFork(data.head.repo, data.base.repo),
+    };
+  }
+
+  private static isFork(headRepository: RepositoryName | null, baseRepository: RepositoryName): boolean {
+    if (headRepository === null) return true;
+    return headRepository.full_name !== baseRepository.full_name;
+  }
+
+  private static pullRequestStateOf(state: string, merged: boolean): PullRequestState {
+    if (merged) return "merged";
+    if (state === GitHubCodeHost.OPEN_STATE) return "open";
+    return "closed";
   }
 
   private async push(draft: PullRequestDraft): Promise<void> {
