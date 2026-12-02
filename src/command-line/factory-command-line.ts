@@ -72,13 +72,13 @@ export class FactoryCommandLine {
   }
 
   private printRoute(event: FactoryEvent, config: ProjectConfig): void {
-    const decision = new Router(config.routeTable, FactoryCommandLine.roleDirectoryOf(config)).select(event);
+    const decision = FactoryCommandLine.routerOf(config).select(event);
     this.output.write(`${decision.describe()}\n`);
   }
 
   private async runDispatchedStep(step: StepName, config: ProjectConfig, command: Command): Promise<void> {
     const event: DispatchEvent = { kind: "dispatch", step };
-    const decision = new Router(config.routeTable, FactoryCommandLine.roleDirectoryOf(config)).select(event);
+    const decision = FactoryCommandLine.routerOf(config).select(event);
     this.output.write(`${decision.describe()}\n`);
     const stepRunner = new StepRunner(new AgentRunner(new ProcessRunner()));
     const context = { event, projectDirectory: process.cwd(), factoryDirectory: FactoryCommandLine.FACTORY_DIRECTORY, environment: process.env, config };
@@ -101,6 +101,10 @@ export class FactoryCommandLine {
     if (result.valid) return result.config;
     const problemLines = result.problems.map((problem) => `config invalid: ${problem}`);
     command.error(problemLines.join("\n"), { exitCode: FactoryCommandLine.CONFIG_INVALID_EXIT_CODE, code: "factory.configInvalid" });
+  }
+
+  private static routerOf(config: ProjectConfig): Router {
+    return new Router(config.routeTable, FactoryCommandLine.roleDirectoryOf(config));
   }
 
   private static roleDirectoryOf(config: ProjectConfig): RoleDirectory {
