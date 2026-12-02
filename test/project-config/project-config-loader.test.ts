@@ -100,4 +100,13 @@ describe("ProjectConfigLoader.load", () => {
 
     assert.deepEqual(config.routeTable.routes, [{ on: "schedule", step: "build", when: { schedule: "nightly" } }]);
   });
+
+  it("reports a Route naming a Step that doesn't exist by its path", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig("routes:\n  - on: schedule\n    step: deploy\n");
+
+    const result = await ProjectConfigLoader.load(projectDirectory);
+
+    assert.ok(!result.valid, "the config is invalid");
+    assert.match(result.problems.join("\n"), /^routes\.0\.step: /m);
+  });
 });
