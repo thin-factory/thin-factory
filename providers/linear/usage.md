@@ -18,7 +18,7 @@ A connected Linear MCP server may be used instead, when the Harness has one. The
 ## Reads
 
 - **The Factory's own user**: `viewer { id name }`.
-- **The team, its states and labels**: `teams(filter: { key: { eq: "KUD" } }) { nodes { id states { nodes { id name type } } labels { nodes { id name } } } }`. Workspace labels come from `issueLabels(filter: { team: { null: true } })`.
+- **The team, its states and labels**: `teams(filter: { key: { eq: "KUD" } }) { nodes { id states { nodes { id name type } } labels { nodes { id name } } } }`. Workspace labels come from `issueLabels(filter: { team: { null: true } })`. Add `gitAutomationStates { nodes { event state { name } } }` for the team's pull request automations.
 - **Issues in a status**: `issues(filter: { team: { key: { eq: "KUD" } }, state: { name: { in: ["Backlog", "Ready"] } } }, first: 100, after: <cursor>)`. Ask for `id identifier title description priority sortOrder createdAt creator { id } state { name type } labels { nodes { id name } } parent { identifier } children { nodes { identifier state { type } } } inverseRelations { nodes { type issue { identifier state { type } } } }`, and follow `pageInfo { hasNextPage endCursor }` until the last page.
 - **Who changed a field**: `issue(id: "KUD-42") { history(first: 100) { nodes { createdAt actor { id } fromTitle toTitle updatedDescription fromPriority toPriority addedLabelIds removedLabelIds fromState { name } toState { name } } } }`. Compare each `actor` with the `viewer`.
 - **Comments**: `issue(id: "KUD-42") { comments { nodes { body user { id } createdAt } } }`.
@@ -29,6 +29,8 @@ A connected Linear MCP server may be used instead, when the Harness has one. The
 - **Move an Issue between two others**: set its `sortOrder` halfway between theirs. Linear's values are absolute, so never set small numbers like 1, 2, 3.
 - **Create a Sub-Issue**: `issueCreate(input: { teamId, title, description, parentId, stateId, priority })`.
 - **Add a Blocker**: `issueRelationCreate(input: { issueId: "<Blocker id>", relatedIssueId: "<blocked id>", type: blocks })`.
+- **Create a status**: `workflowStateCreate(input: { teamId, name, type, color })`. `type` is the state type `providers/linear/mapping.md` lists, and `color` a hex color such as `"#95a2b3"`.
+- **Create a label**: `issueLabelCreate(input: { teamId, name })`.
 - **Post a Report or Status Line**: `commentCreate(input: { issueId: "<id>", body: "<markdown>" })`.
 
 Every mutation returns `success`. Check it, and treat `false` or a GraphQL `errors` entry as a failed write.

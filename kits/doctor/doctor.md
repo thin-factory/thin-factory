@@ -29,6 +29,18 @@ The Owner is present, but Doctor asks nothing until the result is shown. `<facto
 | Schema file | `.factory/config.schema.json` is byte for byte `schema/project-config.schema.json` in `<factory>` | copy it over: `↻ fixed` |
 | Guard scripts run | `node <factory>/bin/factory route schedule --schedule build` exits 0 and prints `event schedule (build) → build`. It runs the Router and loads the guards, with the pinned Factory and this Node | `✗` quoting the error, with the Node version when it is below 24 |
 
+### Linear
+
+Use `LINEAR_API_KEY` from your environment (`providers/linear/usage.md`). When Linear doesn't answer at all, every check below is `✗ unreachable → check the network and Linear's status, then run Doctor again`, and the other sections still run.
+
+| Check | Probe | When it fails |
+| --- | --- | --- |
+| Linear key valid | `viewer { id name }` answers, and the team with key `tracker.team` exists | `✗` when `LINEAR_API_KEY` is unset or refused: create a Linear API key for the Factory's Linear user and export it, and store it as the GitHub secret `LINEAR_API_KEY` |
+| Statuses | The team has a workflow state for each Factory status, named exactly as `providers/linear/mapping.md` lists, with the type it lists. `Building` and `In Review` matter most: the caps count Issues by those names, and a misnamed state counts 0 without any error | create each missing one with its type: `↻ fixed`. A state with the right name but the wrong type is `✗`: the Owner changes it in Linear |
+| Labels | Each Factory label exists as a team or workspace label: `owner-held`, `needs-owner`, `type:bug`, `type:feature`, `type:design`, `type:seo`, `type:content`, `type:chore`, `source:owner`, `source:self-improvement`, `source:discovery`, `source:other` | create each missing one as a team label: `↻ fixed` |
+| Pull request automations off | The team's pull request automations move no Issue: none of its `gitAutomationStates` has a `state` | `✗`: turn them off in Linear's team settings, under the workflow's pull request automations. They would move Issues the Factory moves |
+| Guard queries answer | The caps' and the claim's own queries run against this team without `errors`: send `providers/linear/guard-queries/issues-by-status.graphql` with `status` `In Review` and `first` 1, and `providers/linear/guard-queries/workflow-states.graphql` with `name` `Building` | `✗` quoting the first error |
+
 ## Result
 
 Show the result exactly in this shape, one line per check, and nothing else after it:
