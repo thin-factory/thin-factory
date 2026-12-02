@@ -41,4 +41,16 @@ describe("RouteTable.parse", () => {
 
     assert.deepEqual(RouteTable.parse(branchFilteredRoute).routes, [{ on: "checks.completed", step: "gate", when: { pullRequestBranch: "factory/*" } }]);
   });
+
+  it("reads the actor filter", () => {
+    const actorFilteredRoute = "- on: pr.comment\n  step: owner-decision\n  when: { actor: owner }\n";
+
+    assert.deepEqual(RouteTable.parse(actorFilteredRoute).routes, [{ on: "pr.comment", step: "owner-decision", when: { actor: "owner" } }]);
+  });
+
+  it("rejects an actor role other than owner or any, naming the filter", () => {
+    const builderActorRoute = "- on: pr.comment\n  step: owner-decision\n  when: { actor: builder }\n";
+
+    assert.throws(() => RouteTable.parse(builderActorRoute), /actor/);
+  });
 });

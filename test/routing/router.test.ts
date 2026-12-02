@@ -93,6 +93,43 @@ describe("Router.select with the default route table for the Gate", () => {
   });
 });
 
+describe("Router.select actor filter", () => {
+  const actorFilteredTable = RouteTable.parse(
+    "- on: pr.comment\n  step: owner-decision\n  when: { actor: owner }\n" +
+      "- on: pr.comment\n  step: gate\n  when: { actor: any }\n",
+  );
+  const router = new Router(actorFilteredTable, { owners: ["mohasarc"], builder: "factory-builder" });
+
+  it("matches an Owner as the owner actor", () => {
+    const decision = router.select({ kind: "pr.comment", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc" });
+
+    assert.deepEqual(decision.steps, ["owner-decision", "gate"]);
+  });
+
+  it("matches an Owner login whatever its case", () => {
+    const decision = router.select({ kind: "pr.comment", pullRequest: { branch: "factory/KUD-42" }, actor: "MoHasarc" });
+
+    assert.deepEqual(decision.steps, ["owner-decision", "gate"]);
+  });
+
+  it("matches anyone else only as the any actor", () => {
+    const decision = router.select({ kind: "pr.comment", pullRequest: { branch: "factory/KUD-42" }, actor: "factory-builder" });
+
+    assert.deepEqual(decision.steps, ["gate"]);
+  });
+
+  it("never matches the owner actor against an event without an actor", () => {
+    const ownerMergedTable = RouteTable.parse("- on: pr.merged\n  step: owner-decision\n  when: { actor: owner }\n");
+
+    const decision = new Router(ownerMergedTable, { owners: ["mohasarc"], builder: undefined }).select({
+      kind: "pr.merged",
+      pullRequest: { branch: "factory/KUD-42", author: "mohasarc" },
+    });
+
+    assert.deepEqual(decision.steps, []);
+  });
+});
+
 describe("Router.select with overlapping Routes", () => {
   it("selects each Step once when several of its Routes match", () => {
     const overlappingTable = RouteTable.parse(
