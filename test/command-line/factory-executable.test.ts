@@ -69,6 +69,15 @@ describe("bin/factory route", () => {
     assert.match(outcome.stderr, /pr\.comment/);
   });
 
+  it("selects from the Project config's routes instead of the default route table", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig("routes:\n  - on: schedule\n    step: build\n    when: { schedule: nightly }\n");
+
+    const outcome = await FactoryExecutable.run(["route", "schedule", "--schedule", "nightly"], { workingDirectory: projectDirectory, environment: process.env });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event schedule (nightly) → build\n");
+  });
+
   it("refuses an invalid Project config, naming the bad key, and prints no decision", async () => {
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_WRONG_TYPE);
 
@@ -152,6 +161,20 @@ describe("bin/factory run", () => {
     });
 
     assert.equal(outcome.exitCode, TIMED_OUT_EXIT_CODE, outcome.stderr);
+  });
+
+  it("runs only the Steps the Project config's routes select", async () => {
+    const claudeStub = await ClaudeStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig("routes:\n  - on: schedule\n    step: triage\n    when: { schedule: triage }\n");
+
+    const outcome = await FactoryExecutable.run(["run", "triage"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: claudeStub.searchPath() },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (triage) → no route\n");
+    await assert.rejects(claudeStub.recordedInput());
   });
 
   it("refuses an invalid Project config, naming the bad key, without calling an agent", async () => {
