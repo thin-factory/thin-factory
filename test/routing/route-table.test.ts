@@ -16,6 +16,7 @@ describe("RouteTable.default", () => {
       { on: "pr.review", step: "owner-decision", when: { pullRequestBranch: "factory/*", actor: "owner" } },
       { on: "pr.comment", step: "owner-decision", when: { pullRequestBranch: "factory/*", actor: "owner" } },
       { on: "pr.closed", step: "owner-decision", when: { pullRequestBranch: "factory/*", actor: "owner" } },
+      { on: "pr.merged", step: "owner-decision", when: { pullRequestBranch: "factory/*" } },
     ]);
   });
 });

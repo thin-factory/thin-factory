@@ -59,6 +59,20 @@ describe("Router.select with the default route table for the Owner Decision", ()
       assert.deepEqual(router.select({ ...ownerActedEvent, pullRequest: { branch: "feature/x" } }).steps, []);
     });
   }
+
+  it("selects the Owner Decision for a merged Factory PR, whatever its author", () => {
+    const builderMerged = router.select({ kind: "pr.merged", pullRequest: { branch: "factory/KUD-42", author: "factory-builder" } });
+    const strangerMerged = router.select({ kind: "pr.merged", pullRequest: { branch: "factory/KUD-42", author: "someone-else" } });
+
+    assert.deepEqual(builderMerged.steps, ["owner-decision"]);
+    assert.deepEqual(strangerMerged.steps, ["owner-decision"]);
+  });
+
+  it("selects no Step for another merged PR", () => {
+    const decision = router.select({ kind: "pr.merged", pullRequest: { branch: "feature/x", author: "mohasarc" } });
+
+    assert.deepEqual(decision.steps, []);
+  });
 });
 
 describe("Router.select pr.branch filter", () => {
