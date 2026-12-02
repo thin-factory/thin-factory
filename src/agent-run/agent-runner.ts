@@ -11,6 +11,25 @@ export interface AgentRequest {
 }
 
 export class AgentRunner {
+  static readonly PASSED_ENVIRONMENT_VARIABLES: readonly string[] = [
+    "PATH",
+    "HOME",
+    "TMPDIR",
+    "USER",
+    "SHELL",
+    "TERM",
+    "LANG",
+    "LC_ALL",
+    "CI",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "NO_PROXY",
+    "NODE_EXTRA_CA_CERTS",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "ANTHROPIC_API_KEY",
+    "LINEAR_API_KEY",
+  ];
+
   private static readonly SUCCESS_EXIT_CODE = 0;
 
   private readonly processRunner: ProcessRunner;
@@ -21,8 +40,17 @@ export class AgentRunner {
 
   async run(request: AgentRequest): Promise<AgentRunOutcome> {
     const invocation = HarnessInvocation.for(request.selection, request.prompt, request.projectDirectory);
-    const processOutcome = await this.processRunner.run({ ...invocation, environment: request.environment });
+    const processOutcome = await this.processRunner.run({ ...invocation, environment: AgentRunner.passedEnvironment(request.environment) });
     return AgentRunner.outcomeOf(processOutcome);
+  }
+
+  private static passedEnvironment(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    const passedEntries = AgentRunner.PASSED_ENVIRONMENT_VARIABLES.flatMap((name) => {
+      const value = environment[name];
+      if (value === undefined) return [];
+      return [[name, value] as const];
+    });
+    return Object.fromEntries(passedEntries);
   }
 
   private static outcomeOf(processOutcome: ProcessOutcome): AgentRunOutcome {
