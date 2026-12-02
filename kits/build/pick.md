@@ -9,11 +9,21 @@ In the pick call you return orphaned Builds, then write a ranked list of Issues 
 
 ## 1. Return orphaned Builds
 
-Builds run one at a time, and the Factory claims this run's Issue only after you finish. So every Issue in Building now was left there by an earlier Build run that ended without finishing.
+Builds run one at a time, and the Factory claims this run's Issue only after you finish. So no Build is running now, and an Issue that only a running Build could have left in its current state is an orphaned Build: an earlier Build run ended without finishing.
 
-For each Issue in Building:
+A Build moves its Issue to In Review just before it pushes or opens the PR (`kits/build/build.md`). An Issue is an orphaned Build when it is:
 
-1. Post an Orphaned Build Report on it (`kits/shared/reports.md`). Say that a Build run ended and left it in Building, and name the open `factory/<id>` PR or branch if one exists.
+1. **In Building.** Every Issue in Building now is one.
+2. **In Review with no PR to judge.** It has no open `factory/<id>` PR, and none of its `factory/<id>` PRs was closed or merged after the Issue last entered In Review. A fresh or reimplement Build moved it and ended before opening its PR.
+3. **In Review on a head judged before it entered.** Its open `factory/<id>` PR's head has a latest `factory/gate`, of any state, set before the Issue last entered In Review. Only a push brings a new head, so the Gate or the Owner Decision moved it to Ready after that result, and a fix Build moved it back and ended before pushing.
+
+Leave every other In Review Issue alone: its PR waits for the Gate or the Owner. A PR closed or merged after the Issue entered In Review is the Owner Decision's to act on, and a `factory/gate` set after it is the Gate's.
+
+To tell, read when the Issue last entered In Review (its history entries to `In Review`, `providers/linear/usage.md`), its PRs with `--state all`, and the latest `factory/gate` on the open PR's head (`providers/github/usage.md`).
+
+For each orphaned Build:
+
+1. Post an Orphaned Build Report on it (`kits/shared/reports.md`). Say which of the three it was, that a Build run ended without finishing, and name the open `factory/<id>` PR or branch if one exists.
 2. Move it to Backlog and add `needs-owner`.
 
 These are the only Issues you change in the pick call.

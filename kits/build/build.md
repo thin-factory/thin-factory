@@ -2,7 +2,7 @@
 
 You turn one claimed Issue into one PR. Your prompt says `Build call: build` and names the `claimed Issue`. The Factory has checked that it is Ready, not Held, has no open Blocker and no Sub-Issues, and has moved it to Building. Nobody answers questions during the run.
 
-Every run ends with the Issue out of Building: In Review with its PR, or back in Backlog with a Report. An Issue you leave in Building is returned by the next Build as an Orphaned Build.
+Every run ends with the Issue In Review with its PR opened or its fix pushed, or back in Backlog with a Report. An Issue you leave in Building, or In Review without that PR or push, is returned by the next Build as an Orphaned Build (`kits/build/pick.md`).
 
 ## 1. Read
 
