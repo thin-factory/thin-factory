@@ -1,9 +1,15 @@
 import { spawn } from "node:child_process";
+import type { Writable } from "node:stream";
 
 export interface ProcessOutcome {
   readonly exitCode: number;
   readonly stdout: string;
   readonly stderr: string;
+}
+
+export interface ProcessOutputStreams {
+  readonly stdout: Writable;
+  readonly stderr: Writable;
 }
 
 export interface ProcessInvocation {
@@ -12,6 +18,7 @@ export interface ProcessInvocation {
   readonly workingDirectory: string;
   readonly environment?: NodeJS.ProcessEnv;
   readonly input?: string;
+  readonly forwardOutputTo?: ProcessOutputStreams;
 }
 
 export class ProcessRunner {
@@ -32,8 +39,14 @@ export class ProcessRunner {
       child.stdin.end(invocation.input ?? "");
       const stdoutChunks: Buffer[] = [];
       const stderrChunks: Buffer[] = [];
-      child.stdout.on("data", (chunk: Buffer) => stdoutChunks.push(chunk));
-      child.stderr.on("data", (chunk: Buffer) => stderrChunks.push(chunk));
+      child.stdout.on("data", (chunk: Buffer) => {
+        stdoutChunks.push(chunk);
+        invocation.forwardOutputTo?.stdout.write(chunk);
+      });
+      child.stderr.on("data", (chunk: Buffer) => {
+        stderrChunks.push(chunk);
+        invocation.forwardOutputTo?.stderr.write(chunk);
+      });
       child.on("error", reject);
       child.on("close", (exitCode) => {
         resolve({
