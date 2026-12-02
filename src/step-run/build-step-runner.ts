@@ -49,6 +49,8 @@ export class BuildStepRunner {
     const pickContext = { ...context, environment: { ...context.environment, [BuildStepRunner.PICK_FILE_VARIABLE]: pickFilePath } };
     const pickOutcome = await this.collaborators.stepRunner.run("build", pickContext, { section: "pick" });
     if (pickOutcome.kind !== "succeeded") return { kind: "pick-failed", agentOutcome: pickOutcome };
+    const capsAfterPick = CapsGuard.afterPick(await this.collaborators.capsSnapshotReader.read(), context.config.caps);
+    if (capsAfterPick.kind === "idle") return capsAfterPick;
     const pickedIdentifiers = await PickFile.read(pickFilePath);
     const pickResult = PickGuard.firstEligible(await this.collaborators.pickSnapshotReader.read(pickedIdentifiers));
     if (pickResult.kind === "idle") return { kind: "idle", reason: BuildStepRunner.idleReasonOf(pickResult.rejections) };
