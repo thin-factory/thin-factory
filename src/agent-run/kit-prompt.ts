@@ -8,9 +8,12 @@ export interface KitPromptSources {
   readonly trackerProvider: string;
 }
 
+export type BuildCall = { readonly section: "pick" } | { readonly section: "build"; readonly issue: string };
+
 export interface KitPromptFacts {
   readonly event: FactoryEvent;
   readonly statusLines: boolean;
+  readonly buildCall?: BuildCall;
 }
 
 export class KitPrompt {
@@ -26,6 +29,7 @@ export class KitPrompt {
       KitPrompt.readingSection(step, kitFiles),
       KitPrompt.factoryDirectorySection(sources.factoryDirectory),
       KitPrompt.eventSection(facts.event),
+      ...KitPrompt.buildCallSections(facts.buildCall),
       KitPrompt.statusLinesSection(facts.statusLines),
     ];
     return `${sections.join(KitPrompt.SECTION_SEPARATOR)}\n`;
@@ -89,6 +93,12 @@ export class KitPrompt {
       return Object.entries(factValue).flatMap(([nestedName, nestedValue]: [string, unknown]) => KitPrompt.factLinesOf(`${factName}.${nestedName}`, nestedValue));
     }
     return [`- ${factName}: ${String(factValue)}`];
+  }
+
+  private static buildCallSections(buildCall: BuildCall | undefined): string[] {
+    if (buildCall === undefined) return [];
+    if (buildCall.section === "pick") return ["Build call: pick"];
+    return [`Build call: build\n- claimed Issue: ${buildCall.issue}`];
   }
 
   private static statusLinesSection(statusLines: boolean): string {
