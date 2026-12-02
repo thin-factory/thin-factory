@@ -11,7 +11,7 @@ How to reach GitHub from a Step run. `providers/github/mapping.md` says what the
 
 ## Token roles
 
-- **Builder token**: contents and pull requests write on the Project repository, and commit statuses read. No workflows, administration or commit status writes.
+- **Builder token**: contents and pull requests write on the Project repository, and actions read. No workflows, administration or commit status writes.
 - **Reviewer token**: commit statuses and pull requests write, contents and actions read.
 - Neither token can change workflows, branch protection or secrets. A push that changes a GitHub Actions workflow file is refused: say so in a Report instead of retrying.
 
@@ -22,7 +22,7 @@ How to reach GitHub from a Step run. `providers/github/mapping.md` says what the
 - **Replace a PR's description**: `gh pr edit <number> --body-file <brief file>`.
 - **Comment**: `gh pr comment <number> --body-file <file>`.
 - **Upload images and video**: pass each file with `--attach <path>` on `gh pr create`, `gh pr edit` or `gh pr comment`. It uploads the file and replaces the local path in the body with the hosted URL. Check every image shows the change, not an empty page.
-- **The latest Gate result on a PR's head**: `gh api "repos/{repository}/commits/<headRefOid>/statuses?per_page=100" --jq 'first(.[] | select(.context == "factory/gate")) | {state, created_at}'`, where `{repository}` is `code_host.repository`. Statuses come newest first. No output means the Gate has set none on that head.
+- **When a PR's head was pushed**: `gh api "repos/{repository}/actions/workflows/factory.yml/runs?head_sha=<headRefOid>&per_page=100" --jq '[.workflow_runs[].created_at] | min'`, where `{repository}` is `code_host.repository`. Every push to a Factory branch starts a `push` run of the Factory workflow for that head, even while its PR conflicts, and every other run on that head starts later, so the earliest run's `created_at` is the push time. A fix Build always pushes a new commit (`kits/build/build.md`), so a newer head means a newer push. `null` means GitHub started no run for the head, for example for a `[skip ci]` commit, and the push time is unknown.
 - **Enable auto-merge**: `gh pr merge <number> --auto --squash`. When the repository doesn't allow squash merges, use `--merge`. Auto-merge merges only once branch protection is satisfied: `factory/gate` passed and an approval on the head.
 
 ## Gate
