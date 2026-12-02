@@ -14,6 +14,10 @@ export interface CommandLineOutput {
   write(text: string): void;
 }
 
+interface GithubEntryOptions {
+  readonly run?: StepName;
+}
+
 interface RunOptions {
   readonly issue?: string;
 }
@@ -79,9 +83,15 @@ export class FactoryCommandLine {
       .description("convert an environment's native event and print which Steps it selects")
       .command("github")
       .description("route the GitHub Actions event of this run and write the selected Steps to GITHUB_OUTPUT")
-      .action(async (_options: unknown, command: Command) => {
+      .addOption(new Option("--run <step>", "run this Step instead, if the event selects it").choices(FactoryCommandLine.RUNNABLE_STEPS))
+      .action(async (options: GithubEntryOptions, command: Command) => {
         const run = FactoryCommandLine.githubActionsRun(command);
-        await this.routeGithubEvent(run, await FactoryCommandLine.projectConfig(command));
+        const config = await FactoryCommandLine.projectConfig(command);
+        if (options.run === undefined) {
+          await this.routeGithubEvent(run, config);
+          return;
+        }
+        await this.runGithubEventStep(options.run, run, config, command);
       });
     return program;
   }
@@ -89,6 +99,13 @@ export class FactoryCommandLine {
   private async routeGithubEvent(run: GithubActionsRun, config: ProjectConfig): Promise<void> {
     const decision = await this.decideGithubEvent(run, config);
     await GithubActionsEntry.writeSelectedSteps(run, decision?.steps ?? []);
+  }
+
+  private async runGithubEventStep(step: StepName, run: GithubActionsRun, config: ProjectConfig, command: Command): Promise<void> {
+    const decision = await this.decideGithubEvent(run, config);
+    if (decision === undefined) return;
+    const selectedSteps = decision.steps.filter((selectedStep) => selectedStep === step);
+    await FactoryCommandLine.runSteps(selectedSteps, decision.event, config, command);
   }
 
   private async decideGithubEvent(run: GithubActionsRun, config: ProjectConfig): Promise<RoutingDecision | undefined> {
