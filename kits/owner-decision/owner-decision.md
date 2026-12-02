@@ -16,7 +16,7 @@ The Factory Event names the PR as `pullRequest.number`, or `pullRequestNumber` f
 | `pr.merged` | the PR merged, by the Owner or by auto-merge |
 | `dispatch` | asked for an Owner Decision on the PR, for example after a run failed |
 
-A `dispatch` without a PR has nothing to act on: stop without changing anything.
+A `dispatch` from GitHub names only an `issue`. Act on that Issue's Factory PR: its open `factory/<issue>` PR, or else the most recently closed one (`gh pr list --head factory/<issue> --state all`, `providers/github/usage.md`). A `dispatch` that identifies no PR has nothing to act on: stop without changing anything.
 
 ## 1. Read
 
