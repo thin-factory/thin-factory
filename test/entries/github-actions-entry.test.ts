@@ -139,3 +139,22 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request", () => {
     assert.equal(event, undefined);
   });
 });
+
+describe("GithubActionsEntry.toFactoryEvent for pull_request_review", () => {
+  it("converts a submitted review to pr.review with its branch, reviewer and state", async () => {
+    const entry = await DefaultEntry.create();
+
+    const event = entry.toFactoryEvent(await GithubEventFixture.read("pull_request_review", "pull-request-review.json"));
+
+    assert.deepEqual(event, { kind: "pr.review", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc", state: "changes_requested" });
+  });
+
+  it("converts no event for a dismissed review", async () => {
+    const entry = await DefaultEntry.create();
+    const submitted = await GithubEventFixture.read("pull_request_review", "pull-request-review.json");
+
+    const event = entry.toFactoryEvent({ ...submitted, payload: { ...(submitted.payload as object), action: "dismissed" } });
+
+    assert.equal(event, undefined);
+  });
+});
