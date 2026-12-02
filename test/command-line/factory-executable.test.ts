@@ -206,6 +206,19 @@ describe("bin/factory run", () => {
     assert.ok((await harnessStub.recordedInput()).includes(`. ${triageKit}\n`), "the prompt lists the Triage Kit");
   });
 
+  it("states the Issue named by --issue in the agent's prompt", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withoutConfig();
+
+    const outcome = await FactoryExecutable.run(["run", "triage", "--issue", "KUD-7"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath() },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.match(await harnessStub.recordedInput(), /^Factory Event:\n- kind: dispatch\n- step: triage\n- issue: KUD-7$/m);
+  });
+
   it("runs the agent on codex when the config selects it for the Step, with the prompt Claude Code receives", async () => {
     const claudeStub = await HarnessStub.install(0);
     const codexStub = await HarnessStub.installAs("codex", 0);
