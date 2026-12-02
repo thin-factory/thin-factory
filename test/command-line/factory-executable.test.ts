@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import { ProcessRunner, type ProcessOutcome } from "../../src/agent-run/process-runner.ts";
+import { ClaudeStub } from "../support/claude-stub.ts";
 
 const FACTORY_EXECUTABLE = fileURLToPath(new URL("../../bin/factory", import.meta.url));
+
+const FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
+
+const FAILING_EXIT_CODE = 3;
 
 interface FactoryExecutableRun {
   readonly workingDirectory: string;
@@ -58,5 +65,34 @@ describe("bin/factory route", () => {
 
     assert.notEqual(outcome.exitCode, 0);
     assert.match(outcome.stderr, /--schedule/);
+  });
+});
+
+describe("bin/factory run", () => {
+  it("runs the Triage agent with its Kit for a dispatch event and exits with the agent's exit code", async () => {
+    const claudeStub = await ClaudeStub.install(FAILING_EXIT_CODE);
+    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));
+
+    const outcome = await FactoryExecutable.run(["run", "triage"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: claudeStub.searchPath() },
+    });
+
+    assert.equal(outcome.exitCode, FAILING_EXIT_CODE, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (triage) → triage\n");
+    const triageKit = path.join(FACTORY_DIRECTORY, "kits/triage/triage.md");
+    assert.ok((await claudeStub.recordedInput()).includes(`. ${triageKit}\n`), "the prompt lists the Triage Kit");
+  });
+
+  it("exits with 0 when the agent succeeds", async () => {
+    const claudeStub = await ClaudeStub.install(0);
+    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));
+
+    const outcome = await FactoryExecutable.run(["run", "triage"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: claudeStub.searchPath() },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
   });
 });
