@@ -12,7 +12,13 @@ Factory is a reusable software factory for its Owner (Mo). It installs into othe
 
 ## Commands
 
-None yet — add them as soon as the project has them.
+Verification, the same steps CI runs (Node 24, pnpm 12):
+
+```bash
+pnpm install --frozen-lockfile && pnpm typecheck && pnpm lint && pnpm test
+```
+
+- `node bin/factory route schedule --schedule <name>`: dry run, prints which Steps the event selects.
 
 ## How we work
 
