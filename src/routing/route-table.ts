@@ -11,7 +11,9 @@ const ACTOR_ROLES = ["owner", "any"] as const;
 
 export type ActorRole = (typeof ACTOR_ROLES)[number];
 
-export type ContinuousIntegrationPresence = "present" | "absent";
+const CONTINUOUS_INTEGRATION_PRESENCES = ["present", "absent"] as const;
+
+export type ContinuousIntegrationPresence = (typeof CONTINUOUS_INTEGRATION_PRESENCES)[number];
 
 export interface RouteFilters {
   readonly schedule?: string;
@@ -19,6 +21,7 @@ export interface RouteFilters {
   readonly pullRequestBranch?: string;
   readonly pullRequestAuthor?: AuthorRole;
   readonly actor?: ActorRole;
+  readonly continuousIntegration?: ContinuousIntegrationPresence;
 }
 
 export interface Route {
@@ -36,6 +39,7 @@ export class RouteTable {
     "pr.branch": z.string().exactOptional(),
     "pr.author": z.enum(AUTHOR_ROLES).exactOptional(),
     actor: z.enum(ACTOR_ROLES).exactOptional(),
+    ci: z.enum(CONTINUOUS_INTEGRATION_PRESENCES).exactOptional(),
   });
 
   static readonly SCHEMA: z.ZodType<RouteTable> = z.array(
@@ -61,9 +65,10 @@ export class RouteTable {
   }
 
   private static filtersOf(when: z.output<typeof RouteTable.FILTER_KEYS_SCHEMA>): RouteFilters {
-    const { "pr.branch": pullRequestBranch, "pr.author": pullRequestAuthor, ...sameNamedFilters } = when;
+    const { "pr.branch": pullRequestBranch, "pr.author": pullRequestAuthor, ci: continuousIntegration, ...sameNamedFilters } = when;
     const branchFilter = pullRequestBranch === undefined ? {} : { pullRequestBranch };
     const authorFilter = pullRequestAuthor === undefined ? {} : { pullRequestAuthor };
-    return { ...sameNamedFilters, ...branchFilter, ...authorFilter };
+    const continuousIntegrationFilter = continuousIntegration === undefined ? {} : { continuousIntegration };
+    return { ...sameNamedFilters, ...branchFilter, ...authorFilter, ...continuousIntegrationFilter };
   }
 }

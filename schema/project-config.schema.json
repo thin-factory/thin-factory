@@ -277,6 +277,13 @@
                   "owner",
                   "any"
                 ]
+              },
+              "ci": {
+                "type": "string",
+                "enum": [
+                  "present",
+                  "absent"
+                ]
               }
             },
             "additionalProperties": false

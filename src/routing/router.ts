@@ -77,7 +77,8 @@ export class Router {
     const branchMatches = route.when.pullRequestBranch === undefined || Router.branchMatches(route.when.pullRequestBranch, event);
     const authorMatches = route.when.pullRequestAuthor === undefined || this.authorMatches(route.when.pullRequestAuthor, event);
     const actorMatches = route.when.actor === undefined || this.actorMatches(route.when.actor, event);
-    return isSameKind && scheduleMatches && stepMatches && branchMatches && authorMatches && actorMatches;
+    const continuousIntegrationMatches = route.when.continuousIntegration === undefined || route.when.continuousIntegration === this.roles.continuousIntegration;
+    return isSameKind && scheduleMatches && stepMatches && branchMatches && authorMatches && actorMatches && continuousIntegrationMatches;
   }
 
   private authorMatches(authorRole: AuthorRole, event: FactoryEvent): boolean {
