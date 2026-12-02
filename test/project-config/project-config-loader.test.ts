@@ -55,4 +55,14 @@ describe("ProjectConfigLoader.load", () => {
 
     assert.deepEqual(result, { valid: false, problems: ["caps.max_parallel: unknown key", "colour: unknown key"] });
   });
+
+  it("reports a file that is not YAML by the config path", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig("caps: [unclosed\n");
+
+    const result = await ProjectConfigLoader.load(projectDirectory);
+
+    assert.ok(!result.valid, "the config is invalid");
+    assert.equal(result.problems.length, 1);
+    assert.match(result.problems[0] ?? "", /^\.factory\/config\.yml: \S/);
+  });
 });
