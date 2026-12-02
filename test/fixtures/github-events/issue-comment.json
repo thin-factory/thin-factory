@@ -1,0 +1,27 @@
+{
+  "action": "created",
+  "issue": {
+    "number": 57,
+    "title": "Add the export button",
+    "user": {
+      "login": "factory-builder"
+    },
+    "pull_request": {
+      "url": "https://api.github.com/repos/mohasarc/sandbox/pulls/57"
+    }
+  },
+  "comment": {
+    "id": 9182,
+    "body": "Ship it.",
+    "user": {
+      "login": "mohasarc"
+    }
+  },
+  "repository": {
+    "full_name": "mohasarc/sandbox",
+    "default_branch": "main"
+  },
+  "sender": {
+    "login": "mohasarc"
+  }
+}

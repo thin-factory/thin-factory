@@ -19,6 +19,15 @@ class UnusedPullRequestLookup implements PullRequestLookup {
   }
 }
 
+class RecordingPullRequestLookup implements PullRequestLookup {
+  readonly lookedUpNumbers: number[] = [];
+
+  find(pullRequestNumber: number): Promise<PullRequestFacts> {
+    this.lookedUpNumbers.push(pullRequestNumber);
+    return Promise.resolve({ branch: "factory/KUD-42" });
+  }
+}
+
 class DefaultEntry {
   static async create(): Promise<GithubActionsEntry> {
     return new GithubActionsEntry(await ConfiguredProject.validConfigOf(await ConfiguredProject.withoutConfig()), new UnusedPullRequestLookup());
@@ -162,6 +171,46 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request_review", () => {
     const submitted = await GithubEventFixture.read("pull_request_review", "pull-request-review.json");
 
     const event = await entry.toFactoryEvent({ ...submitted, payload: { ...(submitted.payload as object), action: "dismissed" } });
+
+    assert.equal(event, undefined);
+  });
+});
+
+class IssueCommentEventFixture {
+  static async with(changes: { readonly action?: string; readonly onPullRequest: boolean }): Promise<GithubNativeEvent> {
+    const created = await GithubEventFixture.read("issue_comment", "issue-comment.json");
+    const payload = created.payload as { readonly action: string; readonly issue: { readonly pull_request?: object } };
+    const { pull_request: pullRequest, ...issueWithoutPullRequest } = payload.issue;
+    const issue = changes.onPullRequest ? { ...issueWithoutPullRequest, pull_request: pullRequest } : issueWithoutPullRequest;
+    return { name: "issue_comment", payload: { ...payload, action: changes.action ?? payload.action, issue } };
+  }
+}
+
+describe("GithubActionsEntry.toFactoryEvent for issue_comment", () => {
+  it("converts a comment on a PR to pr.comment with the branch it looks up once and the commenter", async () => {
+    const pullRequestLookup = new RecordingPullRequestLookup();
+    const entry = new GithubActionsEntry(await ConfiguredProject.validConfigOf(await ConfiguredProject.withoutConfig()), pullRequestLookup);
+
+    const event = await entry.toFactoryEvent(await GithubEventFixture.read("issue_comment", "issue-comment.json"));
+
+    assert.deepEqual(event, { kind: "pr.comment", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc" });
+    assert.deepEqual(pullRequestLookup.lookedUpNumbers, [57]);
+  });
+
+  it("converts no event, and looks nothing up, for a comment on an Issue that isn't a PR", async () => {
+    const pullRequestLookup = new RecordingPullRequestLookup();
+    const entry = new GithubActionsEntry(await ConfiguredProject.validConfigOf(await ConfiguredProject.withoutConfig()), pullRequestLookup);
+
+    const event = await entry.toFactoryEvent(await IssueCommentEventFixture.with({ onPullRequest: false }));
+
+    assert.equal(event, undefined);
+    assert.deepEqual(pullRequestLookup.lookedUpNumbers, []);
+  });
+
+  it("converts no event for an edited comment", async () => {
+    const entry = await DefaultEntry.create();
+
+    const event = await entry.toFactoryEvent(await IssueCommentEventFixture.with({ action: "edited", onPullRequest: true }));
 
     assert.equal(event, undefined);
   });
