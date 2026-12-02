@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { DEFAULT_CAPS } from "../../src/domain/caps.ts";
 import type { Issue } from "../../src/domain/issue.ts";
+import { RunComment } from "../../src/domain/run-comment.ts";
 import type { TriageProposal } from "../../src/domain/triage-proposal.ts";
 import { TriageStep, type StartedTriage, type TriageEnvironment } from "../../src/steps/triage-step.ts";
 import { FakeCodeHost } from "../fakes/fake-code-host.ts";
 import { FakeTracker } from "../fakes/fake-tracker.ts";
 
 const STARTED_AT = new Date("2026-12-02T06:00:00.000Z");
+const ENDED_AT = new Date("2026-12-02T06:20:00.000Z");
 const RUN_LINK = "https://github.com/mohasarc/kudospage/actions/runs/44";
 const PRIORITIES = ["Visitors first", "No new dependencies"];
 const GUIDANCE = "Label frontend work frontend.";
@@ -30,7 +32,9 @@ const ACCEPTANCE_CRITERIA = "## Acceptance criteria\n\n- A kudos shows on the pa
 class TriageScenarios {
   static create(issues: readonly Issue[], guidance?: string) {
     const tracker = new FakeTracker(issues);
-    const stepEnvironment = { now: () => STARTED_AT, caps: DEFAULT_CAPS, runLink: RUN_LINK, priorities: PRIORITIES };
+    const clock = [STARTED_AT, ENDED_AT];
+    const now = () => clock.shift() ?? ENDED_AT;
+    const stepEnvironment = { now, caps: DEFAULT_CAPS, runLink: RUN_LINK, priorities: PRIORITIES };
     const environment: TriageEnvironment = guidance === undefined ? stepEnvironment : { ...stepEnvironment, guidance };
     return { tracker, step: new TriageStep({ tracker, codeHost: new FakeCodeHost() }, environment) };
   }
@@ -123,5 +127,41 @@ describe("TriageStep.finish", () => {
       [tracker.issue(held.id).rank, tracker.issue(needsOwner.id).rank],
       [1, 2],
     );
+  });
+});
+
+describe("TriageStep.finish run comments", () => {
+  it("posts one triage run comment on each Issue it touched, with what it wrote and the suggestions for the Owner", async () => {
+    const ownerIssue: Issue = { ...TriageScenarios.backlogIssue("FAC-1"), description: "Visitors can post a kudos message." };
+    const untouched = TriageScenarios.backlogIssue("FAC-2");
+    const { tracker, step } = TriageScenarios.create([ownerIssue, untouched]);
+    const startOutcome = await step.start();
+    assert.ok(startOutcome.kind === "started");
+
+    await step.finish(startOutcome.startedTriage, {
+      kind: "proposals",
+      proposals: [
+        TriageScenarios.proposal(ownerIssue, {
+          fieldWrites: { description: ACCEPTANCE_CRITERIA, priority: "high" },
+          labels: ["frontend"],
+          rank: 1,
+          ready: true,
+          suggestion: "Split moderation into its own Issue.",
+        }),
+        TriageScenarios.proposal(untouched, {}),
+      ],
+    });
+
+    assert.deepEqual(
+      tracker.comments.map((comment) => comment.issueId),
+      [ownerIssue.id],
+    );
+    const body = tracker.comments[0]?.body ?? "";
+    assert.deepEqual(RunComment.parse(body), { step: "triage", result: "succeeded", startedAt: STARTED_AT.toISOString(), endedAt: ENDED_AT.toISOString(), runLink: RUN_LINK });
+    assert.ok(body.includes("Wrote the empty fields: priority."));
+    assert.ok(body.includes("Added the labels: frontend."));
+    assert.ok(body.includes("Set the rank to 1."));
+    assert.ok(body.includes("Moved the Issue to Ready."));
+    assert.ok(body.includes(`Suggestions for the Owner:\n\nSuggested description:\n\n${ACCEPTANCE_CRITERIA}\n\nSplit moderation into its own Issue.`));
   });
 });
