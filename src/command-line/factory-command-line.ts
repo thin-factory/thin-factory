@@ -174,8 +174,7 @@ export class FactoryCommandLine {
       return await this.runGuardedStep(step, stepRunner, context, command);
     } catch (error) {
       if (error instanceof CommanderError) throw error;
-      const message = error instanceof Error ? error.message : String(error);
-      command.error(`error: ${message}`, { code: "factory.stepErrored" });
+      command.error(`error: ${FactoryCommandLine.messageOf(error)}`, { code: "factory.stepErrored" });
     }
   }
 
@@ -249,6 +248,11 @@ export class FactoryCommandLine {
       pullRequestHeadReader: new GithubPullRequestHeadReader(githubClient),
       issueStatusReader: new LinearIssueStatusReader(linearClient),
     });
+  }
+
+  private static messageOf(error: unknown): string {
+    if (error instanceof Error) return error.message;
+    return String(error);
   }
 
   private static pullRequestNumberOf(value: string): number {
