@@ -92,3 +92,19 @@ describe("KitPrompt.compose Kit files", () => {
     ]);
   });
 });
+
+describe("KitPrompt.compose missing Project files", () => {
+  it("leaves out the Project files that don't exist", async () => {
+    const sources = await KitFixture.triageSources();
+    await writeFile(path.join(sources.projectDirectory, "AGENTS.md"), "# AGENTS.md\n");
+
+    const prompt = await KitPrompt.compose("triage", sources, SCHEDULE_FACTS);
+
+    assert.deepEqual(KitFixture.listedFiles(prompt), [
+      path.join(sources.factoryDirectory, "kits/shared/step-agent.md"),
+      path.join(sources.factoryDirectory, "kits/triage/triage.md"),
+      path.join(sources.factoryDirectory, "providers/linear/usage.md"),
+      path.join(sources.projectDirectory, "AGENTS.md"),
+    ]);
+  });
+});
