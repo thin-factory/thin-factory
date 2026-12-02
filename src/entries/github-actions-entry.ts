@@ -174,8 +174,8 @@ export class GithubActionsEntry {
     const { issue, sender } = parsed.data;
     const isPullRequest = issue.pull_request !== undefined;
     if (!isPullRequest) return undefined;
-    const pullRequest = await this.pullRequestLookup.find(issue.number);
-    return { kind: "pr.comment", pullRequest, actor: sender.login };
+    const pullRequestHead = await this.pullRequestLookup.find(issue.number);
+    return { kind: "pr.comment", pullRequest: { branch: pullRequestHead.branch }, actor: sender.login };
   }
 
   private static checksCompletedEventOf(payload: unknown): ChecksCompletedEvent | undefined {

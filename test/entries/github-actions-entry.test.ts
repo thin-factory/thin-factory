@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 import { GithubActionsEntry, type GithubNativeEvent } from "../../src/entries/github-actions-entry.ts";
-import type { PullRequestLookup } from "../../src/entries/github-pull-request-lookup.ts";
-import type { PullRequestFacts } from "../../src/routing/factory-event.ts";
+import type { PullRequestHead, PullRequestLookup } from "../../src/entries/github-pull-request-lookup.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
 
 class GithubEventFixture {
@@ -14,7 +13,7 @@ class GithubEventFixture {
 }
 
 class UnusedPullRequestLookup implements PullRequestLookup {
-  find(pullRequestNumber: number): Promise<PullRequestFacts> {
+  find(pullRequestNumber: number): Promise<PullRequestHead> {
     return Promise.reject(new Error(`looked up PR ${String(pullRequestNumber)}`));
   }
 }
@@ -22,9 +21,9 @@ class UnusedPullRequestLookup implements PullRequestLookup {
 class RecordingPullRequestLookup implements PullRequestLookup {
   readonly lookedUpNumbers: number[] = [];
 
-  find(pullRequestNumber: number): Promise<PullRequestFacts> {
+  find(pullRequestNumber: number): Promise<PullRequestHead> {
     this.lookedUpNumbers.push(pullRequestNumber);
-    return Promise.resolve({ branch: "factory/KUD-42" });
+    return Promise.resolve({ branch: "factory/KUD-42", repository: "mohasarc/sandbox" });
   }
 }
 
