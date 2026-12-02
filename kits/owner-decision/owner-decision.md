@@ -37,7 +37,7 @@ Pick the one row that fits what the Owner said and did:
 | Closes the PR with any other comment, or none | Post an Owner note Report on the Issue: the Owner closed the PR, and their reason, or "none given". Move the Issue to Canceled. It is never rebuilt unless the Owner moves it out of Canceled |
 | Asks a question | Answer it on the PR with `gh pr comment`, from the Issue, the Decision Brief and the PR's changes. Change no status |
 | Says something ambiguous ("hmm, not sure") | Treat it as a question: reply on the PR asking what the Owner wants, and name the choices (approve, ask for changes, close to redo, close to reject). Change no status |
-| The PR merged | Move the Issue to Done. When the Issue is a Sub-Issue and every other Sub-Issue of its parent is Done or Canceled, move the parent to Done too |
+| The PR merged | Move the Issue to Done. When the Issue is a Sub-Issue and every other Sub-Issue of its parent is Done, move the parent to Done too. A Canceled Sub-Issue keeps the parent open for the Owner to close |
 
 A review with `changes_requested` asks for changes, whatever its wording. A `commented` review is read like a comment. A comment on a PR that is already closed or merged is answered as a question at most: the close or merge is decided by its own event.
 
