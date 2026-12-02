@@ -30,6 +30,7 @@ const REVIEWABILITY_FAIL_REPORT = "The PR description has no before and after.";
 class MainLoop {
   readonly tracker: FakeTracker;
   readonly codeHost = new FakeCodeHost();
+  readonly buildHarnesses: FakeHarness[] = [];
   private readonly projectDirectory: string;
   private readonly clock: Date[] = TICK_TIMES.map((time) => new Date(time));
 
@@ -57,6 +58,7 @@ class MainLoop {
     const startOutcome = await step.start();
     if (startOutcome.kind === "idle") return startOutcome;
     const harness = new FakeHarness([MainLoop.pullRequestResult(startOutcome.startedBuild.issue)]);
+    this.buildHarnesses.push(harness);
     const agent = new BuildAgent(harness, { projectDirectory: this.projectDirectory, checkCommands: [] });
     const report = await agent.run(startOutcome.startedBuild);
     return step.finish(startOutcome.startedBuild, report, this.projectDirectory);
@@ -81,6 +83,15 @@ class MainLoop {
 
   passChecksOf(issue: Issue): void {
     this.codeHost.setChecks(`head-of-factory/${issue.identifier}`, { state: "passed", summary: "All 1 checks passed." });
+  }
+
+  async passChecksOfHead(pullRequestNumber: number): Promise<void> {
+    const { headSha } = await this.codeHost.readPullRequest(pullRequestNumber);
+    this.codeHost.setChecks(headSha, { state: "passed", summary: "All 1 checks passed." });
+  }
+
+  static reviewabilityPass(): HarnessResult {
+    return { succeeded: true, output: `\`\`\`json\n${JSON.stringify({ verdict: "pass" })}\n\`\`\`` };
   }
 
   static reviewabilityFail(): HarnessResult {
@@ -249,5 +260,37 @@ describe("Main Loop on fakes", () => {
 
     assert.equal(thirdBuild.kind, "built");
     assert.equal(loop.codeHost.openedPullRequests.length, 3);
+  });
+
+  it("fixes a gated PR on its own branch, then passes its Gate with the Issue In Review", async () => {
+    const issue = MainLoop.readyIssue("FAC-1", 1);
+    const loop = await MainLoop.create([issue]);
+    await loop.build();
+    await loop.passChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityFail());
+
+    const fixOutcome = await loop.build();
+    await loop.passChecksOfHead(1);
+    const gateOutcome = await loop.gate(1, MainLoop.reviewabilityPass());
+
+    assert.equal(fixOutcome.kind, "built");
+    assert.ok(loop.buildHarnesses[1]?.requests[0]?.prompt.includes(`## Gate report\n\n${REVIEWABILITY_FAIL_REPORT}`));
+    assert.equal(loop.codeHost.openedPullRequests.length, 1);
+    assert.deepEqual(loop.codeHost.pushedBranches.map((push) => push.branch), ["factory/FAC-1"]);
+    assert.deepEqual(gateOutcome, { kind: "passed", issue: { ...issue, status: "In Review" } });
+    assert.equal(loop.tracker.issue(issue.id).status, "In Review");
+    const runRecords = loop.tracker.comments.map((comment) => RunComment.parse(comment.body));
+    assert.deepEqual(
+      runRecords.map((record) => [record?.step, record?.result, record?.from]),
+      [
+        ["build", "succeeded", "ready"],
+        ["gate", "failed", undefined],
+        ["build", "succeeded", "gate"],
+        ["gate", "succeeded", undefined],
+      ],
+    );
+    const fixedHeadSha = (await loop.codeHost.readPullRequest(1)).headSha;
+    assert.notEqual(runRecords[1]?.headSha, fixedHeadSha);
+    assert.equal(runRecords[3]?.headSha, fixedHeadSha);
   });
 });
