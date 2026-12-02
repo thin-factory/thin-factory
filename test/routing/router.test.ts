@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { PullRequestClosedEvent, PullRequestCommentEvent, PullRequestReviewEvent } from "../../src/routing/factory-event.ts";
 import { RouteTable } from "../../src/routing/route-table.ts";
 import { Router, RoutingDecision, type RoleDirectory } from "../../src/routing/router.ts";
 
@@ -35,6 +36,29 @@ describe("Router.select step filter", () => {
 
     assert.deepEqual(decision.steps, []);
   });
+});
+
+describe("Router.select with the default route table for the Owner Decision", () => {
+  const router = new Router(RouteTable.default(), { owners: ["mohasarc"], builder: "factory-builder" });
+  const ownerActedEvents: readonly (PullRequestReviewEvent | PullRequestCommentEvent | PullRequestClosedEvent)[] = [
+    { kind: "pr.review", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc", state: "approved" },
+    { kind: "pr.comment", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc" },
+    { kind: "pr.closed", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc" },
+  ];
+
+  for (const ownerActedEvent of ownerActedEvents) {
+    it(`selects the Owner Decision for ${ownerActedEvent.kind} by an Owner on a Factory PR`, () => {
+      assert.deepEqual(router.select(ownerActedEvent).steps, ["owner-decision"]);
+    });
+
+    it(`selects no Step for ${ownerActedEvent.kind} by a non-Owner on a Factory PR`, () => {
+      assert.deepEqual(router.select({ ...ownerActedEvent, actor: "factory-builder" }).steps, []);
+    });
+
+    it(`selects no Step for ${ownerActedEvent.kind} by an Owner on another PR`, () => {
+      assert.deepEqual(router.select({ ...ownerActedEvent, pullRequest: { branch: "feature/x" } }).steps, []);
+    });
+  }
 });
 
 describe("Router.select pr.branch filter", () => {
