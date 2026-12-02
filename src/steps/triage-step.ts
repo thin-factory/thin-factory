@@ -52,7 +52,7 @@ export class TriageStep {
   }
 
   async finish(startedTriage: StartedTriage, result: TriageResult): Promise<TriageFinishOutcome> {
-    if (result.kind === "failed") return { triaged: [] };
+    if (result.kind === "failed") throw new Error(`The Triage failed, so nothing was written:\n\n${result.report}`);
     const triageableIssues = await this.triageableIssues(startedTriage);
     const triaged: Issue[] = [];
     for (const proposal of result.proposals) {
