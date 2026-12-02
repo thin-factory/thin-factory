@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -19,6 +19,7 @@ import { ProcessRunner } from "../../src/process/process-runner.ts";
 import { BuildAgent } from "../../src/steps/build-agent.ts";
 import { BuildStep, type StartedBuild } from "../../src/steps/build-step.ts";
 import { GateStep, type StartedGate } from "../../src/steps/gate-step.ts";
+import { InitStep } from "../../src/steps/init-step.ts";
 import { MainMovedStep } from "../../src/steps/main-moved-step.ts";
 import { OwnerDecisionStep } from "../../src/steps/owner-decision-step.ts";
 import { ReviewabilityAgent } from "../../src/steps/reviewability-agent.ts";
@@ -93,6 +94,8 @@ class ProgramScenarios {
     const startedTriagePath = path.join(filesDirectory, "started-triage.json");
     const triageInputPath = path.join(filesDirectory, "triage-input.json");
     const handoffDirectory = path.join(filesDirectory, "handoff");
+    const initDirectory = await mkdtemp(path.join(tmpdir(), "factory-program-init-"));
+    const initTeamKeys: string[] = [];
     const tracker = new FakeTracker(issues);
     const codeHost = new FakeCodeHost();
     codeHost.addPullRequest(PULL_REQUEST);
@@ -101,6 +104,10 @@ class ProgramScenarios {
     const reviewabilityHarness = new FakeHarness([{ succeeded: true, output: `\`\`\`json\n${JSON.stringify({ verdict: "pass" })}\n\`\`\`` }]);
     const triageHarness = new FakeHarness([{ succeeded: true, output: `\`\`\`json\n${JSON.stringify([TRIAGE_PROPOSAL])}\n\`\`\`` }]);
     const root = {
+      initStep: (teamKey: string) => {
+        initTeamKeys.push(teamKey);
+        return new InitStep(tracker, initDirectory);
+      },
       triageStep: () => Promise.resolve(new TriageStep({ tracker, codeHost }, { now: () => new Date(), caps: DEFAULT_CAPS, priorities: PRIORITIES })),
       triageAgent: () => new TriageAgent(triageHarness, workingDirectory),
       triageHandoff: (directory: string) => new TriageHandoff(directory),
@@ -117,6 +124,8 @@ class ProgramScenarios {
     const output = new OutputCapture();
     const run = (args: readonly string[]) => FactoryProgram.create(root).configureOutput(output).parseAsync(args, { from: "user" });
     return {
+      initDirectory,
+      initTeamKeys,
       tracker,
       codeHost,
       harness,
@@ -396,6 +405,49 @@ describe("FactoryProgram main-moved", () => {
 
     assert.deepEqual(codeHost.pullRequestsUpdatedFromMain, []);
     assert.deepEqual(output.written, ["No Factory PR waits for the default branch\n"]);
+  });
+});
+
+describe("FactoryProgram init", () => {
+  const INIT_ARGUMENTS = ["init", "--team", "KUD", "--repository", "mohasarc/kudospage"];
+
+  it("lists every command in its help", async () => {
+    const { root } = await ProgramScenarios.create([]);
+
+    const help = FactoryProgram.create(root).helpInformation();
+
+    for (const command of ["triage", "build", "gate", "owner-decision", "main-moved", "init"]) assert.match(help, new RegExp(`^\\s+${command}\\b`, "m"));
+  });
+
+  it("prepares the Project for the team and repository and prints what it wrote and created", async () => {
+    const { tracker, initDirectory, initTeamKeys, output, run } = await ProgramScenarios.create([]);
+    tracker.missingStatuses = ["Idea", "In Review"];
+    tracker.missingLabels = ["needs-owner", "self-healing"];
+
+    await run(INIT_ARGUMENTS);
+
+    assert.deepEqual(initTeamKeys, ["KUD"]);
+    assert.match(await readFile(path.join(initDirectory, ".factory/config.json"), "utf8"), /"repository": "mohasarc\/kudospage"/);
+    assert.deepEqual(output.written.slice(0, 3), [
+      "Wrote .factory/config.json for KUD and mohasarc/kudospage; fill in its owners and checkCommands\n",
+      "Created the Linear workflow states Idea, In Review\n",
+      "Created the Linear labels needs-owner, self-healing\n",
+    ]);
+  });
+
+  it("prints that it kept an existing Project Config and that the team had every Status and label", async () => {
+    const { initDirectory, output, run } = await ProgramScenarios.create([]);
+    await mkdir(path.join(initDirectory, ".factory"));
+    await writeFile(path.join(initDirectory, ".factory/config.json"), "{}\n");
+
+    await run(INIT_ARGUMENTS);
+
+    assert.equal(await readFile(path.join(initDirectory, ".factory/config.json"), "utf8"), "{}\n");
+    assert.deepEqual(output.written.slice(0, 3), [
+      "Kept the existing .factory/config.json\n",
+      "The Linear team KUD has every Factory Status\n",
+      "The Linear team KUD has every Factory label\n",
+    ]);
   });
 });
 

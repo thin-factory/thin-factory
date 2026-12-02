@@ -24,6 +24,13 @@ describe("bin/factory", () => {
     assert.match(outcome.stdout, /^\s+gate\b/m);
   });
 
+  it("lists every command on --help", async () => {
+    const outcome = await new ProcessRunner().run({ command: process.execPath, args: ["bin/factory", "--help"], workingDirectory: PACKAGE_DIRECTORY });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    for (const command of ["triage", "build", "gate", "owner-decision", "main-moved", "init"]) assert.match(outcome.stdout, new RegExp(`^\\s+${command}\\b`, "m"));
+  });
+
   it("rejects a gate start PR number that is not a positive integer before reading any config", async () => {
     const outcome = await new ProcessRunner().run({
       command: process.execPath,
