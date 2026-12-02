@@ -21,7 +21,7 @@ export class RouteTable {
     z.object({
       on: z.enum(FACTORY_EVENT_KINDS),
       step: z.enum(STEP_NAMES),
-      when: z.object({
+      when: z.strictObject({
         schedule: z.string().exactOptional(),
         step: z.enum(STEP_NAMES).exactOptional(),
       }),
