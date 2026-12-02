@@ -16,7 +16,12 @@ export class RoutingDecision {
 
   describe(): string {
     const selectedSteps = this.steps.length === 0 ? RoutingDecision.NO_ROUTE : this.steps.join(RoutingDecision.STEP_SEPARATOR);
-    return `event ${this.event.kind} (${this.event.schedule}) → ${selectedSteps}`;
+    return `event ${this.event.kind} (${this.eventDetail()}) → ${selectedSteps}`;
+  }
+
+  private eventDetail(): string {
+    if (this.event.kind === "schedule") return this.event.schedule;
+    return this.event.step;
   }
 }
 
@@ -35,7 +40,7 @@ export class Router {
 
   private static matches(route: Route, event: FactoryEvent): boolean {
     const isSameKind = route.on === event.kind;
-    const scheduleMatches = route.when.schedule === undefined || route.when.schedule === event.schedule;
+    const scheduleMatches = route.when.schedule === undefined || (event.kind === "schedule" && route.when.schedule === event.schedule);
     return isSameKind && scheduleMatches;
   }
 }

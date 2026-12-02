@@ -21,4 +21,9 @@ export interface ScheduleEvent {
   readonly schedule: string;
 }
 
-export type FactoryEvent = ScheduleEvent;
+export interface DispatchEvent {
+  readonly kind: "dispatch";
+  readonly step: StepName;
+}
+
+export type FactoryEvent = ScheduleEvent | DispatchEvent;
