@@ -173,7 +173,7 @@ export class LinearTracker implements Tracker {
     }),
   });
 
-  private static readonly SET_STATUS_SCHEMA = z.object({ issueUpdate: z.object({ success: z.literal(true) }) });
+  private static readonly ISSUE_UPDATE_SCHEMA = z.object({ issueUpdate: z.object({ success: z.literal(true) }) });
 
   private static readonly TEAM_LABELS_SCHEMA = z.object({ issueLabels: z.object({ nodes: z.array(z.object({ id: z.string() })) }) });
 
@@ -208,7 +208,7 @@ export class LinearTracker implements Tracker {
 
   async setStatus(issueId: string, status: IssueStatus): Promise<void> {
     const stateId = await this.stateId(status);
-    await this.client.request(LinearTracker.SET_STATUS_MUTATION, { issueId, stateId }, LinearTracker.SET_STATUS_SCHEMA);
+    await this.client.request(LinearTracker.SET_STATUS_MUTATION, { issueId, stateId }, LinearTracker.ISSUE_UPDATE_SCHEMA);
   }
 
   async addLabel(issueId: string, label: FactoryLabel): Promise<void> {
