@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { RouteTable } from "../../src/routing/route-table.ts";
-import { Router, RoutingDecision } from "../../src/routing/router.ts";
+import { Router, RoutingDecision, type RoleDirectory } from "../../src/routing/router.ts";
+
+const NO_ROLES: RoleDirectory = { owners: [], builder: undefined };
 
 describe("Router.select", () => {
-  const router = new Router(RouteTable.default());
+  const router = new Router(RouteTable.default(), NO_ROLES);
 
   it("selects Triage for the triage schedule", () => {
     assert.deepEqual(router.select({ kind: "schedule", schedule: "triage" }).steps, ["triage"]);
@@ -21,7 +23,7 @@ describe("Router.select", () => {
 
 describe("Router.select step filter", () => {
   it("selects only the Step a dispatch event asks for", () => {
-    const decision = new Router(RouteTable.default()).select({ kind: "dispatch", step: "triage" });
+    const decision = new Router(RouteTable.default(), NO_ROLES).select({ kind: "dispatch", step: "triage" });
 
     assert.deepEqual(decision.steps, ["triage"]);
   });
@@ -29,7 +31,7 @@ describe("Router.select step filter", () => {
   it("never matches a step filter against an event without a Step", () => {
     const stepFilteredTable = RouteTable.parse("- on: schedule\n  step: build\n  when: { step: gate }\n");
 
-    const decision = new Router(stepFilteredTable).select({ kind: "schedule", schedule: "triage" });
+    const decision = new Router(stepFilteredTable, NO_ROLES).select({ kind: "schedule", schedule: "triage" });
 
     assert.deepEqual(decision.steps, []);
   });
@@ -40,7 +42,7 @@ describe("Router.select pr.branch filter", () => {
     "- on: pr.comment\n  step: owner-decision\n  when: { pr.branch: 'factory/*' }\n" +
       "- on: pr.comment\n  step: gate\n  when: { pr.branch: release/1 }\n",
   );
-  const router = new Router(branchFilteredTable);
+  const router = new Router(branchFilteredTable, NO_ROLES);
 
   it("matches every branch under factory/ against the factory/* glob", () => {
     const decision = router.select({ kind: "pr.comment", pullRequest: { branch: "factory/KUD-42" }, actor: "mohasarc" });
@@ -65,14 +67,14 @@ describe("Router.select pr.branch filter", () => {
   it("never matches a pr.branch filter against an event without a PR", () => {
     const filteredMainTable = RouteTable.parse("- on: main.moved\n  step: gate\n  when: { pr.branch: 'factory/*' }\n");
 
-    const decision = new Router(filteredMainTable).select({ kind: "main.moved" });
+    const decision = new Router(filteredMainTable, NO_ROLES).select({ kind: "main.moved" });
 
     assert.deepEqual(decision.steps, []);
   });
 });
 
 describe("Router.select with the default route table for the Gate", () => {
-  const router = new Router(RouteTable.default());
+  const router = new Router(RouteTable.default(), NO_ROLES);
 
   it("selects the Gate when checks complete on a Factory PR", () => {
     const decision = router.select({ kind: "checks.completed", pullRequest: { branch: "factory/KUD-42" }, conclusion: "success" });
@@ -97,7 +99,7 @@ describe("Router.select with overlapping Routes", () => {
       "- on: schedule\n  step: triage\n  when: { schedule: triage }\n- on: schedule\n  step: triage\n  when: {}\n",
     );
 
-    const decision = new Router(overlappingTable).select({ kind: "schedule", schedule: "triage" });
+    const decision = new Router(overlappingTable, NO_ROLES).select({ kind: "schedule", schedule: "triage" });
 
     assert.deepEqual(decision.steps, ["triage"]);
   });

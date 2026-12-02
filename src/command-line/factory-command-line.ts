@@ -5,7 +5,7 @@ import { ProcessRunner } from "../agent-run/process-runner.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
 import { ProjectConfigLoader } from "../project-config/project-config-loader.ts";
 import type { DispatchEvent, StepName } from "../routing/factory-event.ts";
-import { Router } from "../routing/router.ts";
+import { Router, type RoleDirectory } from "../routing/router.ts";
 import { StepRunner } from "../step-run/step-runner.ts";
 
 export interface CommandLineOutput {
@@ -68,13 +68,13 @@ export class FactoryCommandLine {
   }
 
   private printRoute(options: RouteOptions, config: ProjectConfig): void {
-    const decision = new Router(config.routeTable).select({ kind: "schedule", schedule: options.schedule });
+    const decision = new Router(config.routeTable, FactoryCommandLine.roleDirectoryOf(config)).select({ kind: "schedule", schedule: options.schedule });
     this.output.write(`${decision.describe()}\n`);
   }
 
   private async runDispatchedStep(step: StepName, config: ProjectConfig): Promise<void> {
     const event: DispatchEvent = { kind: "dispatch", step };
-    const decision = new Router(config.routeTable).select(event);
+    const decision = new Router(config.routeTable, FactoryCommandLine.roleDirectoryOf(config)).select(event);
     this.output.write(`${decision.describe()}\n`);
     const stepRunner = new StepRunner(new AgentRunner(new ProcessRunner()));
     const context = { event, projectDirectory: process.cwd(), factoryDirectory: FactoryCommandLine.FACTORY_DIRECTORY, environment: process.env, config };
@@ -91,6 +91,10 @@ export class FactoryCommandLine {
     if (result.valid) return result.config;
     const problemLines = result.problems.map((problem) => `config invalid: ${problem}`);
     command.error(problemLines.join("\n"), { exitCode: FactoryCommandLine.CONFIG_INVALID_EXIT_CODE, code: "factory.configInvalid" });
+  }
+
+  private static roleDirectoryOf(config: ProjectConfig): RoleDirectory {
+    return { owners: config.owners, builder: config.identities?.builder };
   }
 
   private static exitCodeOf(outcome: AgentRunOutcome): number {
