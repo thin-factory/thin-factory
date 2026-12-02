@@ -25,7 +25,7 @@ export class TriagePolicy {
     const changes = {
       fieldWrites: TriagePolicy.writesToEmptyFields(issue, proposal.fieldWrites),
       labels: proposal.labels.filter((label) => !TriagePolicy.FACTORY_LABELS.includes(label)),
-      makeReady: proposal.ready,
+      makeReady: proposal.ready && !issue.held,
       suggestions: [...filledFields.map((field) => TriagePolicy.suggestionFor(field, proposal.fieldWrites)), ...ownSuggestion],
     };
     if (proposal.rank === undefined) return changes;
