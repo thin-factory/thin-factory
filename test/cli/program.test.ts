@@ -10,6 +10,7 @@ import { StartedGateFile } from "../../src/cli/started-gate-file.ts";
 import { FactoryProgram } from "../../src/cli/program.ts";
 import { DEFAULT_CAPS } from "../../src/domain/caps.ts";
 import type { Issue } from "../../src/domain/issue.ts";
+import { RunComment } from "../../src/domain/run-comment.ts";
 import { ProcessRunner } from "../../src/process/process-runner.ts";
 import { BuildAgent } from "../../src/steps/build-agent.ts";
 import { BuildStep, type StartedBuild } from "../../src/steps/build-step.ts";
@@ -105,6 +106,19 @@ describe("FactoryProgram", () => {
 
     assert.deepEqual(
       buildCommand?.commands.map((command) => command.name()),
+      ["start", "agent", "finish"],
+    );
+  });
+});
+
+describe("FactoryProgram gate", () => {
+  it("lists the start, agent and finish subcommands of gate", async () => {
+    const { root } = await ProgramScenarios.create([]);
+
+    const gateCommand = FactoryProgram.create(root).commands.find((command) => command.name() === "gate");
+
+    assert.deepEqual(
+      gateCommand?.commands.map((command) => command.name()),
       ["start", "agent", "finish"],
     );
   });
@@ -266,4 +280,73 @@ describe("FactoryProgram gate agent", () => {
     assert.deepEqual(await root.gateHandoff(handoffDirectory).readResult(), { verdict: "pass" });
     assert.deepEqual(output.written, ["Handed off the Reviewability Check of FAC-1: pass\n"]);
   });
+});
+
+describe("FactoryProgram gate finish", () => {
+  const inReviewIssue: Issue = { ...READY_ISSUE, status: "In Review" };
+
+  class GateFinishScenarios {
+    static async create() {
+      const scenario = await ProgramScenarios.create([inReviewIssue]);
+      await StartedGateFile.write(scenario.startedGatePath, STARTED_GATE);
+      const finish = (agentJobResult: string) =>
+        scenario.run(["gate", "finish", "--started-gate", scenario.startedGatePath, "--handoff", scenario.handoffDirectory, "--agent-job-result", agentJobResult]);
+      return { ...scenario, handoff: scenario.root.gateHandoff(scenario.handoffDirectory), finish };
+    }
+  }
+
+  it("passes the Gate on a handed-off pass and prints it", async () => {
+    const { tracker, handoff, output, finish } = await GateFinishScenarios.create();
+    await handoff.write({ verdict: "pass" });
+
+    await finish("success");
+
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "In Review");
+    assert.equal(RunComment.parse(tracker.comments[0]?.body ?? "")?.result, "succeeded");
+    assert.deepEqual(output.written, [`Gate passed FAC-1 on PR #7 at ${HEAD_SHA}\n`]);
+  });
+
+  it("returns the Issue to Ready with the report on a handed-off fail and prints it", async () => {
+    const { tracker, handoff, output, finish } = await GateFinishScenarios.create();
+    await handoff.write({ verdict: "fail", report: "The PR description has no before and after." });
+
+    await finish("success");
+
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "Ready");
+    assert.ok(tracker.comments[0]?.body.includes("The PR description has no before and after."));
+    assert.deepEqual(output.written, ["Gate failed FAC-1 on PR #7; returned it to Ready\n"]);
+  });
+
+  it("records nothing and prints why when the PR's head moved since gate start", async () => {
+    const { tracker, codeHost, handoff, output, finish } = await GateFinishScenarios.create();
+    codeHost.addPullRequest({ ...PULL_REQUEST, headSha: "head-sha-2" });
+    await handoff.write({ verdict: "fail", report: "The PR description has no before and after." });
+
+    await finish("success");
+
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "In Review");
+    assert.deepEqual(tracker.comments, []);
+    assert.deepEqual(output.written, ["Gate of FAC-1 on PR #7 ignored: head-moved\n"]);
+  });
+
+  it("fails the Gate when the agent job succeeded but handed off nothing", async () => {
+    const { tracker, finish } = await GateFinishScenarios.create();
+
+    await finish("success");
+
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "Ready");
+    assert.ok(tracker.comments[0]?.body.includes("handed off no Reviewability result"));
+  });
+
+  for (const agentJobResult of ["failure", "cancelled"]) {
+    it(`fails the Gate without reading the handoff after an agent job ${agentJobResult}`, async () => {
+      const { tracker, handoff, finish } = await GateFinishScenarios.create();
+      await handoff.write({ verdict: "pass" });
+
+      await finish(agentJobResult);
+
+      assert.equal(tracker.issue(READY_ISSUE.id).status, "Ready");
+      assert.ok(tracker.comments[0]?.body.includes(`The Reviewability Check did not complete: agent job ${agentJobResult}`));
+    });
+  }
 });
