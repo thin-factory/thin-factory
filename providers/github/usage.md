@@ -47,6 +47,7 @@ The Gate runs as the Reviewer. `{repository}` is `code_host.repository`, for exa
 Install and Doctor run in the Owner's own Harness, with the Owner's `gh` login, which administers the repository. `{repository}` is `code_host.repository`, and `<default>` the default branch.
 
 - **The Owner's access**: `gh api repos/{repository} --jq .permissions.admin` is `true`.
+- **Who owns the repository, and its plan**: `gh repo view {repository} --json isInOrganization,visibility` says whether an organization owns it and whether it is `PUBLIC` or `PRIVATE`. The organization's plan: `gh api orgs/<owner> --jq .plan.name`, which only the organization's owners can read; `free` means rulesets work only in public repositories.
 - **Secrets**: `gh secret list --app actions --json name --jq '.[].name'` lists the names; GitHub never shows a value. Read the names the Factory workflow uses from `node <factory>/bin/factory workflow github`: every `secrets.<NAME>` in it.
 - **The Factory workflow**: `gh api repos/{repository}/actions/workflows/factory.yml --jq .state` is `active`. Enable it with `gh workflow enable factory.yml`. Its latest runs: `gh run list --workflow factory.yml --limit 10 --json databaseId,event,conclusion,createdAt`, and a failed run's cause with `gh run view <id> --log-failed`.
 - **Who may push and approve**: `gh api repos/{repository}/collaborators/<login>/permission --jq .permission` is `write`, `maintain` or `admin`. GitHub counts an approval only from a user with write access.
