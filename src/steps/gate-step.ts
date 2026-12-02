@@ -13,7 +13,14 @@ export interface StartedGate {
   readonly startedAt: string;
 }
 
+export type GateIgnoredReason =
+  | "owner-pull-request"
+  | "fork-pull-request"
+  | "pull-request-closed"
+  | "checks-pending";
+
 export type GateStartOutcome =
+  | { readonly kind: "ignored"; readonly reason: GateIgnoredReason }
   | { readonly kind: "failed"; readonly issue: Issue; readonly report: string }
   | { readonly kind: "started"; readonly startedGate: StartedGate };
 
@@ -42,9 +49,14 @@ export class GateStep {
   async start(pullRequestNumber: number): Promise<GateStartOutcome> {
     const startedAt = this.environment.now().toISOString();
     const pullRequest = await this.ports.codeHost.readPullRequest(pullRequestNumber);
-    const issue = await this.issueOf(pullRequest);
+    if (pullRequest.fromFork) return GateStep.ignored("fork-pull-request");
+    if (pullRequest.state !== "open") return GateStep.ignored("pull-request-closed");
+    const identifier = FactoryBranch.issueIdentifier(pullRequest.branch);
+    if (identifier === undefined) return GateStep.ignored("owner-pull-request");
+    const issue = await this.issueOf(identifier, pullRequest);
     const { headSha } = pullRequest;
     const checks = await this.readChecks(headSha);
+    if (checks.state === "pending") return GateStep.ignored("checks-pending");
     if (checks.state === "failed") {
       await this.recordFailure(issue, { pullRequestNumber, headSha, report: checks.summary, startedAt });
       return { kind: "failed", issue, report: checks.summary };
@@ -72,9 +84,11 @@ export class GateStep {
     return this.ports.codeHost.readChecks(headSha, ciWorkflow);
   }
 
-  private async issueOf(pullRequest: PullRequest): Promise<Issue> {
-    const identifier = FactoryBranch.issueIdentifier(pullRequest.branch);
-    if (identifier === undefined) throw new Error(`PR #${String(pullRequest.number)} on ${pullRequest.branch} is not on a Factory branch.`);
+  private static ignored(reason: GateIgnoredReason): GateStartOutcome {
+    return { kind: "ignored", reason };
+  }
+
+  private async issueOf(identifier: string, pullRequest: PullRequest): Promise<Issue> {
     const issue = await this.ports.tracker.findIssue(identifier);
     if (issue === undefined) throw new Error(`No Issue ${identifier} in the Tracker for PR #${String(pullRequest.number)} on ${pullRequest.branch}.`);
     return issue;
