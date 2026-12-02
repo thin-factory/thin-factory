@@ -22,6 +22,8 @@ const CONFIG_INVALID_EXIT_CODE = 1;
 
 const CONFIG_WITH_WRONG_TYPE = "caps: { max_building: one }\n";
 
+const CONFIG_WITH_OWNER = "owners: [mohasarc]\n";
+
 interface FactoryExecutableRun {
   readonly workingDirectory: string;
   readonly environment: NodeJS.ProcessEnv;
@@ -62,11 +64,48 @@ describe("bin/factory route", () => {
     assert.equal(outcome.stdout, "event schedule (nightly) → no route\n");
   });
 
-  it("rejects an event it cannot build yet, naming it", async () => {
-    const outcome = await FactoryExecutable.run(["route", "pr.comment", "--schedule", "triage"]);
+  it("prints the Owner Decision for an Owner's comment on a Factory PR", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_OWNER);
+
+    const outcome = await FactoryExecutable.run(["route", "pr.comment", "--branch", "factory/KUD-42", "--actor", "mohasarc"], {
+      workingDirectory: projectDirectory,
+      environment: process.env,
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event pr.comment (pr factory/KUD-42, actor mohasarc) → owner-decision\n");
+  });
+
+  it("prints no route for an Owner's comment on another PR", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_OWNER);
+
+    const outcome = await FactoryExecutable.run(["route", "pr.comment", "--branch", "feature/x", "--actor", "mohasarc"], {
+      workingDirectory: projectDirectory,
+      environment: process.env,
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event pr.comment (pr feature/x, actor mohasarc) → no route\n");
+  });
+
+  it("routes an opened Factory PR to the Gate only when the Project lists no CI workflows", async () => {
+    const withoutContinuousIntegration = await ConfiguredProject.withConfig("ci_workflows: []\n");
+    const withContinuousIntegration = await ConfiguredProject.withConfig("ci_workflows: [CI]\n");
+    const openedArgs = ["route", "pr.opened", "--branch", "factory/KUD-42", "--author", "factory-builder", "--actor", "factory-builder"];
+
+    const withoutOutcome = await FactoryExecutable.run(openedArgs, { workingDirectory: withoutContinuousIntegration, environment: process.env });
+    const withOutcome = await FactoryExecutable.run(openedArgs, { workingDirectory: withContinuousIntegration, environment: process.env });
+
+    assert.match(withoutOutcome.stdout, /→ gate\n$/, withoutOutcome.stderr);
+    assert.match(withOutcome.stdout, /→ no route\n$/, withOutcome.stderr);
+  });
+
+  it("rejects a PR event missing a fact, naming its option", async () => {
+    const outcome = await FactoryExecutable.run(["route", "pr.comment", "--branch", "factory/KUD-42"]);
 
     assert.notEqual(outcome.exitCode, 0);
-    assert.match(outcome.stderr, /pr\.comment/);
+    assert.match(outcome.stderr, /--actor/);
+    assert.equal(outcome.stdout, "");
   });
 
   it("selects from the Project config's routes instead of the default route table", async () => {
