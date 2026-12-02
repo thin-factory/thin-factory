@@ -32,7 +32,7 @@ export interface CheckSummary {
   readonly summary: string;
 }
 
-export type OwnerDecision = { readonly kind: "approve"; readonly headSha: string };
+export type OwnerDecision = { readonly kind: "approve"; readonly headSha: string } | { readonly kind: "reimplement"; readonly note: string };
 
 export interface PullRequestClosing {
   readonly deleteBranch: boolean;

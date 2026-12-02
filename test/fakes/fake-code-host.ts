@@ -20,10 +20,10 @@ export interface PullRequestUpdate extends PullRequestDescription {
   readonly pullRequestNumber: number;
 }
 
-interface Approval {
+interface OwnerDecisionEvent {
   readonly pullRequestNumber: number;
   readonly login: string;
-  readonly headSha: string;
+  readonly decision: OwnerDecision;
 }
 
 export interface PullRequestComment {
@@ -42,7 +42,7 @@ export class FakeCodeHost implements CodeHost {
   readonly pullRequestComments: PullRequestComment[] = [];
   private readonly pullRequests = new Map<number, PullRequest>();
   private readonly checks = new Map<string, CheckSummary>();
-  private readonly approvals: Approval[] = [];
+  private readonly decisionEvents: OwnerDecisionEvent[] = [];
 
   openPullRequest(draft: PullRequestDraft): Promise<PullRequestReference> {
     this.openedPullRequests.push(draft);
@@ -118,13 +118,21 @@ export class FakeCodeHost implements CodeHost {
 
   async approve(pullRequestNumber: number, login: string): Promise<void> {
     const { headSha } = await this.readPullRequest(pullRequestNumber);
-    this.approvals.push({ pullRequestNumber, login, headSha });
+    this.decisionEvents.push({ pullRequestNumber, login, decision: { kind: "approve", headSha } });
+  }
+
+  async requestReimplement(pullRequestNumber: number, login: string, note: string): Promise<void> {
+    await this.readPullRequest(pullRequestNumber);
+    this.decisionEvents.push({ pullRequestNumber, login, decision: { kind: "reimplement", note } });
   }
 
   async readOwnerDecision(pullRequestNumber: number, owners: readonly string[]): Promise<OwnerDecision | undefined> {
     const { headSha } = await this.readPullRequest(pullRequestNumber);
-    const isOwnerApprovalOfHead = (approval: Approval) => approval.pullRequestNumber === pullRequestNumber && approval.headSha === headSha && owners.includes(approval.login);
-    if (!this.approvals.some(isOwnerApprovalOfHead)) return undefined;
-    return { kind: "approve", headSha };
+    const isCurrentOwnerDecision = (event: OwnerDecisionEvent) => {
+      const isOnPullRequestByOwner = event.pullRequestNumber === pullRequestNumber && owners.includes(event.login);
+      const isCurrent = event.decision.kind !== "approve" || event.decision.headSha === headSha;
+      return isOnPullRequestByOwner && isCurrent;
+    };
+    return this.decisionEvents.filter(isCurrentOwnerDecision).at(-1)?.decision;
   }
 }

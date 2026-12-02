@@ -3,12 +3,23 @@ import { GateVerdict } from "../domain/gate-verdict.ts";
 import type { Issue } from "../domain/issue.ts";
 import { RunComment } from "../domain/run-comment.ts";
 import type { RunRecord } from "../domain/run-record.ts";
+import type { PullRequest } from "../ports/code-host.ts";
 import type { StepEnvironment, StepPorts } from "./step.ts";
 
-export type OwnerDecisionStepOutcome = { readonly kind: "no-decision" } | { readonly kind: "waiting-for-gate" } | { readonly kind: "merged"; readonly issue: Issue };
+export type OwnerDecisionStepOutcome =
+  | { readonly kind: "no-decision" }
+  | { readonly kind: "waiting-for-gate" }
+  | { readonly kind: "merged"; readonly issue: Issue }
+  | { readonly kind: "reimplemented"; readonly issue: Issue };
 
 export interface OwnerDecisionEnvironment extends StepEnvironment {
   readonly owners: readonly string[];
+}
+
+interface OwnerReimplement {
+  readonly pullRequest: PullRequest;
+  readonly note: string;
+  readonly startedAt: string;
 }
 
 interface OwnerApproval {
@@ -39,10 +50,28 @@ export class OwnerDecisionStep {
     if (pullRequest.state !== "open") return OwnerDecisionStep.NO_DECISION;
     const decision = await this.ports.codeHost.readOwnerDecision(pullRequestNumber, this.environment.owners);
     if (decision === undefined) return OwnerDecisionStep.NO_DECISION;
+    if (decision.kind === "reimplement") return this.reimplement(issue, { pullRequest, note: decision.note, startedAt });
     const records = await this.ports.tracker.listRunRecords({ issueId: issue.id });
     const approval = { pullRequestNumber, headSha: decision.headSha, startedAt };
     if (!GateVerdict.passedFor(records, decision.headSha)) return this.waitForGate(approval);
     return this.merge(issue, approval);
+  }
+
+  private async reimplement(issue: Issue, reimplement: OwnerReimplement): Promise<OwnerDecisionStepOutcome> {
+    const { pullRequest, note, startedAt } = reimplement;
+    const pullRequestName = `PR #${String(pullRequest.number)}`;
+    await this.ports.codeHost.closePullRequest(pullRequest.number, { deleteBranch: true });
+    await this.ports.tracker.comment(issue.id, OwnerDecisionStep.reimplementNote(pullRequestName, note));
+    await this.ports.tracker.setStatus(issue.id, "Ready");
+    const detail = `The Owner sent ${pullRequestName} back to be reimplemented, so the Factory closed it, deleted its branch, and the Issue is Ready for a fresh Build.`;
+    await this.ports.tracker.comment(issue.id, RunComment.format(this.runRecord(startedAt, pullRequest.headSha), detail));
+    return { kind: "reimplemented", issue };
+  }
+
+  private static reimplementNote(pullRequestName: string, note: string): string {
+    const request = `The Owner sent ${pullRequestName} back to be reimplemented from scratch`;
+    if (note === "") return `${request}, with no note.`;
+    return `${request}:\n\n${note}`;
   }
 
   private async waitForGate(approval: OwnerApproval): Promise<OwnerDecisionStepOutcome> {
