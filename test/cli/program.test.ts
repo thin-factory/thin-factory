@@ -5,12 +5,14 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { BuildHandoff } from "../../src/cli/build-handoff.ts";
 import { StartedBuildFile } from "../../src/cli/started-build-file.ts";
+import { StartedGateFile } from "../../src/cli/started-gate-file.ts";
 import { FactoryProgram } from "../../src/cli/program.ts";
 import { DEFAULT_CAPS } from "../../src/domain/caps.ts";
 import type { Issue } from "../../src/domain/issue.ts";
 import { ProcessRunner } from "../../src/process/process-runner.ts";
 import { BuildAgent } from "../../src/steps/build-agent.ts";
 import { BuildStep, type StartedBuild } from "../../src/steps/build-step.ts";
+import { GateStep } from "../../src/steps/gate-step.ts";
 import { FakeCodeHost } from "../fakes/fake-code-host.ts";
 import { FakeHarness } from "../fakes/fake-harness.ts";
 import { FakeTracker } from "../fakes/fake-tracker.ts";
@@ -32,6 +34,8 @@ const BRANCH = GitRepositories.FACTORY_BRANCH;
 const STARTED_BUILD: StartedBuild = { issue: READY_ISSUE, branch: BRANCH, startedAt: "2026-12-02T09:00:00.000Z" };
 const BRIEF_PATH = "decision-brief.md";
 const DECISION_BRIEF = "## Why\n";
+const HEAD_SHA = "head-sha-1";
+const PULL_REQUEST = { number: 7, url: "https://code-host.test/pull/7", branch: BRANCH, headSha: HEAD_SHA, body: DECISION_BRIEF, state: "open", fromFork: false } as const;
 
 class OutputCapture {
   readonly written: string[] = [];
@@ -47,19 +51,22 @@ class ProgramScenarios {
     await writeFile(path.join(workingDirectory, BRIEF_PATH), DECISION_BRIEF);
     const filesDirectory = await mkdtemp(path.join(tmpdir(), "factory-program-"));
     const startedBuildPath = path.join(filesDirectory, "started-build.json");
+    const startedGatePath = path.join(filesDirectory, "started-gate.json");
     const handoffDirectory = path.join(filesDirectory, "handoff");
     const tracker = new FakeTracker(issues);
     const codeHost = new FakeCodeHost();
+    codeHost.addPullRequest(PULL_REQUEST);
     const buildResult = { kind: "pull-request", branch: BRANCH, title: READY_ISSUE.title, briefPath: BRIEF_PATH };
     const harness = new FakeHarness([{ succeeded: true, output: `\`\`\`json\n${JSON.stringify(buildResult)}\n\`\`\`` }]);
     const root = {
       buildStep: () => Promise.resolve(new BuildStep({ tracker, codeHost }, { now: () => new Date(), caps: DEFAULT_CAPS })),
       buildAgent: () => Promise.resolve(new BuildAgent(harness, { projectDirectory: workingDirectory, checkCommands: [] })),
       buildHandoff: (directory: string) => new BuildHandoff({ directory, projectDirectory: workingDirectory, processRunner: new ProcessRunner() }),
+      gateStep: () => Promise.resolve(new GateStep({ tracker, codeHost }, { now: () => new Date(), caps: DEFAULT_CAPS, ciWorkflow: "CI" })),
     };
     const output = new OutputCapture();
     const run = (args: readonly string[]) => FactoryProgram.create(root).configureOutput(output).parseAsync(args, { from: "user" });
-    return { tracker, codeHost, harness, startedBuildPath, handoffDirectory, root, output, run };
+    return { tracker, codeHost, harness, startedBuildPath, startedGatePath, handoffDirectory, root, output, run };
   }
 }
 
@@ -70,6 +77,12 @@ describe("FactoryProgram", () => {
     const help = FactoryProgram.create(root).helpInformation();
 
     assert.match(help, /^\s+build\b/m);
+  });
+
+  it("lists the gate command in its help", async () => {
+    const { root } = await ProgramScenarios.create([]);
+
+    assert.match(FactoryProgram.create(root).helpInformation(), /^\s+gate\b/m);
   });
 
   it("lists the start, agent and finish subcommands of build", async () => {
@@ -190,4 +203,40 @@ describe("FactoryProgram build finish", () => {
       assert.deepEqual(output.written, ["Returned FAC-1 to Backlog: failed\n"]);
     });
   }
+});
+
+describe("FactoryProgram gate start", () => {
+  const inReviewIssue: Issue = { ...READY_ISSUE, status: "In Review" };
+
+  it("records the started Gate of the PR once its checks passed and prints it", async () => {
+    const { codeHost, startedGatePath, output, run } = await ProgramScenarios.create([inReviewIssue]);
+    codeHost.setChecks(HEAD_SHA, { state: "passed", summary: "All 1 checks passed." });
+
+    await run(["gate", "start", "--pull-request", "7", "--started-gate", startedGatePath]);
+
+    const startedGate = await StartedGateFile.read(startedGatePath);
+    assert.equal(startedGate.issue.identifier, "FAC-1");
+    assert.equal(startedGate.headSha, HEAD_SHA);
+    assert.deepEqual(output.written, [`Started the Gate of FAC-1 on PR #7 at ${HEAD_SHA}\n`]);
+  });
+
+  it("prints why it ignored the PR and records no started Gate", async () => {
+    const { startedGatePath, output, run } = await ProgramScenarios.create([inReviewIssue]);
+
+    await run(["gate", "start", "--pull-request", "7", "--started-gate", startedGatePath]);
+
+    assert.deepEqual(output.written, ["Gate ignored PR #7: checks-pending\n"]);
+    await assert.rejects(access(startedGatePath));
+  });
+
+  it("returns the Issue to Ready on failed checks, prints it and records no started Gate", async () => {
+    const { tracker, codeHost, startedGatePath, output, run } = await ProgramScenarios.create([inReviewIssue]);
+    codeHost.setChecks(HEAD_SHA, { state: "failed", summary: "The Project checks failed." });
+
+    await run(["gate", "start", "--pull-request", "7", "--started-gate", startedGatePath]);
+
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "Ready");
+    assert.deepEqual(output.written, ["Gate failed FAC-1 on its checks; returned it to Ready\n"]);
+    await assert.rejects(access(startedGatePath));
+  });
 });

@@ -16,4 +16,22 @@ describe("bin/factory", () => {
     assert.equal(outcome.exitCode, 0, outcome.stderr);
     assert.match(outcome.stdout, /^\s+build\b/m);
   });
+
+  it("lists the gate command on --help", async () => {
+    const outcome = await new ProcessRunner().run({ command: process.execPath, args: ["bin/factory", "--help"], workingDirectory: PACKAGE_DIRECTORY });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.match(outcome.stdout, /^\s+gate\b/m);
+  });
+
+  it("rejects a gate start PR number that is not a positive integer before reading any config", async () => {
+    const outcome = await new ProcessRunner().run({
+      command: process.execPath,
+      args: ["bin/factory", "gate", "start", "--pull-request", "7abc", "--started-gate", "started-gate.json"],
+      workingDirectory: PACKAGE_DIRECTORY,
+    });
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /--pull-request.*7abc/);
+  });
 });
