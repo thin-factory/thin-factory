@@ -63,6 +63,14 @@ Use your own `gh` login, which must administer `code_host.repository`; when `gh 
 
 Without a secret's value in your environment, its real call can't run. Only the secret's validity may then come from the latest Factory runs: a run that used it and succeeded. The lines that need the value itself, "Builder token", "Reviewer token" and "Only the Reviewer sets statuses", are then `✗ <NAME> not verified → export it in the shell you run Doctor from, then run Doctor again`. A successful run proves a token works, not whose it is or that it can't write statuses.
 
+### Harness
+
+For each Harness `harness` in `.factory/config.yml` selects, as the default or for a Step:
+
+| Check | Probe | When it fails |
+| --- | --- | --- |
+| Harness reachable | On this machine, its command, which `src/agent-run/harness-invocation.ts` maps from the Harness name, is on `PATH` and answers `<command> --version` with exit code 0. A local `factory run` starts that command. On GitHub, its credential secret is present and no latest Factory run failed logging it in | `✗` naming the Harness: install its command line, or log it in, or renew its credential secret |
+
 ## Result
 
 Show the result exactly in this shape, one line per check, and nothing else after it:
