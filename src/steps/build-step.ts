@@ -4,7 +4,7 @@ import type { Issue } from "../domain/issue.ts";
 import { NextIssueSelector } from "../domain/next-issue-selector.ts";
 import { RunComment } from "../domain/run-comment.ts";
 import type { RunRecord, RunResult } from "../domain/run-record.ts";
-import type { PullRequestReference } from "../ports/code-host.ts";
+import type { PullRequest, PullRequestReference } from "../ports/code-host.ts";
 import type { AgentBuildReport } from "./build-agent.ts";
 import type { StepEnvironment, StepPorts } from "./step.ts";
 
@@ -47,12 +47,42 @@ export class BuildStep {
       this.ports.tracker.listIssues("Ready"),
       this.ports.codeHost.listOpenFactoryPullRequests(),
     ]);
-    const issuesWithOpenPullRequest = new Set(openPullRequests.flatMap((pullRequest) => FactoryBranch.issueIdentifier(pullRequest.branch) ?? []));
-    const issue = NextIssueSelector.select(readyIssues, issuesWithOpenPullRequest);
+    const openPullRequestsByIssue = BuildStep.byIssueIdentifier(openPullRequests);
+    const issue = NextIssueSelector.select(readyIssues, new Set(openPullRequestsByIssue.keys()));
     if (issue === undefined) return { kind: "idle", reason: "no-ready-issue" };
+    const startedBuild = await this.startedBuildOf(issue, startedAt, openPullRequestsByIssue.get(issue.identifier));
     await this.ports.tracker.setStatus(issue.id, "Building");
-    return { kind: "started", startedBuild: { issue, branch: FactoryBranch.forIssue(issue.identifier), startedAt: startedAt.toISOString(), from: "ready" } };
+    return { kind: "started", startedBuild };
   }
+
+  private async startedBuildOf(issue: Issue, startedAt: Date, openPullRequest: PullRequest | undefined): Promise<StartedBuild> {
+    const freshBuild = { issue, branch: FactoryBranch.forIssue(issue.identifier), startedAt: startedAt.toISOString(), from: "ready" } as const;
+    if (openPullRequest === undefined) return freshBuild;
+    const pullRequest = { number: openPullRequest.number, url: openPullRequest.url };
+    const gateReport = await this.latestGateReport(issue, pullRequest);
+    return { ...freshBuild, from: "gate", pullRequest, gateReport };
+  }
+
+  private static byIssueIdentifier(pullRequests: readonly PullRequest[]): ReadonlyMap<string, PullRequest> {
+    return new Map(
+      pullRequests.flatMap((pullRequest) => {
+        const identifier = FactoryBranch.issueIdentifier(pullRequest.branch);
+        if (identifier === undefined) return [];
+        return [[identifier, pullRequest] as const];
+      }),
+    );
+  }
+
+  private async latestGateReport(issue: Issue, pullRequest: PullRequestReference): Promise<string> {
+    const runRecords = await this.ports.tracker.listRunRecords({ issueId: issue.id });
+    const latestGateRecord = runRecords
+      .filter((record) => record.step === "gate")
+      .toSorted((left, right) => Date.parse(right.endedAt) - Date.parse(left.endedAt))[0];
+    const openGateFailureReport = latestGateRecord?.result === "failed" ? latestGateRecord.report : undefined;
+    if (openGateFailureReport !== undefined) return openGateFailureReport;
+    return `No open Gate failure is recorded for PR #${String(pullRequest.number)}: the Gate has not failed it since it last passed, if ever. Check that the PR meets the Issue and that its description lets the Owner decide.`;
+  }
+
 
   async finish(startedBuild: StartedBuild, agentReport: AgentBuildReport, branchSource: string): Promise<BuildFinishOutcome> {
     const { issue, startedAt } = startedBuild;
