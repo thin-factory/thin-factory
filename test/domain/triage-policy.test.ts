@@ -82,3 +82,16 @@ describe("TriagePolicy.apply labels", () => {
     assert.deepEqual(changes.labels, ["frontend", "kudos"]);
   });
 });
+
+describe("TriagePolicy.apply Ready", () => {
+  it("never readies a Held Issue, while keeping its rank, labels and writes to empty fields", () => {
+    const heldIssue: Issue = { ...BACKLOG_ISSUE, held: true };
+
+    const changes = TriagePolicy.apply(heldIssue, { ...PROPOSAL, fieldWrites: { priority: "high" }, labels: ["frontend"], rank: 2, ready: true });
+
+    assert.equal(changes.makeReady, false);
+    assert.deepEqual(changes.fieldWrites, { priority: "high" });
+    assert.deepEqual(changes.labels, ["frontend"]);
+    assert.equal(changes.rank, 2);
+  });
+});
