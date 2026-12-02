@@ -48,6 +48,8 @@ export class OwnerDecisionStep {
     const issue = await this.ports.tracker.findIssue(identifier);
     if (issue === undefined) throw new Error(`No Issue ${identifier} in the Tracker for PR #${String(pullRequestNumber)} on ${pullRequest.branch}.`);
     if (issue.status !== "In Review") return OwnerDecisionStep.NO_DECISION;
+    const isEarlierPullRequest = pullRequest.state !== "open" && (await this.hasNewerPullRequest(pullRequest));
+    if (isEarlierPullRequest) return OwnerDecisionStep.NO_DECISION;
     if (pullRequest.state === "merged") return this.recordMerge(issue, pullRequest, startedAt);
     if (pullRequest.state !== "open") return OwnerDecisionStep.NO_DECISION;
     const decision = await this.ports.codeHost.readOwnerDecision(pullRequestNumber, this.environment.owners);
@@ -57,6 +59,11 @@ export class OwnerDecisionStep {
     const approval = { pullRequestNumber, headSha: decision.headSha, startedAt };
     if (!GateVerdict.passedFor(records, decision.headSha)) return this.waitForGate(approval);
     return this.merge(issue, approval);
+  }
+
+  private async hasNewerPullRequest(pullRequest: PullRequest): Promise<boolean> {
+    const branchPullRequests = await this.ports.codeHost.listPullRequestsOn(pullRequest.branch);
+    return branchPullRequests.some((branchPullRequest) => branchPullRequest.number > pullRequest.number);
   }
 
   private async recordMerge(issue: Issue, pullRequest: PullRequest, startedAt: string): Promise<OwnerDecisionStepOutcome> {
