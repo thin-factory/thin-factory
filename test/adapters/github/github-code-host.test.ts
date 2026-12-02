@@ -257,6 +257,35 @@ describe("GitHubCodeHost.pushPullRequestBranch", () => {
   });
 });
 
+describe("GitHubCodeHost.updatePullRequest", () => {
+  it("replaces the PR's title and body", async () => {
+    const updates: unknown[] = [];
+    const fetchUpdate: typeof fetch = (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input.toString());
+      const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+      updates.push({ method: init?.method, path: url.pathname, body });
+      return Promise.resolve(Response.json({ number: PULL_REQUEST_NUMBER, html_url: PULL_REQUEST_URL }));
+    };
+    const codeHost = new GitHubCodeHost({
+      octokit: new Octokit({ request: { fetch: fetchUpdate } }),
+      repository: REPOSITORY,
+      pushUrl: "https://github.com/mohasarc/kudospage.git",
+      token: TOKEN,
+      processRunner: new ProcessRunner(),
+    });
+
+    await codeHost.updatePullRequest(PULL_REQUEST_NUMBER, { title: "Let visitors leave kudos", body: "## Why\n\nWith before and after.\n" });
+
+    assert.deepEqual(updates, [
+      {
+        method: "PATCH",
+        path: `/repos/${REPOSITORY}/pulls/${String(PULL_REQUEST_NUMBER)}`,
+        body: { title: "Let visitors leave kudos", body: "## Why\n\nWith before and after.\n" },
+      },
+    ]);
+  });
+});
+
 describe("GitHubCodeHost.readPullRequest", () => {
   const pullRequestPath = `/repos/${REPOSITORY}/pulls/${String(PULL_REQUEST_NUMBER)}`;
   const sameRepository = { full_name: REPOSITORY };
