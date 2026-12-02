@@ -12,6 +12,7 @@ import {
   type ScheduleEvent,
   type StepName,
 } from "../routing/factory-event.ts";
+import type { PullRequestLookup } from "./github-pull-request-lookup.ts";
 
 export interface GithubNativeEvent {
   readonly name: string;
@@ -68,8 +69,11 @@ export class GithubActionsEntry {
 
   private readonly config: ProjectConfig;
 
-  constructor(config: ProjectConfig) {
+  private readonly pullRequestLookup: PullRequestLookup;
+
+  constructor(config: ProjectConfig, pullRequestLookup: PullRequestLookup) {
     this.config = config;
+    this.pullRequestLookup = pullRequestLookup;
   }
 
   static runOf(environment: NodeJS.ProcessEnv): GithubActionsRunResult {
@@ -103,7 +107,11 @@ export class GithubActionsEntry {
     return `event github ${nativeEvent.name} → no route`;
   }
 
-  toFactoryEvent(nativeEvent: GithubNativeEvent): FactoryEvent | undefined {
+  toFactoryEvent(nativeEvent: GithubNativeEvent): Promise<FactoryEvent | undefined> {
+    return Promise.resolve(this.convertedEventOf(nativeEvent));
+  }
+
+  private convertedEventOf(nativeEvent: GithubNativeEvent): FactoryEvent | undefined {
     switch (nativeEvent.name) {
       case "schedule":
         return this.scheduleEventOf(nativeEvent.payload);
