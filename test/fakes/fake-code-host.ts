@@ -19,6 +19,14 @@ export class FakeCodeHost implements CodeHost {
     return Promise.resolve({ number, url });
   }
 
+  addPullRequest(pullRequest: PullRequest): void {
+    this.pullRequests.set(pullRequest.number, pullRequest);
+  }
+
+  setChecks(headSha: string, checks: CheckSummary): void {
+    this.checks.set(headSha, checks);
+  }
+
   readPullRequest(pullRequestNumber: number): Promise<PullRequest> {
     const pullRequest = this.pullRequests.get(pullRequestNumber);
     if (pullRequest === undefined) return Promise.reject(new Error(`FakeCodeHost has no PR #${String(pullRequestNumber)}`));
