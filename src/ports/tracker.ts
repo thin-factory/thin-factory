@@ -31,4 +31,5 @@ export interface Tracker {
   linkPullRequest(issueId: string, pullRequest: PullRequestReference): Promise<void>;
   listRunRecords(query: RunRecordQuery): Promise<IssueRunRecord[]>;
   ensureStatuses(): Promise<TrackerSetup<IssueStatus>>;
+  ensureLabels(): Promise<TrackerSetup<FactoryLabel>>;
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { FactoryLabel } from "../../domain/factory-label.ts";
+import { FACTORY_LABELS, type FactoryLabel } from "../../domain/factory-label.ts";
 import { ISSUE_STATUSES, type Issue, type IssueBlocker, type IssuePriority, type IssueStatus } from "../../domain/issue.ts";
 import { RunComment } from "../../domain/run-comment.ts";
 import type { IssueRunRecord } from "../../domain/run-record.ts";
@@ -157,6 +157,11 @@ export class LinearTracker implements Tracker {
       issueLabels(filter: { name: { eq: $name }, team: { key: { eq: $teamKey } } }) { nodes { id } }
     }`;
 
+  private static readonly CREATE_LABEL_MUTATION = `
+    mutation FactoryCreateLabel($teamId: String!, $name: String!) {
+      issueLabelCreate(input: { teamId: $teamId, name: $name }) { success }
+    }`;
+
   private static readonly ADD_LABEL_MUTATION = `
     mutation FactoryAddLabel($issueId: String!, $labelId: String!) {
       issueAddLabel(id: $issueId, labelId: $labelId) { success }
@@ -216,6 +221,8 @@ export class LinearTracker implements Tracker {
   private static readonly ISSUE_UPDATE_SCHEMA = z.object({ issueUpdate: z.object({ success: z.literal(true) }) });
 
   private static readonly TEAM_LABELS_SCHEMA = z.object({ issueLabels: z.object({ nodes: z.array(z.object({ id: z.string() })) }) });
+
+  private static readonly CREATE_LABEL_SCHEMA = z.object({ issueLabelCreate: z.object({ success: z.literal(true) }) });
 
   private static readonly ADD_LABEL_SCHEMA = z.object({ issueAddLabel: z.object({ success: z.literal(true) }) });
 
@@ -325,6 +332,17 @@ export class LinearTracker implements Tracker {
       await this.client.request(LinearTracker.CREATE_WORKFLOW_STATE_MUTATION, { input }, LinearTracker.CREATE_WORKFLOW_STATE_SCHEMA);
     }
     return { created: missingStatuses };
+  }
+
+  async ensureLabels(): Promise<TrackerSetup<FactoryLabel>> {
+    const labelIds = await Promise.all(FACTORY_LABELS.map((label) => this.teamLabelId(label)));
+    const missingLabels = FACTORY_LABELS.filter((_label, index) => labelIds[index] === undefined);
+    if (missingLabels.length === 0) return { created: [] };
+    const teamId = await this.teamId();
+    for (const name of missingLabels) {
+      await this.client.request(LinearTracker.CREATE_LABEL_MUTATION, { teamId, name }, LinearTracker.CREATE_LABEL_SCHEMA);
+    }
+    return { created: missingLabels };
   }
 
   private async teamId(): Promise<string> {

@@ -47,6 +47,7 @@ export class FakeTracker implements Tracker {
   readonly comments: RecordedComment[] = [];
   readonly pullRequestLinks: PullRequestLink[] = [];
   missingStatuses: IssueStatus[] = [];
+  missingLabels: FactoryLabel[] = [];
   private readonly issues: Map<string, Issue>;
   private readonly issueComments: CommentOnIssue[] = [];
 
@@ -131,6 +132,12 @@ export class FakeTracker implements Tracker {
   ensureStatuses(): Promise<TrackerSetup<IssueStatus>> {
     const created = this.missingStatuses;
     this.missingStatuses = [];
+    return Promise.resolve({ created });
+  }
+
+  ensureLabels(): Promise<TrackerSetup<FactoryLabel>> {
+    const created = this.missingLabels;
+    this.missingLabels = [];
     return Promise.resolve({ created });
   }
 
