@@ -405,6 +405,21 @@ describe("Main Loop on fakes", () => {
     assert.ok(runComments.at(-1)?.body.includes(REJECT_REASON));
   });
 
+  it("cancels the Issue of a PR the Owner closed without merging, with no reason given", async () => {
+    const issue = MainLoop.readyIssue("FAC-1", 1);
+    const loop = await MainLoop.create([issue]);
+    await loop.build();
+    await loop.passChecksOfHead(1);
+    await loop.gate(1, MainLoop.reviewabilityPass());
+
+    await loop.codeHost.closeAs(1, OWNER);
+    const decision = await loop.ownerDecision(1);
+
+    assert.deepEqual(decision, { kind: "rejected", issue: { ...issue, status: "In Review" } });
+    assert.equal(loop.tracker.issue(issue.id).status, "Canceled");
+    assert.match(loop.tracker.comments.at(-1)?.body ?? "", /No reason given/);
+  });
+
   it("rebuilds a PR the Owner sent back with /reimplement from Ready, with the note in the prompt and the Gate rounds reset", async () => {
     const issue = MainLoop.readyIssue("FAC-1", 1);
     const loop = await MainLoop.create([issue], REIMPLEMENT_TICK_TIMES);
