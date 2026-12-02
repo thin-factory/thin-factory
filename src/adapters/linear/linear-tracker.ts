@@ -19,9 +19,14 @@ interface IssueNode {
   readonly inverseRelations: { readonly nodes: readonly InverseRelationNode[] };
 }
 
+interface LinearState {
+  readonly name: string;
+  readonly type: string;
+}
+
 interface InverseRelationNode {
   readonly type: string;
-  readonly issue: { readonly id: string; readonly state: { readonly name: string } };
+  readonly issue: { readonly id: string; readonly state: LinearState };
 }
 
 interface RunCommentNode {
@@ -75,6 +80,11 @@ export class LinearTracker implements Tracker {
 
   private static readonly UNKNOWN_BLOCKER_STATUS: IssueStatus = "Backlog";
 
+  private static readonly CLOSED_STATUSES_BY_STATE_TYPE: ReadonlyMap<string, IssueStatus> = new Map([
+    ["completed", "Done"],
+    ["canceled", "Canceled"],
+  ]);
+
   private static readonly PRIORITIES_BY_LINEAR_PRIORITY: readonly IssuePriority[] = ["none", "urgent", "high", "medium", "low"];
 
   private static readonly WORKFLOW_STATE_SETUPS: Readonly<Record<IssueStatus, WorkflowStateSetup>> = {
@@ -103,7 +113,7 @@ export class LinearTracker implements Tracker {
     }`;
 
   private static readonly ISSUE_FIELDS =
-    "id identifier title description priority sortOrder labels { nodes { name } } inverseRelations { nodes { type issue { id state { name } } } }";
+    "id identifier title description priority sortOrder labels { nodes { name } } inverseRelations { nodes { type issue { id state { name type } } } }";
 
   private static readonly ISSUES_QUERY = `
     query FactoryIssues($stateId: ID!) {
@@ -194,7 +204,7 @@ export class LinearTracker implements Tracker {
     sortOrder: z.number(),
     labels: z.object({ nodes: z.array(z.object({ name: z.string() })) }),
     inverseRelations: z.object({
-      nodes: z.array(z.object({ type: z.string(), issue: z.object({ id: z.string(), state: z.object({ name: z.string() }) }) })),
+      nodes: z.array(z.object({ type: z.string(), issue: z.object({ id: z.string(), state: z.object({ name: z.string(), type: z.string() }) }) })),
     }),
   });
 
@@ -426,11 +436,13 @@ export class LinearTracker implements Tracker {
   private static blockersOf(inverseRelations: readonly InverseRelationNode[]): IssueBlocker[] {
     return inverseRelations
       .filter((relation) => relation.type === LinearTracker.BLOCKS_RELATION_TYPE)
-      .map((relation) => ({ id: relation.issue.id, status: LinearTracker.blockerStatusOf(relation.issue.state.name) }));
+      .map((relation) => ({ id: relation.issue.id, status: LinearTracker.blockerStatusOf(relation.issue.state) }));
   }
 
-  private static blockerStatusOf(stateName: string): IssueStatus {
-    return ISSUE_STATUSES.find((status) => status === stateName) ?? LinearTracker.UNKNOWN_BLOCKER_STATUS;
+  private static blockerStatusOf(state: LinearState): IssueStatus {
+    const factoryStatus = ISSUE_STATUSES.find((status) => status === state.name);
+    if (factoryStatus !== undefined) return factoryStatus;
+    return LinearTracker.CLOSED_STATUSES_BY_STATE_TYPE.get(state.type) ?? LinearTracker.UNKNOWN_BLOCKER_STATUS;
   }
 
   private static linearPriorityOf(priority: IssuePriority): number {
