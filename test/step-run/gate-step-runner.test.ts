@@ -51,7 +51,7 @@ class StubPullRequestHeadReader extends GithubPullRequestHeadReader {
   override read(pullRequestNumber: number, workflowNames: readonly string[]): Promise<PullRequestHead> {
     this.readPullRequests.push({ pullRequestNumber, workflowNames });
     const unfinishedWorkflows = workflowNames.filter((workflowName) => this.unfinished.includes(workflowName));
-    return Promise.resolve({ sha: CHECKED_HEAD_SHA, branch: "factory/KUD-42", unfinishedWorkflows });
+    return Promise.resolve({ sha: CHECKED_HEAD_SHA, branch: "factory/KUD-42", unfinishedWorkflows, hasGateResultAfterChecks: false });
   }
 }
 
