@@ -12,6 +12,7 @@ import { ProcessRunner } from "../src/process/process-runner.ts";
 import { BuildAgent } from "../src/steps/build-agent.ts";
 import { BuildStep, type BuildFinishOutcome, type BuildStartOutcome } from "../src/steps/build-step.ts";
 import { GateStep, type GateFinishOutcome, type GateStartOutcome } from "../src/steps/gate-step.ts";
+import { MainMovedStep, type MainMovedOutcome } from "../src/steps/main-moved-step.ts";
 import { OwnerDecisionStep, type OwnerDecisionStepOutcome } from "../src/steps/owner-decision-step.ts";
 import { ReviewabilityAgent } from "../src/steps/reviewability-agent.ts";
 import { TriageAgent } from "../src/steps/triage-agent.ts";
@@ -35,6 +36,7 @@ const REJECT_REASON = "Kudos belong in the guestbook instead.";
 const REVIEWABILITY_FAIL_REPORT = "The PR description has no before and after.";
 const CI_FAIL_REPORT = "The CI workflow CI failed.";
 const OWNER = "mohasarc";
+const OWNER_PULL_REQUEST_NUMBER = 100;
 const ACCEPTANCE_CRITERIA = "## Acceptance criteria\n\n- A kudos shows on the page after posting.";
 
 class MainLoop {
@@ -104,6 +106,17 @@ class MainLoop {
   async ownerDecision(pullRequestNumber: number): Promise<OwnerDecisionStepOutcome> {
     const step = new OwnerDecisionStep({ tracker: this.tracker, codeHost: this.codeHost }, { now: this.tick(), caps: DEFAULT_CAPS, owners: [OWNER] });
     return step.run(pullRequestNumber);
+  }
+
+  async mainMoved(): Promise<MainMovedOutcome> {
+    const step = new MainMovedStep({ tracker: this.tracker, codeHost: this.codeHost }, { now: this.tick(), caps: DEFAULT_CAPS });
+    return step.run();
+  }
+
+  async mergeOwnerPullRequest(): Promise<void> {
+    const ownerPullRequest = { number: OWNER_PULL_REQUEST_NUMBER, url: "https://code-host.test/pull/100", branch: "owner/readme", headSha: "owner-head", body: "", state: "open", fromFork: false } as const;
+    this.codeHost.addPullRequest(ownerPullRequest);
+    await this.codeHost.mergePullRequest(ownerPullRequest.number, ownerPullRequest.headSha);
   }
 
   passChecksOf(issue: Issue): void {
@@ -543,5 +556,39 @@ describe("Main Loop on fakes", () => {
     assert.equal(gateOfFreshBuild.kind, "failed");
     assert.equal(loop.tracker.issue(issue.id).status, "Ready");
     assert.deepEqual(loop.tracker.addedLabels, []);
+  });
+
+  it("merges main into a waiting Factory PR when the Owner's own PR merges into main, then gates its new head", async () => {
+    const issue = MainLoop.readyIssue("FAC-1", 1);
+    const loop = await MainLoop.create([issue]);
+    await loop.build();
+    const builtHead = (await loop.codeHost.readPullRequest(1)).headSha;
+
+    await loop.mergeOwnerPullRequest();
+    const mainMoved = await loop.mainMoved();
+    await loop.passChecksOfHead(1);
+    const gateOutcome = await loop.gate(1, MainLoop.reviewabilityPass());
+
+    assert.deepEqual(
+      mainMoved.updated.map((pullRequest) => pullRequest.number),
+      [1],
+    );
+    const updatedHead = (await loop.codeHost.readPullRequest(1)).headSha;
+    assert.notEqual(updatedHead, builtHead);
+    assert.deepEqual(gateOutcome, { kind: "passed", issue: { ...issue, status: "In Review" } });
+    assert.deepEqual(
+      loop.tracker.statusChanges.map((change) => change.status),
+      ["Building", "In Review"],
+    );
+    const runRecords = loop.tracker.comments.flatMap((comment) => RunComment.parse(comment.body) ?? []);
+    assert.deepEqual(
+      runRecords.map((record) => [record.step, record.result]),
+      [
+        ["build", "succeeded"],
+        ["main-moved", "succeeded"],
+        ["gate", "succeeded"],
+      ],
+    );
+    assert.equal(runRecords[2]?.headSha, updatedHead);
   });
 });
