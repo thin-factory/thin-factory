@@ -71,6 +71,26 @@ describe("Router.select pr.branch filter", () => {
   });
 });
 
+describe("Router.select with the default route table for the Gate", () => {
+  const router = new Router(RouteTable.default());
+
+  it("selects the Gate when checks complete on a Factory PR", () => {
+    const decision = router.select({ kind: "checks.completed", pullRequest: { branch: "factory/KUD-42" }, conclusion: "success" });
+
+    assert.deepEqual(decision.steps, ["gate"]);
+  });
+
+  it("selects no Step when checks complete on another PR", () => {
+    const decision = router.select({ kind: "checks.completed", pullRequest: { branch: "feature/x" }, conclusion: "success" });
+
+    assert.deepEqual(decision.steps, []);
+  });
+
+  it("selects the Gate when the default branch moves", () => {
+    assert.deepEqual(router.select({ kind: "main.moved" }).steps, ["gate"]);
+  });
+});
+
 describe("Router.select with overlapping Routes", () => {
   it("selects each Step once when several of its Routes match", () => {
     const overlappingTable = RouteTable.parse(

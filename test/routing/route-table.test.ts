@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { RouteTable } from "../../src/routing/route-table.ts";
 
 describe("RouteTable.default", () => {
-  it("holds the schedule and dispatch rows of the default route table", () => {
+  it("holds every row of the spec §7.4 default route table", () => {
     assert.deepEqual(RouteTable.default().routes, [
       { on: "schedule", step: "triage", when: { schedule: "triage" } },
       { on: "schedule", step: "build", when: { schedule: "build" } },
@@ -11,6 +11,8 @@ describe("RouteTable.default", () => {
       { on: "dispatch", step: "build", when: { step: "build" } },
       { on: "dispatch", step: "gate", when: { step: "gate" } },
       { on: "dispatch", step: "owner-decision", when: { step: "owner-decision" } },
+      { on: "checks.completed", step: "gate", when: { pullRequestBranch: "factory/*" } },
+      { on: "main.moved", step: "gate", when: {} },
     ]);
   });
 });
