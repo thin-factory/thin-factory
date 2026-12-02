@@ -16,3 +16,8 @@
 - on: dispatch
   step: owner-decision
   when: { step: owner-decision }
+- on: checks.completed
+  step: gate
+  when: { pr.branch: "factory/*" }
+- on: main.moved
+  step: gate
