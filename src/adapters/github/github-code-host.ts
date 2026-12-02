@@ -269,9 +269,7 @@ export class GitHubCodeHost implements CodeHost {
 
   private async ownerCloseOf(pullRequestNumber: number, owners: readonly string[]): Promise<OwnerDecision | undefined> {
     const { data } = await this.octokit.rest.issues.get({ ...this.coordinates, issue_number: pullRequestNumber });
-    const closer = data.closed_by?.login;
-    const isClosedByOwner = closer !== undefined && owners.includes(closer);
-    if (!isClosedByOwner) return undefined;
+    if (!GitHubCodeHost.isOwner(data.closed_by?.login, owners)) return undefined;
     return { kind: "reject" };
   }
 
@@ -294,7 +292,7 @@ export class GitHubCodeHost implements CodeHost {
   }
 
   private static ownerCommandOf(comment: ConversationComment, owners: readonly string[]): OwnerCommand[] {
-    const isByOwner = comment.user !== null && owners.includes(comment.user.login);
+    const isByOwner = GitHubCodeHost.isOwner(comment.user?.login, owners);
     const decision = GitHubCodeHost.commandDecisionOf(comment.body ?? "");
     if (!isByOwner || decision === undefined) return [];
     return [{ requestedAt: Date.parse(comment.created_at), decision }];
@@ -315,8 +313,12 @@ export class GitHubCodeHost implements CodeHost {
     return Date.parse(timestamp);
   }
 
+  private static isOwner(login: string | undefined, owners: readonly string[]): boolean {
+    return login !== undefined && owners.includes(login);
+  }
+
   private static isOwnerVerdictOn(review: Review, headSha: string, owners: readonly string[]): boolean {
-    const isByOwner = review.user !== null && owners.includes(review.user.login);
+    const isByOwner = GitHubCodeHost.isOwner(review.user?.login, owners);
     const isOnHead = review.commit_id === headSha;
     const isVerdict = GitHubCodeHost.DECISIVE_REVIEW_STATES.includes(review.state);
     return isByOwner && isOnHead && isVerdict;
