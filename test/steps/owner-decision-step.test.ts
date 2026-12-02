@@ -198,6 +198,17 @@ describe("OwnerDecisionStep.run", () => {
       assert.deepEqual(codeHost.mergedPullRequests, []);
     }
   });
+
+  it("decides nothing on an earlier merged PR of an Issue whose newer PR is open, merged or closed", async () => {
+    for (const newerState of ["open", "merged", "closed"] as const) {
+      const { tracker, codeHost, step } = OwnerDecisionScenarios.create({ ...PULL_REQUEST, state: "merged" });
+      codeHost.addPullRequest({ ...PULL_REQUEST, number: 8, url: "https://code-host.test/pull/8", headSha: "head-sha-3", state: newerState });
+
+      assert.deepEqual(await step.run(PULL_REQUEST.number), { kind: "no-decision" }, `with a newer ${newerState} PR`);
+      assert.deepEqual(tracker.statusChanges, []);
+      assert.deepEqual(tracker.comments, []);
+    }
+  });
 });
 
 describe("OwnerDecisionStep.run on /reimplement", () => {
