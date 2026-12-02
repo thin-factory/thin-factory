@@ -254,3 +254,16 @@ describe("TriageStep.finish dropped proposals", () => {
     assert.equal(tracker.comments.length, 1);
   });
 });
+
+describe("TriageStep.finish failed Triage", () => {
+  it("rejects a failed result with its report and writes nothing", async () => {
+    const { tracker, step } = TriageScenarios.create([BACKLOG_ISSUE]);
+
+    await assert.rejects(step.finish(TriageScenarios.startedTriage([BACKLOG_ISSUE]), { kind: "failed", report: "The Harness did not succeed." }), /The Triage failed, so nothing was written:\n\nThe Harness did not succeed\./);
+    assert.deepEqual(tracker.statusChanges, []);
+    assert.deepEqual(tracker.fieldUpdates, []);
+    assert.deepEqual(tracker.addedLabels, []);
+    assert.deepEqual(tracker.comments, []);
+    assert.deepEqual(tracker.issue(BACKLOG_ISSUE.id), BACKLOG_ISSUE);
+  });
+});
