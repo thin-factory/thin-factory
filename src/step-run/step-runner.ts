@@ -1,5 +1,5 @@
 import type { AgentRunner, AgentRunOutcome } from "../agent-run/agent-runner.ts";
-import { KitPrompt } from "../agent-run/kit-prompt.ts";
+import { KitPrompt, type BuildCall, type KitPromptFacts } from "../agent-run/kit-prompt.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
 import type { FactoryEvent, StepName } from "../routing/factory-event.ts";
 
@@ -20,11 +20,13 @@ export class StepRunner {
     this.agentRunner = agentRunner;
   }
 
-  async run(step: StepName, context: StepRunContext): Promise<AgentRunOutcome> {
+  async run(step: StepName, context: StepRunContext, buildCall?: BuildCall): Promise<AgentRunOutcome> {
+    const runFacts = { event: context.event, statusLines: context.config.statusLines };
+    const facts: KitPromptFacts = buildCall === undefined ? runFacts : { ...runFacts, buildCall };
     const prompt = await KitPrompt.compose(
       step,
       { factoryDirectory: context.factoryDirectory, projectDirectory: context.projectDirectory, trackerProvider: StepRunner.TRACKER_PROVIDER },
-      { event: context.event, statusLines: context.config.statusLines },
+      facts,
     );
     return this.agentRunner.run({
       selection: context.config.harness.harnessFor(step),
