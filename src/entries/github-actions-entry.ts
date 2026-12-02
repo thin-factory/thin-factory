@@ -71,7 +71,8 @@ export class GithubActionsEntry {
   private static readonly PULL_REQUEST_REVIEW_PAYLOAD_SCHEMA = z.object({
     action: z.literal("submitted"),
     review: z.object({ state: z.string() }),
-    pull_request: z.object({ head: z.object({ ref: z.string() }) }),
+    pull_request: z.object({ head: GithubActionsEntry.PULL_REQUEST_HEAD_SCHEMA }),
+    repository: GithubActionsEntry.REPOSITORY_SCHEMA,
     sender: GithubActionsEntry.SENDER_SCHEMA,
   });
 
@@ -220,7 +221,8 @@ export class GithubActionsEntry {
   private static pullRequestReviewEventOf(payload: unknown): PullRequestReviewEvent | undefined {
     const parsed = GithubActionsEntry.PULL_REQUEST_REVIEW_PAYLOAD_SCHEMA.safeParse(payload);
     if (!parsed.success) return undefined;
-    const { review, pull_request: pullRequest, sender } = parsed.data;
+    const { review, pull_request: pullRequest, repository, sender } = parsed.data;
+    if (!GithubActionsEntry.isFromRepository(pullRequest.head.repo?.full_name, repository.full_name)) return undefined;
     return { kind: "pr.review", pullRequest: { branch: pullRequest.head.ref }, actor: sender.login, state: review.state };
   }
 }
