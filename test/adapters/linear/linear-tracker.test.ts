@@ -338,6 +338,44 @@ describe("LinearTracker.addLabel", () => {
   });
 });
 
+describe("LinearTracker.addLabels", () => {
+  it("adds each of the team's labels with the given names to the Issue", async () => {
+    const linear = new ScriptedLinear([
+      { issueLabels: { nodes: [{ id: "label-frontend" }] } },
+      { issueLabels: { nodes: [{ id: "label-kudos" }] } },
+      { issueAddLabel: { success: true } },
+      { issueAddLabel: { success: true } },
+    ]);
+
+    const missingLabels = await linear.tracker().addLabels("id-FAC-1", ["frontend", "kudos"]);
+
+    assert.deepEqual(missingLabels, []);
+    assert.deepEqual(
+      linear.requests.map((request) => request.variables),
+      [
+        { teamKey: TEAM_KEY, name: "frontend" },
+        { teamKey: TEAM_KEY, name: "kudos" },
+        { issueId: "id-FAC-1", labelId: "label-frontend" },
+        { issueId: "id-FAC-1", labelId: "label-kudos" },
+      ],
+    );
+  });
+
+  it("adds the labels the team has and returns the names of those it lacks, creating none", async () => {
+    const linear = new ScriptedLinear([
+      { issueLabels: { nodes: [] } },
+      { issueLabels: { nodes: [{ id: "label-frontend" }] } },
+      { issueAddLabel: { success: true } },
+    ]);
+
+    const missingLabels = await linear.tracker().addLabels("id-FAC-1", ["invented", "frontend"]);
+
+    assert.deepEqual(missingLabels, ["invented"]);
+    assert.equal(linear.requests.length, 3);
+    assert.deepEqual(linear.request(2).variables, { issueId: "id-FAC-1", labelId: "label-frontend" });
+  });
+});
+
 describe("LinearTracker.linkPullRequest", () => {
   it("attaches the PR to the Issue", async () => {
     const linear = new ScriptedLinear([{ attachmentCreate: { success: true } }]);
