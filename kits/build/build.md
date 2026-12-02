@@ -18,7 +18,7 @@ Then write one Status Line, `Factory · Build started` (`kits/shared/status-line
 | --- | --- | --- |
 | none | **fresh** | a new branch from the latest default branch |
 | open | **fix**: the Gate failed it, or the Owner asked for changes | the existing branch, checked out from GitHub |
-| closed without merging, with an Owner note asking to redo | **reimplement** | a new branch from the latest default branch, never the old PR's commits |
+| none open, one or more closed without merging | **reimplement**: the Owner asked for a redo, or moved the Issue back to Ready after the Gate gave up or after a reject. Address every Owner note on the Issue | a new branch from the latest default branch, never the old PR's commits |
 
 For a fresh or reimplement Build, when `factory/<identifier>` still exists on GitHub and no open PR uses it, delete it first with `git push origin --delete factory/<identifier>`. Never force-push over it.
 
