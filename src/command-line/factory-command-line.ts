@@ -5,7 +5,6 @@ import { ProcessRunner } from "../agent-run/process-runner.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
 import { ProjectConfigLoader } from "../project-config/project-config-loader.ts";
 import type { DispatchEvent, StepName } from "../routing/factory-event.ts";
-import { RouteTable } from "../routing/route-table.ts";
 import { Router } from "../routing/router.ts";
 import { StepRunner } from "../step-run/step-runner.ts";
 
@@ -56,8 +55,7 @@ export class FactoryCommandLine {
       .addArgument(new Argument("<event>", "Factory Event kind").choices(FactoryCommandLine.ROUTABLE_EVENT_KINDS))
       .requiredOption("--schedule <name>", "the schedule that fired")
       .action(async (_eventKind: string, options: RouteOptions, command: Command) => {
-        await FactoryCommandLine.projectConfig(command);
-        this.printRoute(options);
+        this.printRoute(options, await FactoryCommandLine.projectConfig(command));
       });
     program
       .command("run")
@@ -69,14 +67,14 @@ export class FactoryCommandLine {
     return program;
   }
 
-  private printRoute(options: RouteOptions): void {
-    const decision = new Router(RouteTable.default()).select({ kind: "schedule", schedule: options.schedule });
+  private printRoute(options: RouteOptions, config: ProjectConfig): void {
+    const decision = new Router(config.routeTable).select({ kind: "schedule", schedule: options.schedule });
     this.output.write(`${decision.describe()}\n`);
   }
 
   private async runDispatchedStep(step: StepName, config: ProjectConfig): Promise<void> {
     const event: DispatchEvent = { kind: "dispatch", step };
-    const decision = new Router(RouteTable.default()).select(event);
+    const decision = new Router(config.routeTable).select(event);
     this.output.write(`${decision.describe()}\n`);
     const stepRunner = new StepRunner(new AgentRunner(new ProcessRunner()));
     const context = { event, projectDirectory: process.cwd(), factoryDirectory: FactoryCommandLine.FACTORY_DIRECTORY, environment: process.env, config };
