@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -134,6 +134,59 @@ describe("bin/factory route", () => {
 
     assert.notEqual(outcome.exitCode, 0);
     assert.match(outcome.stderr, /--schedule/);
+  });
+});
+
+class GithubActionsRun {
+  static readonly SCHEDULE_EVENT_PATH = fileURLToPath(new URL("../fixtures/github-events/schedule.json", import.meta.url));
+
+  static async outputFile(): Promise<string> {
+    const outputFile = path.join(await mkdtemp(path.join(tmpdir(), "factory-github-output-")), "output");
+    await writeFile(outputFile, "");
+    return outputFile;
+  }
+}
+
+describe("bin/factory entry github", () => {
+  it("logs the decision for a schedule and writes the Steps it selects to GITHUB_OUTPUT", async () => {
+    const projectDirectory = await ConfiguredProject.withoutConfig();
+    const outputFile = await GithubActionsRun.outputFile();
+
+    const outcome = await FactoryExecutable.run(["entry", "github"], {
+      workingDirectory: projectDirectory,
+      environment: { ...process.env, GITHUB_EVENT_NAME: "schedule", GITHUB_EVENT_PATH: GithubActionsRun.SCHEDULE_EVENT_PATH, GITHUB_OUTPUT: outputFile },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event schedule (triage) → triage\n");
+    assert.equal(await readFile(outputFile, "utf8"), 'steps=["triage"]\n');
+  });
+
+  it("logs no route for a native event it doesn't convert and writes an empty Step list", async () => {
+    const projectDirectory = await ConfiguredProject.withoutConfig();
+    const outputFile = await GithubActionsRun.outputFile();
+
+    const outcome = await FactoryExecutable.run(["entry", "github"], {
+      workingDirectory: projectDirectory,
+      environment: { ...process.env, GITHUB_EVENT_NAME: "release", GITHUB_EVENT_PATH: GithubActionsRun.SCHEDULE_EVENT_PATH, GITHUB_OUTPUT: outputFile },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event github release → no route\n");
+    assert.equal(await readFile(outputFile, "utf8"), "steps=[]\n");
+  });
+
+  it("refuses to run outside GitHub Actions, naming the variable it lacks", async () => {
+    const projectDirectory = await ConfiguredProject.withoutConfig();
+
+    const outcome = await FactoryExecutable.run(["entry", "github"], {
+      workingDirectory: projectDirectory,
+      environment: { GITHUB_EVENT_NAME: "schedule", GITHUB_EVENT_PATH: GithubActionsRun.SCHEDULE_EVENT_PATH },
+    });
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /GITHUB_OUTPUT/);
+    assert.equal(outcome.stdout, "");
   });
 });
 
