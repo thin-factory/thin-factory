@@ -1,17 +1,22 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const TEMPLATE_URL = new URL("../../templates/workflows/factory-build.yml", import.meta.url);
-
 export class WorkflowTemplate {
   private static readonly JOB_HEADER = /^ {2}([a-z-]+):$/;
+  private static readonly TEMPLATES_DIRECTORY = new URL("../../templates/workflows/", import.meta.url);
 
-  static async text(): Promise<string> {
-    return readFile(TEMPLATE_URL, "utf8");
+  private readonly templateUrl: URL;
+
+  constructor(fileName: string) {
+    this.templateUrl = new URL(fileName, WorkflowTemplate.TEMPLATES_DIRECTORY);
   }
 
-  static async jobs(): Promise<Map<string, string>> {
-    const template = await WorkflowTemplate.text();
+  async text(): Promise<string> {
+    return readFile(this.templateUrl, "utf8");
+  }
+
+  async jobs(): Promise<Map<string, string>> {
+    const template = await this.text();
     const jobsSection = template.slice(template.indexOf("\njobs:\n"));
     const jobs = new Map<string, string>();
     let currentJob: string | undefined;
@@ -23,8 +28,8 @@ export class WorkflowTemplate {
     return jobs;
   }
 
-  static async job(name: string): Promise<string> {
-    const job = (await WorkflowTemplate.jobs()).get(name);
+  async job(name: string): Promise<string> {
+    const job = (await this.jobs()).get(name);
     assert.ok(job, `The template has no ${name} job`);
     return job;
   }
