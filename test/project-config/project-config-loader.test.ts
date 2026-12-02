@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ProjectConfigLoader } from "../../src/project-config/project-config-loader.ts";
+import { RouteTable } from "../../src/routing/route-table.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
 
 describe("ProjectConfigLoader.load", () => {
@@ -84,5 +85,19 @@ describe("ProjectConfigLoader.load", () => {
     const config = await ConfiguredProject.validConfigOf(await ConfiguredProject.withConfig("# caps: { max_building: 2 }\n"));
 
     assert.deepEqual(config.caps, { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3 });
+  });
+
+  it("routes by the default route table when the config has no routes", async () => {
+    const config = await ConfiguredProject.validConfigOf(await ConfiguredProject.withoutConfig());
+
+    assert.deepEqual(config.routeTable.routes, RouteTable.default().routes);
+  });
+
+  it("routes by the config's routes alone when it has them", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig("routes:\n  - on: schedule\n    step: build\n    when: { schedule: nightly }\n");
+
+    const config = await ConfiguredProject.validConfigOf(projectDirectory);
+
+    assert.deepEqual(config.routeTable.routes, [{ on: "schedule", step: "build", when: { schedule: "nightly" } }]);
   });
 });
