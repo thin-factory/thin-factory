@@ -7,7 +7,7 @@ import { LocalEntry, type LocalEventOptions } from "../entries/local-entry.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
 import { ProjectConfigLoader } from "../project-config/project-config-loader.ts";
 import { FACTORY_EVENT_KINDS, STEP_NAMES, type DispatchEvent, type FactoryEvent, type FactoryEventKind, type StepName } from "../routing/factory-event.ts";
-import { Router, type RoleDirectory } from "../routing/router.ts";
+import { Router, type RoleDirectory, type RoutingDecision } from "../routing/router.ts";
 import { StepRunner } from "../step-run/step-runner.ts";
 
 export interface CommandLineOutput {
@@ -87,16 +87,20 @@ export class FactoryCommandLine {
   }
 
   private async routeGithubEvent(run: GithubActionsRun, config: ProjectConfig): Promise<void> {
+    const decision = await this.decideGithubEvent(run, config);
+    await GithubActionsEntry.writeSelectedSteps(run, decision?.steps ?? []);
+  }
+
+  private async decideGithubEvent(run: GithubActionsRun, config: ProjectConfig): Promise<RoutingDecision | undefined> {
     const nativeEvent = await GithubActionsEntry.readNativeEvent(run);
     const event = new GithubActionsEntry(config).toFactoryEvent(nativeEvent);
     if (event === undefined) {
       this.output.write(`${GithubActionsEntry.describeUnconverted(nativeEvent)}\n`);
-      await GithubActionsEntry.writeSelectedSteps(run, []);
-      return;
+      return undefined;
     }
     const decision = FactoryCommandLine.routerOf(config).select(event);
     this.output.write(`${decision.describe()}\n`);
-    await GithubActionsEntry.writeSelectedSteps(run, decision.steps);
+    return decision;
   }
 
   private printRoute(event: FactoryEvent, config: ProjectConfig): void {
