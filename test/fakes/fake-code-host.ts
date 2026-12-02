@@ -1,3 +1,4 @@
+import { FactoryBranch } from "../../src/domain/factory-branch.ts";
 import type { CheckSummary, CodeHost, PullRequest, PullRequestDraft, PullRequestReference } from "../../src/ports/code-host.ts";
 
 export interface CheckRead {
@@ -31,6 +32,13 @@ export class FakeCodeHost implements CodeHost {
     const pullRequest = this.pullRequests.get(pullRequestNumber);
     if (pullRequest === undefined) return Promise.reject(new Error(`FakeCodeHost has no PR #${String(pullRequestNumber)}`));
     return Promise.resolve(pullRequest);
+  }
+
+  listOpenFactoryPullRequests(): Promise<PullRequest[]> {
+    const pullRequests = [...this.pullRequests.values()];
+    return Promise.resolve(
+      pullRequests.filter((pullRequest) => pullRequest.state === "open" && !pullRequest.fromFork && FactoryBranch.issueIdentifier(pullRequest.branch) !== undefined),
+    );
   }
 
   readChecks(headSha: string, ciWorkflow: string): Promise<CheckSummary> {

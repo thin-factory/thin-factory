@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { devNull, tmpdir } from "node:os";
 import path from "node:path";
 import type { Octokit } from "@octokit/rest";
+import { FactoryBranch } from "../../domain/factory-branch.ts";
 import type { CheckSummary, CodeHost, PullRequest, PullRequestDraft, PullRequestReference, PullRequestState } from "../../ports/code-host.ts";
 import type { ProcessRunner } from "../../process/process-runner.ts";
 
@@ -84,6 +85,17 @@ export class GitHubCodeHost implements CodeHost {
   async readPullRequest(pullRequestNumber: number): Promise<PullRequest> {
     const { data } = await this.octokit.rest.pulls.get({ ...this.coordinates, pull_number: pullRequestNumber });
     return GitHubCodeHost.pullRequestOf(data, data.merged);
+  }
+
+  async listOpenFactoryPullRequests(): Promise<PullRequest[]> {
+    const listedPullRequests = await this.octokit.paginate(this.octokit.rest.pulls.list, {
+      ...this.coordinates,
+      state: GitHubCodeHost.OPEN_STATE,
+      per_page: GitHubCodeHost.PAGE_SIZE,
+    });
+    return listedPullRequests
+      .map((listedPullRequest) => GitHubCodeHost.pullRequestOf(listedPullRequest, listedPullRequest.merged_at !== null))
+      .filter((pullRequest) => !pullRequest.fromFork && FactoryBranch.issueIdentifier(pullRequest.branch) !== undefined);
   }
 
   private static pullRequestOf(data: PullRequestData, merged: boolean): PullRequest {

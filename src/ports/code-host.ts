@@ -30,5 +30,6 @@ export interface CheckSummary {
 export interface CodeHost {
   openPullRequest(draft: PullRequestDraft): Promise<PullRequestReference>;
   readPullRequest(pullRequestNumber: number): Promise<PullRequest>;
+  listOpenFactoryPullRequests(): Promise<PullRequest[]>;
   readChecks(headSha: string, ciWorkflow: string): Promise<CheckSummary>;
 }
