@@ -16,6 +16,8 @@ class KitReferences {
 
   private static readonly SCANNED_DIRECTORIES = ["kits", "providers", "templates", "skills"];
 
+  private static readonly SCANNED_FILES = ["README.md"];
+
   private static readonly PROJECT_PATHS = [/^AGENTS\.md$/, /^\.factory\//, /^\.github\//];
 
   private static readonly VENDORED_DIRECTORIES = ["kits/build/work-to-prs/"];
@@ -35,9 +37,11 @@ class KitReferences {
       (directory) => existsSync(directory),
     );
     const filesPerDirectory = await Promise.all(scannedDirectories.map((directory) => readdir(directory, { recursive: true })));
-    return scannedDirectories.flatMap((directory, index) =>
+    const directoryFiles = scannedDirectories.flatMap((directory, index) =>
       (filesPerDirectory[index] ?? []).filter((file) => file.endsWith(".md")).map((file) => path.join(directory, file)),
     );
+    const scannedFiles = KitReferences.SCANNED_FILES.map((file) => path.join(KitReferences.FACTORY_DIRECTORY, file)).filter((file) => existsSync(file));
+    return [...directoryFiles, ...scannedFiles];
   }
 
   static async unresolved(markdownFiles: readonly string[]): Promise<KitReference[]> {
@@ -101,7 +105,7 @@ class HarnessNeutrality {
 }
 
 describe("Kit references", () => {
-  it("resolve every Factory path a Kit, Provider doc, template or skill names", async () => {
+  it("resolve every Factory path a Kit, Provider doc, template, skill or the README names", async () => {
     const markdownFiles = await KitReferences.markdownFiles();
 
     const unresolved = await KitReferences.unresolved(markdownFiles);
