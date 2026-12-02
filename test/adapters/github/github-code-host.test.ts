@@ -734,6 +734,36 @@ describe("GitHubCodeHost.readOwnerDecision", () => {
     assert.equal(await gitHub.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), undefined);
   });
 
+  it("reads an Owner's /reject comment as reject, with the rest of the comment as its reason", async () => {
+    const gitHub = codeHostWithReviews([], [comment("mohasarc", "/reject Kudos belong in the guestbook.\n")]);
+
+    assert.deepEqual(await gitHub.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), { kind: "reject", reason: "Kudos belong in the guestbook." });
+  });
+
+  it("reads a bare /reject as reject without a reason", async () => {
+    const gitHub = codeHostWithReviews([], [comment("mohasarc", "/reject")]);
+
+    assert.deepEqual(await gitHub.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), { kind: "reject" });
+  });
+
+  it("ignores /reject comments by others than the Owners and words that only start like the command", async () => {
+    const gitHub = codeHostWithReviews([], [comment("someone-else", "/reject No."), comment("mohasarc", "/rejected is not a command")]);
+
+    assert.equal(await gitHub.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), undefined);
+  });
+
+  it("follows the Owner's latest command across /reimplement and /reject comments and approvals", async () => {
+    const approval = review("mohasarc", "APPROVED", headSha, "2026-12-02T10:00:00Z");
+    const reimplement = comment("mohasarc", "/reimplement Start over.", "2026-12-02T11:00:00Z");
+    const reject = comment("mohasarc", "/reject Not needed.", "2026-12-02T12:00:00Z");
+
+    const rejectedLast = codeHostWithReviews([approval], [reimplement, reject]);
+    const approvedLast = codeHostWithReviews([review("mohasarc", "APPROVED", headSha, "2026-12-02T13:00:00Z")], [reimplement, reject]);
+
+    assert.deepEqual(await rejectedLast.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), { kind: "reject", reason: "Not needed." });
+    assert.deepEqual(await approvedLast.codeHost().readOwnerDecision(PULL_REQUEST_NUMBER, owners), { kind: "approve", headSha });
+  });
+
   it("follows the Owner's latest decision across approvals of the head and /reimplement comments", async () => {
     const approval = review("mohasarc", "APPROVED", headSha, "2026-12-02T10:00:00Z");
     const earlierReimplement = comment("mohasarc", "/reimplement Start over.", "2026-12-02T09:00:00Z");
