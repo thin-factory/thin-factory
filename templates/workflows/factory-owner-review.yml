@@ -1,0 +1,18 @@
+# Relays each submitted PR review to factory-owner-decision.yml, which follows this workflow by its name.
+# A review event runs on the PR's merge ref, which the default-branch "factory" Environment rejects,
+# so this workflow holds no secret, no permission and no Factory code: it only completes.
+name: Factory Owner Review
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions: {}
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Relay the review to the Owner Decision
+        run: echo "Review relayed to the Factory Owner Decision workflow."
