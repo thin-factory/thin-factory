@@ -51,6 +51,19 @@ describe("StartedBuildFile", () => {
     assert.deepEqual(await StartedBuildFile.read(startedBuildPath), FIX_BUILD);
   });
 
+  it("reads back the Issue comments of the started Build it wrote, in order", async () => {
+    const startedBuildPath = await StartedBuildPaths.create();
+    const issueComments = [
+      { body: "Kudos are public.", createdAt: "2026-12-01T08:00:00.000Z" },
+      { body: "The Owner sent PR #7 back to be reimplemented:\n\nKeep the kudos short.", createdAt: "2026-12-02T08:00:00.000Z" },
+    ];
+    const startedBuild: StartedBuild = { ...STARTED_BUILD, issueComments };
+
+    await StartedBuildFile.write(startedBuildPath, startedBuild);
+
+    assert.deepEqual(await StartedBuildFile.read(startedBuildPath), startedBuild);
+  });
+
   it("rejects a fix Build without a Gate report or a PR", async () => {
     const withoutGateReport = { ...STARTED_BUILD, from: "gate", pullRequest: FIX_PULL_REQUEST };
     const withEmptyGateReport = { ...withoutGateReport, gateReport: "" };
