@@ -36,6 +36,7 @@ interface GeneratedWorkflow {
   readonly on: {
     readonly schedule: readonly { readonly cron: string }[];
     readonly workflow_dispatch: { readonly inputs: { readonly step: WorkflowDispatchInput; readonly issue: WorkflowDispatchInput } };
+    readonly workflow_run?: { readonly workflows: readonly string[]; readonly types: readonly string[] };
   };
 }
 
@@ -66,6 +67,20 @@ describe("GithubWorkflowGenerator.generate triggers", () => {
     assert.equal(inputs.step.required, true);
     assert.equal(inputs.issue.type, "string");
     assert.equal(inputs.issue.required, false);
+  });
+});
+
+describe("GithubWorkflowGenerator.generate CI trigger", () => {
+  it("fires when one of the Project's CI workflows completes", async () => {
+    const workflow = await GeneratedWorkflowOf.config(`${PINNED_CONFIG}ci_workflows: [CI, E2E]\n`);
+
+    assert.deepEqual(workflow.on.workflow_run, { workflows: ["CI", "E2E"], types: ["completed"] });
+  });
+
+  it("subscribes to no CI run when the Project lists no CI workflows", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    assert.equal("workflow_run" in workflow.on, false);
   });
 });
 
