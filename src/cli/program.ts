@@ -86,7 +86,7 @@ export class FactoryProgram {
       });
     gate
       .command("finish")
-      .description("Record the Gate's verdict from the handed-off result, returning the Issue to Ready on a fail. Needs the Provider secrets.")
+      .description("Record the Gate's verdict from the handed-off result, returning the Issue to Ready on a fail, or to the Owner on the last round. Needs the Provider secrets.")
       .requiredOption(FactoryProgram.STARTED_GATE_OPTION, "started Gate recorded by gate start")
       .requiredOption(FactoryProgram.HANDOFF_OPTION, "directory written by gate agent")
       .addOption(FactoryProgram.agentJobResultOption())
@@ -107,6 +107,7 @@ export class FactoryProgram {
     const pullRequest = `PR #${String(startedGate.pullRequestNumber)}`;
     if (outcome.kind === "ignored") return `Gate of ${startedGate.issue.identifier} on ${pullRequest} ignored: ${outcome.reason}`;
     if (outcome.kind === "failed") return `Gate failed ${outcome.issue.identifier} on ${pullRequest}; returned it to Ready`;
+    if (outcome.kind === "escalated") return `Gate failed ${outcome.issue.identifier} on ${pullRequest} for the last round; closed the PR and returned the Issue to Backlog for the Owner`;
     return `Gate passed ${outcome.issue.identifier} on ${pullRequest} at ${startedGate.headSha}`;
   }
 
@@ -122,6 +123,7 @@ export class FactoryProgram {
   private static describeGateStart(pullRequestNumber: number, outcome: GateStartOutcome): string {
     if (outcome.kind === "ignored") return `Gate ignored PR #${String(pullRequestNumber)}: ${outcome.reason}`;
     if (outcome.kind === "failed") return `Gate failed ${outcome.issue.identifier} on its checks; returned it to Ready`;
+    if (outcome.kind === "escalated") return `Gate failed ${outcome.issue.identifier} on its checks for the last round; closed PR #${String(pullRequestNumber)} and returned the Issue to Backlog for the Owner`;
     const { issue, headSha } = outcome.startedGate;
     return `Started the Gate of ${issue.identifier} on PR #${String(pullRequestNumber)} at ${headSha}`;
   }

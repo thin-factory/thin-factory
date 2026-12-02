@@ -1,4 +1,5 @@
 import { FactoryBranch } from "../domain/factory-branch.ts";
+import { GateRounds } from "../domain/gate-rounds.ts";
 import type { Issue } from "../domain/issue.ts";
 import { RunComment } from "../domain/run-comment.ts";
 import type { RunRecord, RunResult } from "../domain/run-record.ts";
@@ -18,15 +19,19 @@ export type GateStaleReason = "pull-request-closed" | "head-moved" | "issue-not-
 
 export type GateIgnoredReason = "owner-pull-request" | "fork-pull-request" | "checks-pending" | Exclude<GateStaleReason, "head-moved">;
 
+type GateFailureOutcome =
+  | { readonly kind: "failed"; readonly issue: Issue; readonly report: string }
+  | { readonly kind: "escalated"; readonly issue: Issue; readonly report: string };
+
 export type GateStartOutcome =
   | { readonly kind: "ignored"; readonly reason: GateIgnoredReason }
-  | { readonly kind: "failed"; readonly issue: Issue; readonly report: string }
+  | GateFailureOutcome
   | { readonly kind: "started"; readonly startedGate: StartedGate };
 
 export type GateFinishOutcome =
   | { readonly kind: "ignored"; readonly reason: GateStaleReason }
   | { readonly kind: "passed"; readonly issue: Issue }
-  | { readonly kind: "failed"; readonly issue: Issue; readonly report: string };
+  | GateFailureOutcome;
 
 export interface GateEnvironment extends StepEnvironment {
   readonly ciWorkflow?: string;
@@ -41,6 +46,8 @@ interface GateFailure {
 
 export class GateStep {
   private static readonly NO_CI_CHECKS: CheckSummary = { state: "passed", summary: "The Project has no CI workflow." };
+
+  private static readonly MISSING_ROUND_REPORT = "No report was recorded.";
 
   private readonly ports: StepPorts;
   private readonly environment: GateEnvironment;
@@ -62,10 +69,7 @@ export class GateStep {
     const { headSha } = pullRequest;
     const checks = await this.readChecks(headSha);
     if (checks.state === "pending") return GateStep.ignored("checks-pending");
-    if (checks.state === "failed") {
-      await this.recordFailure(issue, { pullRequestNumber, headSha, report: checks.summary, startedAt });
-      return { kind: "failed", issue, report: checks.summary };
-    }
+    if (checks.state === "failed") return this.recordFailure(issue, { pullRequestNumber, headSha, report: checks.summary, startedAt });
     return { kind: "started", startedGate: { issue, pullRequestNumber, headSha, pullRequestBody: pullRequest.body, startedAt } };
   }
 
@@ -73,10 +77,7 @@ export class GateStep {
     const { issue, pullRequestNumber, headSha, startedAt } = startedGate;
     const staleReason = await this.staleReason(startedGate);
     if (staleReason !== undefined) return { kind: "ignored", reason: staleReason };
-    if (result.verdict === "fail") {
-      await this.recordFailure(issue, { pullRequestNumber, headSha, report: result.report, startedAt });
-      return { kind: "failed", issue, report: result.report };
-    }
+    if (result.verdict === "fail") return this.recordFailure(issue, { pullRequestNumber, headSha, report: result.report, startedAt });
     const detail = `The Gate passed for PR #${String(pullRequestNumber)} at ${headSha}.`;
     await this.ports.tracker.comment(issue.id, RunComment.format(this.runRecord("succeeded", startedAt, headSha), detail));
     return { kind: "passed", issue };
@@ -91,11 +92,35 @@ export class GateStep {
     return undefined;
   }
 
-  private async recordFailure(issue: Issue, failure: GateFailure): Promise<void> {
-    await this.ports.tracker.setStatus(issue.id, "Ready");
+  private async recordFailure(issue: Issue, failure: GateFailure): Promise<GateFailureOutcome> {
     const record = { ...this.runRecord("failed", failure.startedAt, failure.headSha), report: failure.report };
+    const earlierRecords = await this.ports.tracker.listRunRecords({ issueId: issue.id });
+    const records = [...earlierRecords, record];
+    if (GateRounds.exhausted(records)) return this.escalate(issue, failure, { record, failedRounds: GateRounds.failedRounds(records) });
+    await this.ports.tracker.setStatus(issue.id, "Ready");
     const detail = `The Gate failed for PR #${String(failure.pullRequestNumber)} at ${failure.headSha}, so the Issue is back in Ready:\n\n${failure.report}`;
     await this.ports.tracker.comment(issue.id, RunComment.format(record, detail));
+    return { kind: "failed", issue, report: failure.report };
+  }
+
+  private async escalate(issue: Issue, failure: GateFailure, rounds: { readonly record: RunRecord; readonly failedRounds: readonly RunRecord[] }): Promise<GateFailureOutcome> {
+    const pullRequestName = `PR #${String(failure.pullRequestNumber)}`;
+    await this.ports.tracker.setStatus(issue.id, "Backlog");
+    await this.ports.tracker.addLabel(issue.id, "needs-owner");
+    const report = GateStep.accumulatedReport(rounds.failedRounds);
+    const detail = `The Gate failed ${pullRequestName} for round ${String(rounds.failedRounds.length)} at ${failure.headSha}, so the Issue is back in Backlog for the Owner and ${pullRequestName} is closed:\n\n${report}`;
+    await this.ports.tracker.comment(issue.id, RunComment.format(rounds.record, detail));
+    await this.ports.codeHost.closePullRequest(failure.pullRequestNumber);
+    return { kind: "escalated", issue, report };
+  }
+
+  private static accumulatedReport(failedRounds: readonly RunRecord[]): string {
+    return failedRounds
+      .map((round, index) => {
+        const head = round.headSha === undefined ? "" : ` at ${round.headSha}`;
+        return `Round ${String(index + 1)}${head}:\n\n${round.report ?? GateStep.MISSING_ROUND_REPORT}`;
+      })
+      .join("\n\n");
   }
 
   private runRecord(result: RunResult, startedAt: string, headSha: string): RunRecord {
