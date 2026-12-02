@@ -275,6 +275,17 @@ describe("LinearTracker.updateFields", () => {
   });
 });
 
+describe("LinearTracker.setRank", () => {
+  it("sets the Issue's sort order to the rank", async () => {
+    const linear = new ScriptedLinear([{ issueUpdate: { success: true } }]);
+
+    await linear.tracker().setRank("id-FAC-1", -2.5);
+
+    assert.match(linear.request(0).query, /issueUpdate\(id: \$issueId, input: \{ sortOrder: \$rank \}\)/);
+    assert.deepEqual(linear.request(0).variables, { issueId: "id-FAC-1", rank: -2.5 });
+  });
+});
+
 describe("LinearTracker.comment", () => {
   it("creates a comment on the Issue", async () => {
     const linear = new ScriptedLinear([{ commentCreate: { success: true } }]);
