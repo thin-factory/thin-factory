@@ -56,4 +56,10 @@ describe("RouteTable.parse", () => {
 
     assert.throws(() => RouteTable.parse(builderActorRoute), /actor/);
   });
+
+  it("reads the pr.author filter", () => {
+    const authorFilteredRoute = "- on: pr.merged\n  step: owner-decision\n  when: { pr.author: builder }\n";
+
+    assert.deepEqual(RouteTable.parse(authorFilteredRoute).routes, [{ on: "pr.merged", step: "owner-decision", when: { pullRequestAuthor: "builder" } }]);
+  });
 });

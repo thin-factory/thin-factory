@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { PullRequestClosedEvent, PullRequestCommentEvent, PullRequestReviewEvent } from "../../src/routing/factory-event.ts";
+import type { PullRequestClosedEvent, PullRequestCommentEvent, PullRequestOpenedEvent, PullRequestReviewEvent } from "../../src/routing/factory-event.ts";
 import { RouteTable } from "../../src/routing/route-table.ts";
 import { Router, RoutingDecision, type RoleDirectory } from "../../src/routing/router.ts";
 
@@ -148,6 +148,49 @@ describe("Router.select actor filter", () => {
     const decision = new Router(ownerMergedTable, { owners: ["mohasarc"], builder: undefined }).select({
       kind: "pr.merged",
       pullRequest: { branch: "factory/KUD-42", author: "mohasarc" },
+    });
+
+    assert.deepEqual(decision.steps, []);
+  });
+});
+
+describe("Router.select pr.author filter", () => {
+  const authorFilteredTable = RouteTable.parse(
+    "- on: pr.opened\n  step: gate\n  when: { pr.author: builder }\n" +
+      "- on: pr.opened\n  step: owner-decision\n  when: { pr.author: owner }\n" +
+      "- on: pr.opened\n  step: triage\n  when: { pr.author: any }\n",
+  );
+  const router = new Router(authorFilteredTable, { owners: ["mohasarc"], builder: "Factory-Builder" });
+
+  function openedBy(author: string): PullRequestOpenedEvent {
+    return { kind: "pr.opened", pullRequest: { branch: "factory/KUD-42", author }, actor: author };
+  }
+
+  it("matches the Builder login, whatever its case, as the builder author", () => {
+    assert.deepEqual(router.select(openedBy("factory-builder")).steps, ["gate", "triage"]);
+  });
+
+  it("matches an Owner as the owner author", () => {
+    assert.deepEqual(router.select(openedBy("MOHASARC")).steps, ["owner-decision", "triage"]);
+  });
+
+  it("matches anyone else only as the any author", () => {
+    assert.deepEqual(router.select(openedBy("someone-else")).steps, ["triage"]);
+  });
+
+  it("matches nobody as the builder author when no Builder login is configured", () => {
+    const decision = new Router(authorFilteredTable, { owners: [], builder: undefined }).select(openedBy("factory-builder"));
+
+    assert.deepEqual(decision.steps, ["triage"]);
+  });
+
+  it("never matches the builder author against an event without a PR author", () => {
+    const builderCommentTable = RouteTable.parse("- on: pr.comment\n  step: gate\n  when: { pr.author: builder }\n");
+
+    const decision = new Router(builderCommentTable, { owners: [], builder: "factory-builder" }).select({
+      kind: "pr.comment",
+      pullRequest: { branch: "factory/KUD-42" },
+      actor: "factory-builder",
     });
 
     assert.deepEqual(decision.steps, []);
