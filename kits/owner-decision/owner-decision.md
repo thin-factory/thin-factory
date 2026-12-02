@@ -48,7 +48,7 @@ When you are unsure between asking for changes and a question, reply asking. A w
 The table assumes the Issue is In Review. Otherwise:
 
 - **Building**: a fix Build is running on the PR. Don't move the Issue, so the Build isn't disturbed:
-  - Asks for changes: post the Owner note Report only. The Build reads it before it pushes and addresses it (`kits/build/build.md`). Then read the Issue's status again. When it has moved to In Review meanwhile, the Build may have read the Issue before your note arrived. When the PR's Decision Brief doesn't address the note's points, move the Issue to Ready, so the next fix Build picks the note up.
+  - Asks for changes: post the Owner note Report only. The Build reads new Owner notes while the Issue is still in Building, and once more just after it moves the Issue to In Review, and addresses them before it pushes (`kits/build/build.md`). Then read the Issue's status again. When it has moved to In Review meanwhile, the Build may have read the comments before your note arrived. When the PR's Decision Brief doesn't address the note's points, move the Issue to Ready, so the next fix Build picks the note up. When the Build was still addressing it, that next fix Build finds little left to do; a missed note would cost more.
   - Closes, or the PR merged: act as the table says, now. A closed or merged PR is final, and the Build stops without pushing when it sees the Issue left Building or the PR closed.
   - Approves, asks a question or is ambiguous: as the table says.
 - **Ready**: the Gate failed the PR, or the Owner already asked for changes. A request for changes adds an Owner note Report and leaves the Issue in Ready. A close moves it as the table says.

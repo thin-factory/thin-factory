@@ -39,8 +39,10 @@ The push or the new PR starts the Gate, which judges only Issues In Review. So e
 2. Title the PR with a product-level summary ending with the identifier (`providers/github/mapping.md`).
 3. Read the Issue again, and for a fix its PR. The Owner may have decided while you built (`kits/owner-decision/owner-decision.md`):
    - When the Issue is no longer in Building, or the fix's PR was closed or merged, stop. Push nothing, and leave the Issue where it is.
-   - An Owner note Report posted on the Issue since this run started is part of this Build. Address every point of it, and update the Decision Brief, before you go on.
-4. Move the Issue to In Review.
+   - An Owner note Report posted on the Issue since this run started is part of this Build. Address every point of it, run the check commands again, and update the Decision Brief. Then read again, until no new note has arrived. This work happens while the Issue is in Building, so the Gate leaves the PR alone.
+4. Move the Issue to In Review. Then read its status and comments once more, after the move: the Owner Decision posts an Owner note before it reads the status, so either it sees your move or you see its note.
+   - When the Issue has left In Review, stop. Push nothing, and leave the Issue where it is.
+   - An Owner note Report posted after your last read in step 3 is part of this Build too. Address it the same way before you push. Only a note that arrived in those few seconds is addressed while the Issue is In Review.
 5. **Fresh or reimplement**: make the Decision Brief, with its local image and video paths, and your title the part's proposed PR description in the work-to-prs run. Then run work-to-prs `publish` for the run, which pushes the branch and opens a ready-for-review PR with each local path passed to `--attach`, so the PR opens with its images in place. Check its title, its description and every image. Never leave a placeholder where an image belongs. **Fix**: replace the open PR's description with the new Decision Brief, attaching the images or video, and its title when the change moved on. Then push the branch without force. A fix always pushes a new commit, so the Gate judges a new head: when the fix changed only the description, first add `git commit --allow-empty -m "<what changed in the description>"`.
 6. Enable auto-merge on the PR (`providers/github/usage.md`). It merges only after the Gate passes and an approval exists.
 
