@@ -1,6 +1,8 @@
 import type { ProcessInvocation } from "./process-runner.ts";
 
-export type HarnessName = "claude-code";
+export const HARNESS_NAMES = ["claude-code"] as const;
+
+export type HarnessName = (typeof HARNESS_NAMES)[number];
 
 export interface HarnessSelection {
   readonly harness: HarnessName;
