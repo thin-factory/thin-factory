@@ -10,6 +10,7 @@ export interface ProcessInvocation {
   readonly command: string;
   readonly args: readonly string[];
   readonly workingDirectory: string;
+  readonly environment?: NodeJS.ProcessEnv;
   readonly input?: string;
 }
 
@@ -22,6 +23,7 @@ export class ProcessRunner {
     return new Promise((resolve, reject) => {
       const child = spawn(invocation.command, invocation.args, {
         cwd: invocation.workingDirectory,
+        env: invocation.environment ?? process.env,
         stdio: ["pipe", "pipe", "pipe"],
       });
       child.stdin.on("error", (error: NodeJS.ErrnoException) => {
