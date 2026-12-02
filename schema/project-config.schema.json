@@ -70,7 +70,8 @@
           "default": "claude-code",
           "type": "string",
           "enum": [
-            "claude-code"
+            "claude-code",
+            "codex"
           ]
         },
         "triage": {
@@ -79,7 +80,8 @@
             "provider": {
               "type": "string",
               "enum": [
-                "claude-code"
+                "claude-code",
+                "codex"
               ]
             },
             "model": {
@@ -97,7 +99,8 @@
             "provider": {
               "type": "string",
               "enum": [
-                "claude-code"
+                "claude-code",
+                "codex"
               ]
             },
             "model": {
@@ -115,7 +118,8 @@
             "provider": {
               "type": "string",
               "enum": [
-                "claude-code"
+                "claude-code",
+                "codex"
               ]
             },
             "model": {
@@ -133,7 +137,8 @@
             "provider": {
               "type": "string",
               "enum": [
-                "claude-code"
+                "claude-code",
+                "codex"
               ]
             },
             "model": {
