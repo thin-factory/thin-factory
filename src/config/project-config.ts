@@ -10,6 +10,7 @@ export interface ProjectConfig {
   readonly checkCommands: readonly string[];
   readonly owners: readonly string[];
   readonly caps: Caps;
+  readonly priorities: readonly string[];
   readonly ciWorkflow?: string;
 }
 
@@ -39,6 +40,7 @@ export class ProjectConfigLoader {
       checkCommands: z.array(z.string().min(1)),
       owners: z.array(z.string().min(1)).min(1),
       caps: ProjectConfigLoader.CAPS_SCHEMA,
+      priorities: z.array(z.string().min(1)).default([]),
       ciWorkflow: z.string().min(1).exactOptional(),
     })
     .strict();
