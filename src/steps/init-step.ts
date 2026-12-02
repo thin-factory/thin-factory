@@ -29,6 +29,7 @@ export class InitStep {
 
   async run(options: InitOptions): Promise<InitOutcome> {
     await this.writeConfig(options);
+    await writeFile(path.join(this.projectDirectory, ProjectConfigLoader.GUIDANCE_PATH), "");
     return { configWritten: true };
   }
 
