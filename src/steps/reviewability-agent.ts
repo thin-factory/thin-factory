@@ -20,7 +20,16 @@ export class ReviewabilityAgent {
 
   async run(startedGate: StartedGate): Promise<ReviewabilityResult> {
     const request = { prompt: await this.buildPrompt(startedGate), workingDirectory: this.environment.projectDirectory };
-    return ReviewabilityResultParser.parse(await this.harness.run(request));
+    try {
+      return ReviewabilityResultParser.parse(await this.harness.run(request));
+    } catch (error) {
+      return { verdict: "fail", report: `The Harness threw: ${ReviewabilityAgent.messageOf(error)}` };
+    }
+  }
+
+  private static messageOf(error: unknown): string {
+    if (error instanceof Error) return error.message;
+    return String(error);
   }
 
   private async buildPrompt(startedGate: StartedGate): Promise<string> {
