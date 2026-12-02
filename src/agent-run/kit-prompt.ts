@@ -1,4 +1,4 @@
-import { readdir } from "node:fs/promises";
+import { access, readdir } from "node:fs/promises";
 import path from "node:path";
 import type { FactoryEvent, StepName } from "../routing/factory-event.ts";
 
@@ -39,7 +39,22 @@ export class KitPrompt {
     const projectFiles = ["AGENTS.md", ".factory/project.md", `.factory/steps/${step}.md`].map((projectFile) =>
       path.join(sources.projectDirectory, projectFile),
     );
-    return [...factoryFiles.flat(), ...projectFiles];
+    const existingProjectFiles = await KitPrompt.existingFiles(projectFiles);
+    return [...factoryFiles.flat(), ...existingProjectFiles];
+  }
+
+  private static async existingFiles(filePaths: readonly string[]): Promise<string[]> {
+    const fileExists = await Promise.all(filePaths.map((filePath) => KitPrompt.exists(filePath)));
+    return filePaths.filter((_filePath, index) => fileExists[index]);
+  }
+
+  private static async exists(filePath: string): Promise<boolean> {
+    try {
+      await access(filePath);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private static async markdownFilesIn(directory: string): Promise<string[]> {
