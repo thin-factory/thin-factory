@@ -10,6 +10,8 @@ import { BuildStep } from "../../src/steps/build-step.ts";
 import { GateStep } from "../../src/steps/gate-step.ts";
 import { OwnerDecisionStep } from "../../src/steps/owner-decision-step.ts";
 import { ReviewabilityAgent } from "../../src/steps/reviewability-agent.ts";
+import { TriageAgent } from "../../src/steps/triage-agent.ts";
+import { TriageStep } from "../../src/steps/triage-step.ts";
 import { GitRepositories } from "../support/git-repositories.ts";
 
 const SECRETS = { LINEAR_API_KEY: "lin_api_test", FACTORY_GITHUB_TOKEN: "ghp_test" };
@@ -205,5 +207,50 @@ describe("CompositionRoot.gateHandoff", () => {
     const handoff = new CompositionRoot({}, "/work/kudospage").gateHandoff(handoffDirectory);
 
     assert.equal(path.dirname(handoff.resultPath), handoffDirectory);
+  });
+});
+
+describe("CompositionRoot.triageStep", () => {
+  it("builds a TriageStep from the Project Config and the secrets", async () => {
+    const projectDirectory = await ProjectDirectories.withValidConfig();
+
+    assert.ok((await new CompositionRoot(SECRETS, projectDirectory).triageStep()) instanceof TriageStep);
+  });
+
+  it("rejects naming a missing secret", async () => {
+    const projectDirectory = await ProjectDirectories.withValidConfig();
+
+    await assert.rejects(new CompositionRoot({}, projectDirectory).triageStep(), /LINEAR_API_KEY/);
+  });
+});
+
+describe("CompositionRoot.triageEnvironment", () => {
+  it("gives the TriageStep the Project Config's priorities, the Project guidance and the Actions run link", () => {
+    const root = new CompositionRoot({ ...SECRETS, ...ACTIONS_VARIABLES }, "/work/kudospage");
+
+    const environment = root.triageEnvironment({ config: VALID_CONFIG, guidance: "Label frontend work frontend." });
+
+    assert.deepEqual(environment.priorities, ["Visitors first"]);
+    assert.equal(environment.guidance, "Label frontend work frontend.");
+    assert.equal(environment.runLink, "https://github.com/mohasarc/kudospage/actions/runs/42");
+    assert.equal(root.triageEnvironment({ config: VALID_CONFIG }).guidance, undefined);
+  });
+});
+
+describe("CompositionRoot.triageAgent", () => {
+  it("builds a TriageAgent without the Project Config or any Provider secret", async () => {
+    const projectDirectory = await ProjectDirectories.empty();
+
+    assert.ok(new CompositionRoot({ CLAUDE_CODE_OAUTH_TOKEN: "oauth_test" }, projectDirectory).triageAgent() instanceof TriageAgent);
+  });
+});
+
+describe("CompositionRoot.triageHandoff", () => {
+  it("hands off the Triage result inside the given directory", async () => {
+    const handoffDirectory = path.join(await ProjectDirectories.empty(), "handoff");
+
+    const handoff = new CompositionRoot({}, "/work/kudospage").triageHandoff(handoffDirectory);
+
+    assert.equal(path.dirname(handoff.proposalsPath), handoffDirectory);
   });
 });
