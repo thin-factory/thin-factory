@@ -19,6 +19,22 @@ describe("Router.select", () => {
   });
 });
 
+describe("Router.select step filter", () => {
+  it("selects only the Step a dispatch event asks for", () => {
+    const decision = new Router(RouteTable.default()).select({ kind: "dispatch", step: "triage" });
+
+    assert.deepEqual(decision.steps, ["triage"]);
+  });
+
+  it("never matches a step filter against an event without a Step", () => {
+    const stepFilteredTable = RouteTable.parse("- on: schedule\n  step: build\n  when: { step: gate }\n");
+
+    const decision = new Router(stepFilteredTable).select({ kind: "schedule", schedule: "triage" });
+
+    assert.deepEqual(decision.steps, []);
+  });
+});
+
 describe("Router.select with overlapping Routes", () => {
   it("selects each Step once when several of its Routes match", () => {
     const overlappingTable = RouteTable.parse(
