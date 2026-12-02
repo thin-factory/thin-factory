@@ -203,14 +203,23 @@ export class GitHubCodeHost implements CodeHost {
   }
 
   async readOwnerDecision(pullRequestNumber: number, owners: readonly string[]): Promise<OwnerDecision | undefined> {
-    const { headSha } = await this.readPullRequest(pullRequestNumber);
+    const { headSha, state } = await this.readPullRequest(pullRequestNumber);
     const latestOwnerVerdict = await this.latestOwnerVerdict(pullRequestNumber, headSha, owners);
     const latestOwnerCommand = await this.latestOwnerCommand(pullRequestNumber, owners);
     const verdictTime = GitHubCodeHost.timeOf(latestOwnerVerdict?.submitted_at);
     const isCommandLatest = latestOwnerCommand !== undefined && latestOwnerCommand.requestedAt > verdictTime;
     if (isCommandLatest) return latestOwnerCommand.decision;
+    if (state === "closed") return this.ownerCloseOf(pullRequestNumber, owners);
     if (latestOwnerVerdict?.state !== GitHubCodeHost.APPROVED_REVIEW_STATE) return undefined;
     return { kind: "approve", headSha };
+  }
+
+  private async ownerCloseOf(pullRequestNumber: number, owners: readonly string[]): Promise<OwnerDecision | undefined> {
+    const { data } = await this.octokit.rest.issues.get({ ...this.coordinates, issue_number: pullRequestNumber });
+    const closer = data.closed_by?.login;
+    const isClosedByOwner = closer !== undefined && owners.includes(closer);
+    if (!isClosedByOwner) return undefined;
+    return { kind: "reject" };
   }
 
   private async latestOwnerVerdict(pullRequestNumber: number, headSha: string, owners: readonly string[]): Promise<Review | undefined> {
