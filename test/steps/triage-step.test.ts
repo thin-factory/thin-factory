@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { DEFAULT_CAPS } from "../../src/domain/caps.ts";
+import type { Issue } from "../../src/domain/issue.ts";
+import { TriageStep, type TriageEnvironment } from "../../src/steps/triage-step.ts";
+import { FakeCodeHost } from "../fakes/fake-code-host.ts";
+import { FakeTracker } from "../fakes/fake-tracker.ts";
+
+const STARTED_AT = new Date("2026-12-02T06:00:00.000Z");
+const RUN_LINK = "https://github.com/mohasarc/kudospage/actions/runs/44";
+const PRIORITIES = ["Visitors first", "No new dependencies"];
+const GUIDANCE = "Label frontend work frontend.";
+
+const BACKLOG_ISSUE: Issue = {
+  id: "issue-1",
+  identifier: "FAC-1",
+  title: "Kudos",
+  description: "",
+  status: "Backlog",
+  priority: "none",
+  rank: 4,
+  held: false,
+  needsOwner: false,
+  blockers: [],
+};
+
+class TriageScenarios {
+  static create(issues: readonly Issue[], guidance?: string) {
+    const tracker = new FakeTracker(issues);
+    const stepEnvironment = { now: () => STARTED_AT, caps: DEFAULT_CAPS, runLink: RUN_LINK, priorities: PRIORITIES };
+    const environment: TriageEnvironment = guidance === undefined ? stepEnvironment : { ...stepEnvironment, guidance };
+    return { tracker, step: new TriageStep({ tracker, codeHost: new FakeCodeHost() }, environment) };
+  }
+
+  static backlogIssue(identifier: string): Issue {
+    return { ...BACKLOG_ISSUE, id: `id-${identifier}`, identifier };
+  }
+}
+
+describe("TriageStep.start", () => {
+  it("starts a Triage of the Backlog Issues only, with the Project's priorities and guidance", async () => {
+    const backlog = [TriageScenarios.backlogIssue("FAC-1"), TriageScenarios.backlogIssue("FAC-2")];
+    const idea: Issue = { ...TriageScenarios.backlogIssue("FAC-3"), status: "Idea" };
+    const ready: Issue = { ...TriageScenarios.backlogIssue("FAC-4"), status: "Ready" };
+    const { tracker, step } = TriageScenarios.create([...backlog, idea, ready], GUIDANCE);
+
+    const outcome = await step.start();
+
+    assert.deepEqual(outcome, {
+      kind: "started",
+      startedTriage: { issueIds: ["id-FAC-1", "id-FAC-2"], startedAt: STARTED_AT.toISOString() },
+      input: { issues: backlog, priorities: PRIORITIES, guidance: GUIDANCE },
+    });
+    assert.deepEqual(tracker.statusChanges, []);
+    assert.deepEqual(tracker.comments, []);
+  });
+
+  it("leaves the guidance out of the input when the Project has none", async () => {
+    const { step } = TriageScenarios.create([BACKLOG_ISSUE]);
+
+    const outcome = await step.start();
+
+    assert.ok(outcome.kind === "started");
+    assert.deepEqual(outcome.input, { issues: [BACKLOG_ISSUE], priorities: PRIORITIES });
+  });
+
+  it("idles when the Backlog is empty, even with Ideas waiting", async () => {
+    const { step } = TriageScenarios.create([{ ...BACKLOG_ISSUE, status: "Idea" }]);
+
+    assert.deepEqual(await step.start(), { kind: "idle", reason: "no-backlog-issue" });
+  });
+});
