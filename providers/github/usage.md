@@ -41,3 +41,17 @@ The Gate runs as the Reviewer. `{repository}` is `code_host.repository`, for exa
 - Create a Factory branch from the latest default branch: `git fetch origin main && git switch --create factory/KUD-42 origin/main`.
 - Bring the default branch into a Factory branch by merging it: `git fetch origin main && git merge origin/main`. Never rebase a Factory branch that has been pushed, and never force-push.
 - Push only Factory branches: `git push origin factory/KUD-42`.
+
+## Repository setup
+
+Install and Doctor run in the Owner's own Harness, with the Owner's `gh` login, which administers the repository. `{repository}` is `code_host.repository`, and `<default>` the default branch.
+
+- **The Owner's access**: `gh api repos/{repository} --jq .permissions.admin` is `true`.
+- **Secrets**: `gh secret list --app actions --json name --jq '.[].name'` lists the names; GitHub never shows a value. Read the names the Factory workflow uses from `node <factory>/bin/factory workflow github`: every `secrets.<NAME>` in it.
+- **The Factory workflow**: `gh api repos/{repository}/actions/workflows/factory.yml --jq .state` is `active`. Enable it with `gh workflow enable factory.yml`. Its latest runs: `gh run list --workflow factory.yml --limit 10 --json databaseId,event,conclusion,createdAt`, and a failed run's cause with `gh run view <id> --log-failed`.
+- **Who may push and approve**: `gh api repos/{repository}/collaborators/<login>/permission --jq .permission` is `write`, `maintain` or `admin`. GitHub counts an approval only from a user with write access.
+- **Commit statuses write, without writing one**: `GH_TOKEN=<token> gh api -X POST repos/{repository}/statuses/<sha> -f state=doctor-probe -f context=factory/doctor`. The state is invalid, so nothing is set. `422` means the token may write statuses; `403` or `404` means it may not.
+- **Workflow tokens**: `gh api repos/{repository}/actions/permissions/workflow` gives `default_workflow_permissions` (`read` or `write`) and `can_approve_pull_request_reviews`.
+- **Rules on a branch**: `gh api "repos/{repository}/rules/branches/<branch>" --jq '.[] | {type, parameters, ruleset_id}'` lists every active ruleset rule that applies to a branch of that name, which need not exist. Who may bypass a ruleset: `gh api repos/{repository}/rulesets/<ruleset_id> --jq .bypass_actors`. Classic protection lets admins bypass when `.enforce_admins.enabled` is `false`. Classic branch protection: `gh api repos/{repository}/branches/<default>/protection`, where `404` means none. A branch is protected by both together.
+- **Auto-merge allowed**: `gh api repos/{repository} --jq .allow_auto_merge`. Allow it with `gh api -X PATCH repos/{repository} -F allow_auto_merge=true`.
+- **The Factory branch ruleset**: blocks force pushes to Factory branches, so a failed Gate round stays in its PR (`providers/github/guard-queries/gate-rounds.md`). Create it with `gh api -X POST repos/{repository}/rulesets --input <file>`, where the file holds `{"name": "Factory branches", "target": "branch", "enforcement": "active", "conditions": {"ref_name": {"include": ["refs/heads/factory/*"], "exclude": []}}, "rules": [{"type": "non_fast_forward"}]}`.

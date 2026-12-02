@@ -16,7 +16,7 @@ class KitReferences {
 
   private static readonly SCANNED_DIRECTORIES = ["kits", "providers", "templates", "skills"];
 
-  private static readonly PROJECT_PATHS = [/^AGENTS\.md$/, /^\.factory\//];
+  private static readonly PROJECT_PATHS = [/^AGENTS\.md$/, /^\.factory\//, /^\.github\//];
 
   private static readonly VENDORED_DIRECTORIES = ["kits/build/work-to-prs/"];
 
