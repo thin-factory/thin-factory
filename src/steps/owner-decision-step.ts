@@ -11,7 +11,8 @@ export type OwnerDecisionStepOutcome =
   | { readonly kind: "waiting-for-gate" }
   | { readonly kind: "merged"; readonly issue: Issue }
   | { readonly kind: "merge-recorded"; readonly issue: Issue }
-  | { readonly kind: "reimplemented"; readonly issue: Issue };
+  | { readonly kind: "reimplemented"; readonly issue: Issue }
+  | { readonly kind: "rejected"; readonly issue: Issue };
 
 export interface OwnerDecisionEnvironment extends StepEnvironment {
   readonly owners: readonly string[];
@@ -20,6 +21,12 @@ export interface OwnerDecisionEnvironment extends StepEnvironment {
 interface OwnerReimplement {
   readonly pullRequest: PullRequest;
   readonly note: string;
+  readonly startedAt: string;
+}
+
+interface OwnerReject {
+  readonly pullRequest: PullRequest;
+  readonly reason: string | undefined;
   readonly startedAt: string;
 }
 
@@ -55,6 +62,7 @@ export class OwnerDecisionStep {
     const decision = await this.ports.codeHost.readOwnerDecision(pullRequestNumber, this.environment.owners);
     if (decision === undefined) return OwnerDecisionStep.NO_DECISION;
     if (decision.kind === "reimplement") return this.reimplement(issue, { pullRequest, note: decision.note, startedAt });
+    if (decision.kind === "reject") return this.reject(issue, { pullRequest, reason: decision.reason, startedAt });
     const records = await this.ports.tracker.listRunRecords({ issueId: issue.id });
     const approval = { pullRequestNumber, headSha: decision.headSha, startedAt };
     if (!GateVerdict.passedFor(records, decision.headSha)) return this.waitForGate(approval);
@@ -88,6 +96,20 @@ export class OwnerDecisionStep {
     const request = `The Owner sent ${pullRequestName} back to be reimplemented from scratch`;
     if (note === "") return `${request}, with no note.`;
     return `${request}:\n\n${note}`;
+  }
+
+  private async reject(issue: Issue, reject: OwnerReject): Promise<OwnerDecisionStepOutcome> {
+    const { pullRequest, reason, startedAt } = reject;
+    await this.ports.codeHost.closePullRequest(pullRequest.number);
+    await this.ports.tracker.setStatus(issue.id, "Canceled");
+    const detail = `The Owner rejected PR #${String(pullRequest.number)}, so the Factory closed it and the Issue is Canceled. ${OwnerDecisionStep.rejectReason(reason)}`;
+    await this.ports.tracker.comment(issue.id, RunComment.format(this.runRecord(startedAt, pullRequest.headSha), detail));
+    return { kind: "rejected", issue };
+  }
+
+  private static rejectReason(reason: string | undefined): string {
+    if (reason === undefined) return "No reason given.";
+    return `Reason:\n\n${reason}`;
   }
 
   private async waitForGate(approval: OwnerApproval): Promise<OwnerDecisionStepOutcome> {

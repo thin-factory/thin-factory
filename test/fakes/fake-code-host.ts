@@ -130,6 +130,12 @@ export class FakeCodeHost implements CodeHost {
     this.decisionEvents.push({ pullRequestNumber, login, decision: { kind: "reimplement", note } });
   }
 
+  async requestReject(pullRequestNumber: number, login: string, reason?: string): Promise<void> {
+    await this.readPullRequest(pullRequestNumber);
+    const decision: OwnerDecision = reason === undefined ? { kind: "reject" } : { kind: "reject", reason };
+    this.decisionEvents.push({ pullRequestNumber, login, decision });
+  }
+
   async readOwnerDecision(pullRequestNumber: number, owners: readonly string[]): Promise<OwnerDecision | undefined> {
     const { headSha } = await this.readPullRequest(pullRequestNumber);
     const isCurrentOwnerDecision = (event: OwnerDecisionEvent) => {
