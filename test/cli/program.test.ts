@@ -11,6 +11,7 @@ import { FactoryProgram } from "../../src/cli/program.ts";
 import { DEFAULT_CAPS } from "../../src/domain/caps.ts";
 import type { Issue } from "../../src/domain/issue.ts";
 import { RunComment } from "../../src/domain/run-comment.ts";
+import type { RunRecord } from "../../src/domain/run-record.ts";
 import { ProcessRunner } from "../../src/process/process-runner.ts";
 import { BuildAgent } from "../../src/steps/build-agent.ts";
 import { BuildStep, type StartedBuild } from "../../src/steps/build-step.ts";
@@ -46,6 +47,21 @@ const STARTED_GATE: StartedGate = {
   startedAt: "2026-12-02T10:00:00.000Z",
 };
 const PULL_REQUEST = { number: 7, url: "https://code-host.test/pull/7", branch: BRANCH, headSha: HEAD_SHA, body: DECISION_BRIEF, state: "open", fromFork: false } as const;
+
+class EarlierGateRounds {
+  static async seed(tracker: FakeTracker, failedRoundCount: number): Promise<void> {
+    const freshBuild: RunRecord = { step: "build", result: "succeeded", startedAt: "2026-12-01T06:00:00.000Z", endedAt: "2026-12-01T06:30:00.000Z", from: "ready" };
+    await tracker.comment(READY_ISSUE.id, RunComment.format(freshBuild));
+    for (let round = 1; round <= failedRoundCount; round++) {
+      const failedAt = `2026-12-01T0${String(round + 6)}:00:00.000Z`;
+      const failure: RunRecord = { step: "gate", result: "failed", startedAt: failedAt, endedAt: failedAt, headSha: `earlier-head-sha-${String(round)}`, report: `Round ${String(round)} failed.` };
+      await tracker.comment(READY_ISSUE.id, RunComment.format(failure));
+      const fixedAt = `2026-12-01T0${String(round + 6)}:30:00.000Z`;
+      const fixBuild: RunRecord = { step: "build", result: "succeeded", startedAt: fixedAt, endedAt: fixedAt, from: "gate" };
+      await tracker.comment(READY_ISSUE.id, RunComment.format(fixBuild));
+    }
+  }
+}
 
 class OutputCapture {
   readonly written: string[] = [];
@@ -276,6 +292,18 @@ describe("FactoryProgram gate start", () => {
     assert.deepEqual(output.written, ["Gate failed FAC-1 on its checks; returned it to Ready\n"]);
     await assert.rejects(access(startedGatePath));
   });
+
+  it("escalates the last failed Gate round on its checks to the Owner and prints it", async () => {
+    const { tracker, codeHost, startedGatePath, output, run } = await ProgramScenarios.create([inReviewIssue]);
+    await EarlierGateRounds.seed(tracker, 2);
+    codeHost.setChecks(HEAD_SHA, { state: "failed", summary: "The Project checks failed." });
+
+    await run(["gate", "start", "--pull-request", "7", "--started-gate", startedGatePath]);
+
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "Backlog");
+    assert.deepEqual(output.written, ["Gate failed FAC-1 on its checks for the last round; closed PR #7 and returned the Issue to Backlog for the Owner\n"]);
+    await assert.rejects(access(startedGatePath));
+  });
 });
 
 describe("FactoryProgram gate agent", () => {
@@ -325,6 +353,18 @@ describe("FactoryProgram gate finish", () => {
     assert.equal(tracker.issue(READY_ISSUE.id).status, "Ready");
     assert.ok(tracker.comments[0]?.body.includes("The PR description has no before and after."));
     assert.deepEqual(output.written, ["Gate failed FAC-1 on PR #7; returned it to Ready\n"]);
+  });
+
+  it("escalates the last failed Gate round to the Owner on a handed-off fail and prints it", async () => {
+    const { tracker, codeHost, handoff, output, finish } = await GateFinishScenarios.create();
+    await EarlierGateRounds.seed(tracker, 2);
+    await handoff.write({ verdict: "fail", report: "The PR description has no before and after." });
+
+    await finish("success");
+
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "Backlog");
+    assert.deepEqual(codeHost.closedPullRequests, [7]);
+    assert.deepEqual(output.written, ["Gate failed FAC-1 on PR #7 for the last round; closed the PR and returned the Issue to Backlog for the Owner\n"]);
   });
 
   it("records nothing and prints why when the PR's head moved since gate start", async () => {
