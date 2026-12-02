@@ -25,6 +25,10 @@ interface WorkflowRun {
   readonly html_url: string;
 }
 
+interface PushOptions {
+  readonly force: boolean;
+}
+
 interface RepositoryName {
   readonly full_name: string;
 }
@@ -55,6 +59,8 @@ export class GitHubCodeHost implements CodeHost {
 
   private static readonly TRANSFER_DIRECTORY_PREFIX = "factory-push-";
 
+  private static readonly FORCE_REFSPEC_PREFIX = "+";
+
   private readonly octokit: Octokit;
   private readonly coordinates: RepositoryCoordinates;
   private readonly pushUrl: string;
@@ -70,7 +76,7 @@ export class GitHubCodeHost implements CodeHost {
   }
 
   async openPullRequest(draft: PullRequestDraft): Promise<PullRequestReference> {
-    await this.push(draft);
+    await this.push(draft, { force: true });
     const repository = await this.octokit.rest.repos.get({ ...this.coordinates });
     const pullRequest = await this.octokit.rest.pulls.create({
       ...this.coordinates,
@@ -83,7 +89,7 @@ export class GitHubCodeHost implements CodeHost {
   }
 
   async pushPullRequestBranch(branchPush: BranchPush): Promise<void> {
-    await this.push(branchPush);
+    await this.push(branchPush, { force: false });
   }
 
   async updatePullRequest(pullRequestNumber: number, description: PullRequestDescription): Promise<void> {
@@ -177,8 +183,9 @@ export class GitHubCodeHost implements CodeHost {
     return "closed";
   }
 
-  private async push(branchPush: BranchPush): Promise<void> {
+  private async push(branchPush: BranchPush, options: PushOptions): Promise<void> {
     const branchReference = `refs/heads/${branchPush.branch}`;
+    const pushRefspec = `${options.force ? GitHubCodeHost.FORCE_REFSPEC_PREFIX : ""}${branchReference}:${branchReference}`;
     const transferDirectory = await mkdtemp(path.join(tmpdir(), GitHubCodeHost.TRANSFER_DIRECTORY_PREFIX));
     try {
       await this.git(branchPush.branch, transferDirectory, ["init", "--bare", "--quiet"]);
@@ -189,7 +196,7 @@ export class GitHubCodeHost implements CodeHost {
         "push",
         "--no-verify",
         this.pushUrl,
-        `${branchReference}:${branchReference}`,
+        pushRefspec,
       ]);
     } finally {
       await rm(transferDirectory, { recursive: true, force: true });
