@@ -95,4 +95,16 @@ describe("TriagePolicy.apply Ready", () => {
     assert.deepEqual(changes.labels, ["frontend"]);
     assert.equal(changes.rank, 2);
   });
+
+  it("never readies a needs-owner Issue, so the Owner decides before its Gate rounds reset", () => {
+    const changes = TriagePolicy.apply({ ...BACKLOG_ISSUE, needsOwner: true }, { ...PROPOSAL, rank: 2, ready: true });
+
+    assert.equal(changes.makeReady, false);
+    assert.equal(changes.rank, 2);
+  });
+
+  it("readies an Issue that is neither Held nor needs-owner when the proposal says so", () => {
+    assert.equal(TriagePolicy.apply(BACKLOG_ISSUE, { ...PROPOSAL, ready: true }).makeReady, true);
+    assert.equal(TriagePolicy.apply(BACKLOG_ISSUE, PROPOSAL).makeReady, false);
+  });
 });
