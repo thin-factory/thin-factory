@@ -86,4 +86,18 @@ describe("ProjectConfigLoader.load", () => {
 
     await assert.rejects(ProjectConfigLoader.load(projectDirectory), /maxParallel/);
   });
+
+  it("loads the name of the Project's CI workflow when present", async () => {
+    const projectDirectory = await ProjectDirectories.withConfig({ ...VALID_CONFIG, ciWorkflow: "CI" });
+
+    const loaded = await ProjectConfigLoader.load(projectDirectory);
+
+    assert.equal(loaded.config.ciWorkflow, "CI");
+  });
+
+  it("rejects an empty CI workflow name", async () => {
+    const projectDirectory = await ProjectDirectories.withConfig({ ...VALID_CONFIG, ciWorkflow: "" });
+
+    await assert.rejects(ProjectConfigLoader.load(projectDirectory), /ciWorkflow/);
+  });
 });
