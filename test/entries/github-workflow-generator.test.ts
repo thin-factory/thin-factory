@@ -31,6 +31,7 @@ interface WorkflowJob {
 }
 
 interface GeneratedWorkflow {
+  readonly permissions: Readonly<Record<string, string>>;
   readonly jobs: { readonly route: WorkflowJob; readonly run: WorkflowJob };
   readonly on: {
     readonly schedule: readonly { readonly cron: string }[];
@@ -103,11 +104,11 @@ describe("GithubWorkflowGenerator.generate route job", () => {
     for (const action of actions) assert.match(action, /^[\w-]+\/[\w-]+@[0-9a-f]{40}$/);
   });
 
-  it("holds no Provider secret", async () => {
-    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+  it("holds no Provider or Harness secret", async () => {
+    const workflow = await GeneratedWorkflowOf.config(`${PINNED_CONFIG}harness: { triage: { provider: codex } }\n`);
 
     const routeJobText = JSON.stringify(workflow.jobs.route);
-    assert.doesNotMatch(routeJobText, /LINEAR_API_KEY|_TOKEN/);
+    assert.doesNotMatch(routeJobText, /LINEAR_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|CODEX_API_KEY/);
   });
 
   it("installs the Factory's production dependencies and outputs the Steps factory entry github selects", async () => {
@@ -199,5 +200,17 @@ describe("GithubWorkflowGenerator.generate run job Harnesses", () => {
     const run = workflow.jobs.run;
     const stepsWithSecrets = WorkflowSteps.mentioning(run, "secrets.");
     assert.deepEqual(stepsWithSecrets, [WorkflowSteps.checkoutInto(run, "factory-core"), ...WorkflowSteps.mentioning(run, "entry github --run")]);
+  });
+});
+
+describe("GithubWorkflowGenerator.generate PR lookup", () => {
+  it("gives the route and run Steps the run's own token, allowed to read PRs, to look up a commented PR", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    const routeStep = workflow.jobs.route.steps.find((step) => step.id === "route");
+    const [runStep] = WorkflowSteps.mentioning(workflow.jobs.run, "entry github --run");
+    assert.equal(routeStep?.env?.GH_TOKEN, "${{ github.token }}");
+    assert.equal(runStep?.env?.GH_TOKEN, "${{ github.token }}");
+    assert.deepEqual(workflow.permissions, { contents: "read", "pull-requests": "read" });
   });
 });
