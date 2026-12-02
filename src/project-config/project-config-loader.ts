@@ -13,6 +13,8 @@ export type ProjectConfigResult =
 export class ProjectConfigLoader {
   static readonly CONFIG_PATH = ".factory/config.yml";
 
+  private static readonly CRON_FIELD_SEPARATOR = /\s+/;
+
   private static readonly STEP_HARNESS_SCHEMA = z
     .strictObject({
       provider: z.enum(HARNESS_NAMES),
@@ -57,7 +59,12 @@ export class ProjectConfigLoader {
       check_commands: z.array(z.string()).default([]),
       ci_workflows: z.array(z.string()).default([]),
       caps: ProjectConfigLoader.CAPS_SCHEMA,
-      schedules: z.record(z.string(), z.string()).default({ triage: "0 6 * * *", build: "0 * * * *" }),
+      schedules: z
+        .record(z.string(), z.string())
+        .superRefine((schedules, context) => {
+          ProjectConfigLoader.reportRepeatedCrons(schedules, context);
+        })
+        .default({ triage: "0 6 * * *", build: "0 * * * *" }),
       status_lines: z.boolean().default(true),
       agent_timeout_minutes: z.number().positive().default(60),
       routes: RouteTable.SCHEMA.exactOptional(),
@@ -128,6 +135,19 @@ export class ProjectConfigLoader {
 
   private static isMissingFile(error: unknown): boolean {
     return error instanceof Error && "code" in error && error.code === ProjectConfigLoader.MISSING_FILE_ERROR_CODE;
+  }
+
+  private static reportRepeatedCrons(schedules: Readonly<Record<string, string>>, context: z.RefinementCtx): void {
+    const firstScheduleByCron = new Map<string, string>();
+    for (const [scheduleName, cron] of Object.entries(schedules)) {
+      const normalizedCron = cron.trim().split(ProjectConfigLoader.CRON_FIELD_SEPARATOR).join(" ");
+      const firstSchedule = firstScheduleByCron.get(normalizedCron);
+      if (firstSchedule === undefined) {
+        firstScheduleByCron.set(normalizedCron, scheduleName);
+        continue;
+      }
+      context.addIssue({ code: "custom", path: [scheduleName], message: `same cron as schedules.${firstSchedule}` });
+    }
   }
 
   private static selectionOf(harness: HarnessSelection["harness"], model: string | undefined): HarnessSelection {
