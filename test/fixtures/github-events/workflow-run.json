@@ -8,6 +8,9 @@
     "conclusion": "success",
     "head_branch": "factory/KUD-42",
     "head_sha": "6dcbd2575d7d97bf08b14409965af613a8f808f8",
+    "head_repository": {
+      "full_name": "mohasarc/sandbox"
+    },
     "pull_requests": [
       {
         "number": 57,

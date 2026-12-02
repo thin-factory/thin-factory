@@ -253,14 +253,25 @@ describe("GithubActionsEntry.toFactoryEvent for issue_comment", () => {
   });
 });
 
+interface WorkflowRunEventChanges {
+  readonly action?: string;
+  readonly conclusion?: string | null;
+  readonly pullRequests?: readonly object[];
+  readonly headRepository?: { readonly full_name: string };
+}
+
 class WorkflowRunEventFixture {
-  static async with(changes: { readonly action?: string; readonly conclusion?: string | null; readonly pullRequests?: readonly object[] }): Promise<GithubNativeEvent> {
+  static async with(changes: WorkflowRunEventChanges): Promise<GithubNativeEvent> {
     const completed = await GithubEventFixture.read("workflow_run", "workflow-run.json");
-    const payload = completed.payload as { readonly action: string; readonly workflow_run: { readonly conclusion: string | null; readonly pull_requests: readonly object[] } };
+    const payload = completed.payload as {
+      readonly action: string;
+      readonly workflow_run: { readonly conclusion: string | null; readonly pull_requests: readonly object[]; readonly head_repository: object };
+    };
     const workflowRun = {
       ...payload.workflow_run,
       conclusion: changes.conclusion === undefined ? payload.workflow_run.conclusion : changes.conclusion,
       pull_requests: changes.pullRequests ?? payload.workflow_run.pull_requests,
+      head_repository: changes.headRepository ?? payload.workflow_run.head_repository,
     };
     return { name: "workflow_run", payload: { ...payload, action: changes.action ?? payload.action, workflow_run: workflowRun } };
   }
@@ -289,6 +300,14 @@ describe("GithubActionsEntry.toFactoryEvent for workflow_run", () => {
     const entry = await DefaultEntry.create();
 
     const event = await entry.toFactoryEvent(await WorkflowRunEventFixture.with({ pullRequests: [] }));
+
+    assert.equal(event, undefined);
+  });
+
+  it("converts no event for a CI run on a head from a fork, even one that lists a factory/* PR", async () => {
+    const entry = await DefaultEntry.create();
+
+    const event = await entry.toFactoryEvent(await WorkflowRunEventFixture.with({ headRepository: { full_name: "outsider/sandbox" } }));
 
     assert.equal(event, undefined);
   });
