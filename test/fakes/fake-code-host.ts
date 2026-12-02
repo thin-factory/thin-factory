@@ -1,15 +1,20 @@
 import { FactoryBranch } from "../../src/domain/factory-branch.ts";
-import type { BranchPush, CheckSummary, CodeHost, PullRequest, PullRequestDraft, PullRequestReference } from "../../src/ports/code-host.ts";
+import type { BranchPush, CheckSummary, CodeHost, PullRequest, PullRequestDescription, PullRequestDraft, PullRequestReference } from "../../src/ports/code-host.ts";
 
 export interface CheckRead {
   readonly headSha: string;
   readonly ciWorkflow: string;
 }
 
+export interface PullRequestUpdate extends PullRequestDescription {
+  readonly pullRequestNumber: number;
+}
+
 export class FakeCodeHost implements CodeHost {
   readonly openedPullRequests: PullRequestDraft[] = [];
   readonly checkReads: CheckRead[] = [];
   readonly pushedBranches: BranchPush[] = [];
+  readonly updatedPullRequests: PullRequestUpdate[] = [];
   private readonly pullRequests = new Map<number, PullRequest>();
   private readonly checks = new Map<string, CheckSummary>();
 
@@ -48,6 +53,14 @@ export class FakeCodeHost implements CodeHost {
     if (pullRequest === undefined) return Promise.reject(new Error(`FakeCodeHost has no open PR on ${branchPush.branch}`));
     const headSha = `head-of-${branchPush.branch}-push-${String(this.pushedBranches.length)}`;
     this.pullRequests.set(pullRequest.number, { ...pullRequest, headSha });
+    return Promise.resolve();
+  }
+
+  updatePullRequest(pullRequestNumber: number, description: PullRequestDescription): Promise<void> {
+    const pullRequest = this.pullRequests.get(pullRequestNumber);
+    if (pullRequest === undefined) return Promise.reject(new Error(`FakeCodeHost has no PR #${String(pullRequestNumber)}`));
+    this.pullRequests.set(pullRequestNumber, { ...pullRequest, body: description.body });
+    this.updatedPullRequests.push({ pullRequestNumber, ...description });
     return Promise.resolve();
   }
 

@@ -3,7 +3,7 @@ import { devNull, tmpdir } from "node:os";
 import path from "node:path";
 import type { Octokit } from "@octokit/rest";
 import { FactoryBranch } from "../../domain/factory-branch.ts";
-import type { BranchPush, CheckSummary, CodeHost, PullRequest, PullRequestDraft, PullRequestReference, PullRequestState } from "../../ports/code-host.ts";
+import type { BranchPush, CheckSummary, CodeHost, PullRequest, PullRequestDescription, PullRequestDraft, PullRequestReference, PullRequestState } from "../../ports/code-host.ts";
 import type { ProcessRunner } from "../../process/process-runner.ts";
 
 export interface GitHubCodeHostOptions {
@@ -84,6 +84,10 @@ export class GitHubCodeHost implements CodeHost {
 
   async pushPullRequestBranch(branchPush: BranchPush): Promise<void> {
     await this.push(branchPush);
+  }
+
+  async updatePullRequest(pullRequestNumber: number, description: PullRequestDescription): Promise<void> {
+    await this.octokit.rest.pulls.update({ ...this.coordinates, pull_number: pullRequestNumber, title: description.title, body: description.body });
   }
 
   async readPullRequest(pullRequestNumber: number): Promise<PullRequest> {
