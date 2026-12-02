@@ -26,4 +26,61 @@ export interface DispatchEvent {
   readonly step: StepName;
 }
 
-export type FactoryEvent = ScheduleEvent | DispatchEvent;
+export interface PullRequestFacts {
+  readonly branch: string;
+}
+
+export interface AuthoredPullRequestFacts extends PullRequestFacts {
+  readonly author: string;
+}
+
+export interface PullRequestOpenedEvent {
+  readonly kind: "pr.opened";
+  readonly pullRequest: AuthoredPullRequestFacts;
+  readonly actor: string;
+}
+
+export interface PullRequestReviewEvent {
+  readonly kind: "pr.review";
+  readonly pullRequest: PullRequestFacts;
+  readonly actor: string;
+  readonly state: string;
+}
+
+export interface PullRequestCommentEvent {
+  readonly kind: "pr.comment";
+  readonly pullRequest: PullRequestFacts;
+  readonly actor: string;
+}
+
+export interface PullRequestClosedEvent {
+  readonly kind: "pr.closed";
+  readonly pullRequest: PullRequestFacts;
+  readonly actor: string;
+}
+
+export interface PullRequestMergedEvent {
+  readonly kind: "pr.merged";
+  readonly pullRequest: AuthoredPullRequestFacts;
+}
+
+export interface ChecksCompletedEvent {
+  readonly kind: "checks.completed";
+  readonly pullRequest: PullRequestFacts;
+  readonly conclusion: string;
+}
+
+export interface MainMovedEvent {
+  readonly kind: "main.moved";
+}
+
+export type FactoryEvent =
+  | ScheduleEvent
+  | DispatchEvent
+  | PullRequestOpenedEvent
+  | PullRequestReviewEvent
+  | PullRequestCommentEvent
+  | PullRequestClosedEvent
+  | PullRequestMergedEvent
+  | ChecksCompletedEvent
+  | MainMovedEvent;
