@@ -4,7 +4,7 @@ import { PickGuard, type PickCandidate } from "../../src/guards/pick-guard.ts";
 
 class PickCandidates {
   static ready(identifier: string, changes: Partial<PickCandidate> = {}): PickCandidate {
-    return { identifier, issueId: `id-${identifier}`, statusName: "Ready", labelNames: [], ...changes };
+    return { identifier, issueId: `id-${identifier}`, statusName: "Ready", labelNames: [], blockers: [], ...changes };
   }
 }
 
@@ -48,5 +48,21 @@ describe("PickGuard.firstEligible", () => {
     const result = PickGuard.firstEligible([held, ready]);
 
     assert.deepEqual(result, { kind: "picked", candidate: ready, rejections: [{ identifier: "KUD-3", reason: "held" }] });
+  });
+
+  it("rejects an Issue with an open Blocker, naming the Blocker", () => {
+    const blocked = PickCandidates.ready("KUD-4", { blockers: [{ identifier: "KUD-1", finished: true }, { identifier: "KUD-2", finished: false }] });
+
+    const result = PickGuard.firstEligible([blocked]);
+
+    assert.deepEqual(result, { kind: "idle", rejections: [{ identifier: "KUD-4", reason: "blocked by KUD-2" }] });
+  });
+
+  it("picks an Issue whose every Blocker is Done or Canceled", () => {
+    const unblocked = PickCandidates.ready("KUD-4", { blockers: [{ identifier: "KUD-1", finished: true }, { identifier: "KUD-2", finished: true }] });
+
+    const result = PickGuard.firstEligible([unblocked]);
+
+    assert.deepEqual(result, { kind: "picked", candidate: unblocked, rejections: [] });
   });
 });
