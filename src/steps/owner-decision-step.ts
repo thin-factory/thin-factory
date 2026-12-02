@@ -58,7 +58,6 @@ export class OwnerDecisionStep {
     const isEarlierPullRequest = pullRequest.state !== "open" && (await this.hasNewerPullRequest(pullRequest));
     if (isEarlierPullRequest) return OwnerDecisionStep.NO_DECISION;
     if (pullRequest.state === "merged") return this.recordMerge(issue, pullRequest, startedAt);
-    if (pullRequest.state !== "open") return OwnerDecisionStep.NO_DECISION;
     return this.actOnOwnerDecision(issue, pullRequest, startedAt);
   }
 
@@ -67,6 +66,7 @@ export class OwnerDecisionStep {
     if (decision === undefined) return OwnerDecisionStep.NO_DECISION;
     if (decision.kind === "reimplement") return this.reimplement(issue, { pullRequest, note: decision.note, startedAt });
     if (decision.kind === "reject") return this.reject(issue, { pullRequest, reason: decision.reason, startedAt });
+    if (pullRequest.state !== "open") return OwnerDecisionStep.NO_DECISION;
     const records = await this.ports.tracker.listRunRecords({ issueId: issue.id });
     const approval = { pullRequestNumber: pullRequest.number, headSha: decision.headSha, startedAt };
     if (!GateVerdict.passedFor(records, decision.headSha)) return this.waitForGate(approval);
@@ -104,9 +104,9 @@ export class OwnerDecisionStep {
 
   private async reject(issue: Issue, reject: OwnerReject): Promise<OwnerDecisionStepOutcome> {
     const { pullRequest, reason, startedAt } = reject;
-    await this.ports.codeHost.closePullRequest(pullRequest.number);
+    if (pullRequest.state === "open") await this.ports.codeHost.closePullRequest(pullRequest.number);
     await this.ports.tracker.setStatus(issue.id, "Canceled");
-    const detail = `The Owner rejected PR #${String(pullRequest.number)}, so the Factory closed it and the Issue is Canceled. ${OwnerDecisionStep.rejectReason(reason)}`;
+    const detail = `The Owner rejected PR #${String(pullRequest.number)} and it is closed, so the Issue is Canceled. ${OwnerDecisionStep.rejectReason(reason)}`;
     await this.ports.tracker.comment(issue.id, RunComment.format(this.runRecord(startedAt, pullRequest.headSha), detail));
     return { kind: "rejected", issue };
   }

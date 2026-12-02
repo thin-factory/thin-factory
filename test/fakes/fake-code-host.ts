@@ -40,9 +40,11 @@ export class FakeCodeHost implements CodeHost {
   readonly deletedBranches: string[] = [];
   readonly mergedPullRequests: number[] = [];
   readonly pullRequestComments: PullRequestComment[] = [];
+  tokenLogin = "factory-app";
   private readonly pullRequests = new Map<number, PullRequest>();
   private readonly checks = new Map<string, CheckSummary>();
   private readonly decisionEvents: OwnerDecisionEvent[] = [];
+  private readonly closers = new Map<number, string>();
 
   openPullRequest(draft: PullRequestDraft): Promise<PullRequestReference> {
     this.openedPullRequests.push(draft);
@@ -99,6 +101,7 @@ export class FakeCodeHost implements CodeHost {
     if (pullRequest === undefined) return Promise.reject(new Error(`FakeCodeHost has no PR #${String(pullRequestNumber)}`));
     this.pullRequests.set(pullRequestNumber, { ...pullRequest, state: "closed" });
     this.closedPullRequests.push(pullRequestNumber);
+    this.closers.set(pullRequestNumber, this.tokenLogin);
     if (closing?.deleteBranch === true) this.deletedBranches.push(pullRequest.branch);
     return Promise.resolve();
   }
@@ -136,13 +139,25 @@ export class FakeCodeHost implements CodeHost {
     this.decisionEvents.push({ pullRequestNumber, login, decision });
   }
 
+  async closeAs(pullRequestNumber: number, login: string): Promise<void> {
+    const pullRequest = await this.readPullRequest(pullRequestNumber);
+    this.pullRequests.set(pullRequestNumber, { ...pullRequest, state: "closed" });
+    this.closers.set(pullRequestNumber, login);
+  }
+
   async readOwnerDecision(pullRequestNumber: number, owners: readonly string[]): Promise<OwnerDecision | undefined> {
-    const { headSha } = await this.readPullRequest(pullRequestNumber);
+    const { headSha, state } = await this.readPullRequest(pullRequestNumber);
     const isCurrentOwnerDecision = (event: OwnerDecisionEvent) => {
       const isOnPullRequestByOwner = event.pullRequestNumber === pullRequestNumber && owners.includes(event.login);
       const isCurrent = event.decision.kind !== "approve" || event.decision.headSha === headSha;
       return isOnPullRequestByOwner && isCurrent;
     };
-    return this.decisionEvents.filter(isCurrentOwnerDecision).at(-1)?.decision;
+    const latestDecision = this.decisionEvents.filter(isCurrentOwnerDecision).at(-1)?.decision;
+    const isCommandLatest = latestDecision !== undefined && latestDecision.kind !== "approve";
+    if (isCommandLatest) return latestDecision;
+    const closer = this.closers.get(pullRequestNumber);
+    const isClosedByOwner = state === "closed" && closer !== undefined && owners.includes(closer);
+    if (isClosedByOwner) return { kind: "reject" };
+    return latestDecision;
   }
 }
