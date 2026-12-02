@@ -8,6 +8,7 @@ import { ProcessRunner } from "../process/process-runner.ts";
 import { BuildAgent, type BuildAgentEnvironment } from "../steps/build-agent.ts";
 import { BuildStep } from "../steps/build-step.ts";
 import { GateStep, type GateEnvironment } from "../steps/gate-step.ts";
+import { MainMovedStep } from "../steps/main-moved-step.ts";
 import { OwnerDecisionStep, type OwnerDecisionEnvironment } from "../steps/owner-decision-step.ts";
 import { ReviewabilityAgent, type ReviewabilityAgentEnvironment } from "../steps/reviewability-agent.ts";
 import type { StepEnvironment, StepPorts } from "../steps/step.ts";
@@ -75,6 +76,11 @@ export class CompositionRoot {
   async ownerDecisionStep(): Promise<OwnerDecisionStep> {
     const loaded = await ProjectConfigLoader.load(this.projectDirectory);
     return new OwnerDecisionStep(this.ports(loaded.config), this.ownerDecisionEnvironment(loaded));
+  }
+
+  async mainMovedStep(): Promise<MainMovedStep> {
+    const loaded = await ProjectConfigLoader.load(this.projectDirectory);
+    return new MainMovedStep(this.ports(loaded.config), this.stepEnvironment(loaded));
   }
 
   agentEnvironment(loaded: LoadedProjectConfig): BuildAgentEnvironment {
