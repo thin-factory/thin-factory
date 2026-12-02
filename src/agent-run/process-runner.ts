@@ -10,17 +10,24 @@ export interface ProcessInvocation {
   readonly command: string;
   readonly args: readonly string[];
   readonly workingDirectory: string;
+  readonly input?: string;
 }
 
 export class ProcessRunner {
   private static readonly SIGNALLED_EXIT_CODE = -1;
 
+  private static readonly UNREAD_INPUT_ERROR_CODE = "EPIPE";
+
   run(invocation: ProcessInvocation): Promise<ProcessOutcome> {
     return new Promise((resolve, reject) => {
       const child = spawn(invocation.command, invocation.args, {
         cwd: invocation.workingDirectory,
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: ["pipe", "pipe", "pipe"],
       });
+      child.stdin.on("error", (error: NodeJS.ErrnoException) => {
+        if (error.code !== ProcessRunner.UNREAD_INPUT_ERROR_CODE) reject(error);
+      });
+      child.stdin.end(invocation.input ?? "");
       const stdoutChunks: Buffer[] = [];
       const stderrChunks: Buffer[] = [];
       child.stdout.on("data", (chunk: Buffer) => stdoutChunks.push(chunk));
