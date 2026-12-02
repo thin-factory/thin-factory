@@ -46,13 +46,21 @@ export class RoutingDecision {
   }
 }
 
+export interface RoleDirectory {
+  readonly owners: readonly string[];
+  readonly builder: string | undefined;
+}
+
 export class Router {
   private static readonly BRANCH_GLOB_WILDCARD = "*";
 
   private readonly routeTable: RouteTable;
 
-  constructor(routeTable: RouteTable) {
+  private readonly roles: RoleDirectory;
+
+  constructor(routeTable: RouteTable, roles: RoleDirectory) {
     this.routeTable = routeTable;
+    this.roles = roles;
   }
 
   select(event: FactoryEvent): RoutingDecision {
