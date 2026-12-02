@@ -7,6 +7,12 @@ import { ClaudeStub } from "../support/claude-stub.ts";
 
 const FAILING_EXIT_CODE = 3;
 
+const AGENT_TIMEOUT_MINUTES = 1;
+
+const SHORT_AGENT_TIMEOUT_MINUTES = 0.002;
+
+const TEST_TIMEOUT_MILLISECONDS = 3_000;
+
 class AgentRequests {
   static triage(claudeStub: ClaudeStub, environment: NodeJS.ProcessEnv = {}): AgentRequest {
     return {
@@ -14,6 +20,7 @@ class AgentRequests {
       prompt: "Triage the Backlog.",
       projectDirectory: tmpdir(),
       environment: { ...environment, PATH: claudeStub.searchPath() },
+      timeoutMinutes: AGENT_TIMEOUT_MINUTES,
     };
   }
 }
@@ -47,5 +54,15 @@ describe("AgentRunner.run environment", () => {
     const variableNames = await claudeStub.recordedVariableNames();
     assert.ok(["PATH", "HOME", "LINEAR_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"].every((name) => variableNames.includes(name)), variableNames.join(", "));
     assert.ok(!variableNames.includes("FACTORY_UNLISTED_SECRET"), variableNames.join(", "));
+  });
+});
+
+describe("AgentRunner.run timeout", () => {
+  it("reports an agent still running after its timeout as timed out", { timeout: TEST_TIMEOUT_MILLISECONDS }, async () => {
+    const claudeStub = await ClaudeStub.installHanging();
+
+    const outcome = await new AgentRunner(new ProcessRunner()).run({ ...AgentRequests.triage(claudeStub), timeoutMinutes: SHORT_AGENT_TIMEOUT_MINUTES });
+
+    assert.deepEqual(outcome, { kind: "timed-out" });
   });
 });

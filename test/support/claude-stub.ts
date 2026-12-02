@@ -11,9 +11,17 @@ export class ClaudeStub {
     this.directory = directory;
   }
 
-  static async install(exitCode: number): Promise<ClaudeStub> {
+  static install(exitCode: number): Promise<ClaudeStub> {
+    return ClaudeStub.installWithLastLine(`exit ${String(exitCode)}`);
+  }
+
+  static installHanging(): Promise<ClaudeStub> {
+    return ClaudeStub.installWithLastLine("sleep 30; true");
+  }
+
+  private static async installWithLastLine(lastLine: string): Promise<ClaudeStub> {
     const directory = await mkdtemp(path.join(tmpdir(), "factory-claude-stub-"));
-    const script = ["#!/bin/sh", `cat > '${directory}/input'`, `env > '${directory}/environment'`, `exit ${String(exitCode)}`, ""].join("\n");
+    const script = ["#!/bin/sh", `cat > '${directory}/input'`, `env > '${directory}/environment'`, lastLine, ""].join("\n");
     await writeFile(path.join(directory, "claude"), script, { mode: ClaudeStub.EXECUTABLE_MODE });
     return new ClaudeStub(directory);
   }
