@@ -2,6 +2,7 @@ import { Command, InvalidArgumentError, Option } from "commander";
 import type { AgentBuildReport } from "../steps/build-agent.ts";
 import type { BuildFinishOutcome, BuildStartOutcome } from "../steps/build-step.ts";
 import type { GateFinishOutcome, GateStartOutcome, StartedGate } from "../steps/gate-step.ts";
+import type { OwnerDecisionStepOutcome } from "../steps/owner-decision-step.ts";
 import type { ReviewabilityResult } from "../steps/reviewability-result.ts";
 import type { BuildHandoff } from "./build-handoff.ts";
 import type { GateHandoff } from "./gate-handoff.ts";
@@ -44,8 +45,13 @@ interface GateFinishOptions extends GateHandoffOptions {
   readonly agentJobResult: AgentJobResult;
 }
 
+interface OwnerDecisionOptions {
+  readonly pullRequest: number;
+}
+
 type BuildCompositionRoot = Pick<CompositionRoot, "buildStep" | "buildAgent" | "buildHandoff">;
 type GateCompositionRoot = Pick<CompositionRoot, "gateStep" | "reviewabilityAgent" | "gateHandoff">;
+type OwnerDecisionCompositionRoot = Pick<CompositionRoot, "ownerDecisionStep">;
 
 export class FactoryProgram {
   private static readonly STARTED_BUILD_OPTION = "--started-build <path>";
@@ -53,11 +59,30 @@ export class FactoryProgram {
   private static readonly STARTED_GATE_OPTION = "--started-gate <path>";
   private static readonly PULL_REQUEST_NUMBER_PATTERN = /^[1-9]\d*$/;
 
-  static create(compositionRoot: BuildCompositionRoot & GateCompositionRoot): Command {
+  static create(compositionRoot: BuildCompositionRoot & GateCompositionRoot & OwnerDecisionCompositionRoot): Command {
     const program = new Command("factory").description("Run the Factory's Main Loop steps for this Project.");
     FactoryProgram.addBuildCommand(program, compositionRoot);
     FactoryProgram.addGateCommand(program, compositionRoot);
+    FactoryProgram.addOwnerDecisionCommand(program, compositionRoot);
     return program;
+  }
+
+  private static addOwnerDecisionCommand(program: Command, compositionRoot: OwnerDecisionCompositionRoot): void {
+    program
+      .command("owner-decision")
+      .description("Merge a Factory PR an Owner approved once the Gate passed its head, and set its Issue to Done. Needs the Provider secrets.")
+      .requiredOption("--pull-request <number>", "number of the PR to decide on", (value: string) => FactoryProgram.pullRequestNumber(value))
+      .action(async (options: OwnerDecisionOptions) => {
+        const outcome = await (await compositionRoot.ownerDecisionStep()).run(options.pullRequest);
+        FactoryProgram.write(program, FactoryProgram.describeOwnerDecision(options.pullRequest, outcome));
+      });
+  }
+
+  private static describeOwnerDecision(pullRequestNumber: number, outcome: OwnerDecisionStepOutcome): string {
+    const pullRequest = `PR #${String(pullRequestNumber)}`;
+    if (outcome.kind === "no-decision") return `No Owner Decision to act on for ${pullRequest}`;
+    if (outcome.kind === "waiting-for-gate") return `An Owner approved ${pullRequest}, but the Gate has not passed its head; commented and waiting`;
+    return `Merged ${pullRequest} on an Owner approval; ${outcome.issue.identifier} is Done`;
   }
 
   private static addGateCommand(program: Command, compositionRoot: GateCompositionRoot): void {

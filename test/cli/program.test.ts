@@ -16,6 +16,7 @@ import { ProcessRunner } from "../../src/process/process-runner.ts";
 import { BuildAgent } from "../../src/steps/build-agent.ts";
 import { BuildStep, type StartedBuild } from "../../src/steps/build-step.ts";
 import { GateStep, type StartedGate } from "../../src/steps/gate-step.ts";
+import { OwnerDecisionStep } from "../../src/steps/owner-decision-step.ts";
 import { ReviewabilityAgent } from "../../src/steps/reviewability-agent.ts";
 import { FakeCodeHost } from "../fakes/fake-code-host.ts";
 import { FakeHarness } from "../fakes/fake-harness.ts";
@@ -46,6 +47,7 @@ const STARTED_GATE: StartedGate = {
   pullRequestBody: DECISION_BRIEF,
   startedAt: "2026-12-02T10:00:00.000Z",
 };
+const OWNER = "mohasarc";
 const PULL_REQUEST = { number: 7, url: "https://code-host.test/pull/7", branch: BRANCH, headSha: HEAD_SHA, body: DECISION_BRIEF, state: "open", fromFork: false } as const;
 
 class EarlierGateRounds {
@@ -93,6 +95,7 @@ class ProgramScenarios {
       reviewabilityAgent: (pullRequestDirectory: string) =>
         Promise.resolve(new ReviewabilityAgent(reviewabilityHarness, { projectDirectory: workingDirectory, pullRequestDirectory })),
       gateHandoff: (directory: string) => new GateHandoff(directory),
+      ownerDecisionStep: () => Promise.resolve(new OwnerDecisionStep({ tracker, codeHost }, { now: () => new Date(), caps: DEFAULT_CAPS, owners: [OWNER] })),
     };
     const output = new OutputCapture();
     const run = (args: readonly string[]) => FactoryProgram.create(root).configureOutput(output).parseAsync(args, { from: "user" });
@@ -124,6 +127,55 @@ describe("FactoryProgram", () => {
       buildCommand?.commands.map((command) => command.name()),
       ["start", "agent", "finish"],
     );
+  });
+});
+
+describe("FactoryProgram owner-decision", () => {
+  const inReviewIssue: Issue = { ...READY_ISSUE, status: "In Review" };
+
+  class OwnerDecisionScenarios {
+    static async approvedAfterGate(gateResult: RunRecord["result"]) {
+      const scenario = await ProgramScenarios.create([inReviewIssue]);
+      const gate: RunRecord = { step: "gate", result: gateResult, startedAt: "2026-12-02T10:00:00.000Z", endedAt: "2026-12-02T10:00:00.000Z", headSha: HEAD_SHA };
+      await scenario.tracker.comment(READY_ISSUE.id, RunComment.format(gate));
+      await scenario.codeHost.approve(PULL_REQUEST.number, OWNER);
+      return scenario;
+    }
+  }
+
+  it("lists the owner-decision command in its help", async () => {
+    const { root } = await ProgramScenarios.create([]);
+
+    assert.match(FactoryProgram.create(root).helpInformation(), /^\s+owner-decision\b/m);
+  });
+
+  it("merges a PR an Owner approved after the Gate passed its head and prints it", async () => {
+    const { tracker, codeHost, output, run } = await OwnerDecisionScenarios.approvedAfterGate("succeeded");
+
+    await run(["owner-decision", "--pull-request", "7"]);
+
+    assert.deepEqual(codeHost.mergedPullRequests, [7]);
+    assert.equal(tracker.issue(READY_ISSUE.id).status, "Done");
+    assert.deepEqual(output.written, ["Merged PR #7 on an Owner approval; FAC-1 is Done\n"]);
+  });
+
+  it("prints that it waits for the Gate when the Gate has not passed the approved head", async () => {
+    const { codeHost, output, run } = await OwnerDecisionScenarios.approvedAfterGate("failed");
+
+    await run(["owner-decision", "--pull-request", "7"]);
+
+    assert.deepEqual(codeHost.mergedPullRequests, []);
+    assert.equal(codeHost.pullRequestComments.length, 1);
+    assert.deepEqual(output.written, ["An Owner approved PR #7, but the Gate has not passed its head; commented and waiting\n"]);
+  });
+
+  it("prints that there is no Owner Decision to act on", async () => {
+    const { codeHost, output, run } = await ProgramScenarios.create([inReviewIssue]);
+
+    await run(["owner-decision", "--pull-request", "7"]);
+
+    assert.deepEqual(codeHost.mergedPullRequests, []);
+    assert.deepEqual(output.written, ["No Owner Decision to act on for PR #7\n"]);
   });
 });
 
