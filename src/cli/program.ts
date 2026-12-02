@@ -130,7 +130,7 @@ export class FactoryProgram {
     const build = program.command("build").description("Build the top Ready Issue into a PR, in three jobs.");
     build
       .command("start")
-      .description("Move the top Ready Issue to Building and record the started Build. Needs the Provider secrets.")
+      .description("Move the top Ready Issue, preferring one with an open PR to fix, to Building and record the started Build. Needs the Provider secrets.")
       .requiredOption(FactoryProgram.STARTED_BUILD_OPTION, "file to record the started Build in")
       .action(async (options: StartedBuildOptions) => {
         const outcome = await (await compositionRoot.buildStep()).start();
@@ -150,7 +150,7 @@ export class FactoryProgram {
       });
     build
       .command("finish")
-      .description("Open the PR from the handed-off branch and move the Issue to In Review, or return it to Backlog. Needs the Provider secrets.")
+      .description("Open the PR, or push a fix to it, from the handed-off branch and move the Issue to In Review, or return it to Backlog. Needs the Provider secrets.")
       .requiredOption(FactoryProgram.STARTED_BUILD_OPTION, "started Build recorded by build start")
       .requiredOption(FactoryProgram.HANDOFF_OPTION, "directory written by build agent")
       .addOption(FactoryProgram.agentJobResultOption())
@@ -170,7 +170,10 @@ export class FactoryProgram {
 
   private static describeStart(outcome: BuildStartOutcome): string {
     if (outcome.kind === "idle") return `Build idle: ${outcome.reason}`;
-    return `Started the Build of ${outcome.startedBuild.issue.identifier} on ${outcome.startedBuild.branch}`;
+    const { startedBuild } = outcome;
+    const buildName = `${startedBuild.issue.identifier} on ${startedBuild.branch}`;
+    if (startedBuild.from === "gate") return `Started the fix Build of ${buildName} for PR #${String(startedBuild.pullRequest.number)}`;
+    return `Started the Build of ${buildName}`;
   }
 
   private static describeFinish(outcome: BuildFinishOutcome): string {
