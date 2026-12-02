@@ -253,10 +253,10 @@ describe("GithubWorkflowGenerator.generate GitHub tokens", () => {
     assert.deepEqual(workflow.permissions, { contents: "read", "pull-requests": "read" });
   });
 
-  it("gives the Gate run the Reviewer's token and every other Step run the Builder's token", async () => {
+  it("gives the Gate run only the Reviewer's token, empty when that secret is unset, and every other Step run the Builder's token", async () => {
     const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
 
     const [runStep] = WorkflowSteps.mentioning(workflow.jobs.run, "entry github --run");
-    assert.equal(runStep?.env?.GH_TOKEN, "${{ matrix.step == 'gate' && secrets.FACTORY_REVIEWER_TOKEN || secrets.FACTORY_BUILDER_TOKEN }}");
+    assert.equal(runStep?.env?.GH_TOKEN, "${{ matrix.step == 'gate' && secrets.FACTORY_REVIEWER_TOKEN || matrix.step != 'gate' && secrets.FACTORY_BUILDER_TOKEN || '' }}");
   });
 });
