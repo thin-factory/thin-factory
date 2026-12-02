@@ -169,3 +169,49 @@ describe("GateStep.start", () => {
     await assert.rejects(step.start(PULL_REQUEST.number), /FAC-404.*#7/);
   });
 });
+
+describe("GateStep.finish", () => {
+  it("passes the Gate on a pass verdict with a succeeded run record of the head SHA, leaving the Issue In Review", async () => {
+    const { tracker, step } = GateScenarios.create();
+
+    const outcome = await step.finish(STARTED_GATE, { verdict: "pass" });
+
+    assert.deepEqual(outcome, { kind: "passed", issue: IN_REVIEW_ISSUE });
+    assert.deepEqual(tracker.statusChanges, []);
+    assert.equal(tracker.comments.length, 1);
+    const comment = tracker.comments[0];
+    assert.ok(comment);
+    assert.match(comment.body, /PR #7/);
+    assert.deepEqual(RunComment.parse(comment.body), {
+      step: "gate",
+      result: "succeeded",
+      startedAt: STARTED_AT.toISOString(),
+      endedAt: STARTED_AT.toISOString(),
+      runLink: RUN_LINK,
+      headSha: HEAD_SHA,
+    });
+  });
+
+  it("fails the Gate on a fail verdict, returning the Issue to Ready with a failed run record of the head SHA and the report", async () => {
+    const { tracker, step } = GateScenarios.create();
+    const report = "The PR description has no before and after.";
+
+    const outcome = await step.finish(STARTED_GATE, { verdict: "fail", report });
+
+    assert.deepEqual(outcome, { kind: "failed", issue: IN_REVIEW_ISSUE, report });
+    assert.deepEqual(tracker.statusChanges, [{ issueId: IN_REVIEW_ISSUE.id, status: "Ready" }]);
+    assert.equal(tracker.comments.length, 1);
+    const comment = tracker.comments[0];
+    assert.ok(comment);
+    assert.ok(comment.body.includes(report));
+    assert.deepEqual(RunComment.parse(comment.body), {
+      step: "gate",
+      result: "failed",
+      startedAt: STARTED_AT.toISOString(),
+      endedAt: STARTED_AT.toISOString(),
+      runLink: RUN_LINK,
+      headSha: HEAD_SHA,
+      report,
+    });
+  });
+});
