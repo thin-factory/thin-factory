@@ -57,7 +57,7 @@ Go through every key of `templates/project/.thin-factory/config.yml`, in its ord
 
 | Key | Value to offer | What it does |
 | --- | --- | --- |
-| `factory_version` | the version `<factory>` is checked out at | the Thin Factory version the Project runs. Never a branch name |
+| `thin_factory_version` | the version `<factory>` is checked out at | the Thin Factory version the Project runs. Never a branch name |
 | `tracker` | `linear` with the team from step 2 | where the Issues live |
 | `code_host` | `github` with the repository from step 1 | where the code and PRs live |
 | `owners` | the logins from step 2 | whose word decides |
@@ -125,7 +125,7 @@ With the commands in `providers/github/usage.md` under Repository setup:
 
 ## 9. The Thin Factory workflow
 
-1. From the Project root, write the output of `node <factory>/bin/factory workflow github` to `.github/workflows/factory.yml`. It runs the pinned `factory_version`, with schedules generated from `schedules`. Never edit it by hand: Doctor and Upgrade regenerate it.
+1. From the Project root, write the output of `node <factory>/bin/factory workflow github` to `.github/workflows/factory.yml`. It runs the pinned `thin_factory_version`, with schedules generated from `schedules`. Never edit it by hand: Doctor and Upgrade regenerate it.
 2. Commit everything Install wrote, and nothing else, in one commit titled `Install the Thin Factory` on the default branch, checked out and up to date with `origin`: `.thin-factory/`, `.github/workflows/factory.yml`, `.github/CODEOWNERS` and the entry skill.
 3. When every secret from step 7 is stored, ask the Owner, and on a yes push the commit to the default branch. The Owners bypass its rules as admins. The push makes the schedules and event triggers active: they fire only from the default branch. It is also a `main.moved`, so it starts one Gate run, which finds no Thin Factory PR and changes nothing.
 4. When a secret is still missing, don't push: every Thin Factory run would fail without it. Tell the Owner to push the commit once the missing secrets are stored. Until then the Main Loop stays idle, and Doctor shows the workflow as not current.

@@ -4,7 +4,7 @@ import type { ProjectConfig } from "../project-config/project-config.ts";
 import { STEP_NAMES } from "../routing/factory-event.ts";
 
 export interface PinnedProjectConfig extends ProjectConfig {
-  readonly factoryVersion: string;
+  readonly thinFactoryVersion: string;
 }
 
 interface HarnessSetup {
@@ -153,7 +153,7 @@ export class GithubWorkflowGenerator {
         uses: GithubWorkflowGenerator.CHECKOUT_ACTION,
         with: {
           repository: GithubWorkflowGenerator.FACTORY_REPOSITORY,
-          ref: config.factoryVersion,
+          ref: config.thinFactoryVersion,
           path: GithubWorkflowGenerator.FACTORY_DIRECTORY,
           "ssh-key": "${{ secrets.FACTORY_CORE_DEPLOY_KEY }}",
           "persist-credentials": false,

@@ -39,7 +39,7 @@ export interface IdentitiesConfig {
 }
 
 export interface ProjectConfig {
-  readonly factoryVersion: string | undefined;
+  readonly thinFactoryVersion: string | undefined;
   readonly tracker: TrackerConfig | undefined;
   readonly codeHost: CodeHostConfig | undefined;
   readonly owners: readonly string[];

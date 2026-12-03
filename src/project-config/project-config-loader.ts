@@ -56,7 +56,7 @@ export class ProjectConfigLoader {
 
   private static readonly SCHEMA: z.ZodType<ProjectConfig> = z
     .strictObject({
-      factory_version: z.string().exactOptional(),
+      thin_factory_version: z.string().exactOptional(),
       tracker: z.strictObject({ provider: z.literal("linear"), team: z.string() }).exactOptional(),
       code_host: z.strictObject({ provider: z.literal("github"), repository: z.string() }).exactOptional(),
       owners: z.array(z.string()).default([]),
@@ -76,7 +76,7 @@ export class ProjectConfigLoader {
       routes: RouteTable.SCHEMA.exactOptional(),
     })
     .transform((file) => ({
-      factoryVersion: file.factory_version,
+      thinFactoryVersion: file.thin_factory_version,
       tracker: file.tracker,
       codeHost: file.code_host,
       owners: file.owners,

@@ -283,9 +283,9 @@ export class FactoryCommandLine {
   }
 
   private static pinnedConfigOf(config: ProjectConfig, command: Command): PinnedProjectConfig {
-    const { factoryVersion } = config;
-    if (factoryVersion !== undefined) return { ...config, factoryVersion };
-    command.error(`error: factory workflow github needs factory_version in ${ProjectConfigLoader.CONFIG_PATH}`, { code: "factory.unpinnedFactoryVersion" });
+    const { thinFactoryVersion } = config;
+    if (thinFactoryVersion !== undefined) return { ...config, thinFactoryVersion };
+    command.error(`error: factory workflow github needs thin_factory_version in ${ProjectConfigLoader.CONFIG_PATH}`, { code: "factory.unpinnedFactoryVersion" });
   }
 
   private static githubActionsRun(command: Command): GithubActionsRun {

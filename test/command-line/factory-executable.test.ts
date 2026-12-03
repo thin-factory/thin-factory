@@ -372,22 +372,22 @@ describe("bin/factory entry github", () => {
 
 describe("bin/factory workflow github", () => {
   it("prints the factory.yml generated from the Project config", async () => {
-    const projectDirectory = await ConfiguredProject.withConfig("factory_version: v0.1.0\nschedules: { triage: '0 7 * * *' }\n");
+    const projectDirectory = await ConfiguredProject.withConfig("thin_factory_version: v0.1.0\nschedules: { triage: '0 7 * * *' }\n");
     const config = await ConfiguredProject.validConfigOf(projectDirectory);
 
     const outcome = await FactoryExecutable.run(["workflow", "github"], { workingDirectory: projectDirectory, environment: process.env });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.equal(outcome.stdout, GithubWorkflowGenerator.generate({ ...config, factoryVersion: "v0.1.0" }));
+    assert.equal(outcome.stdout, GithubWorkflowGenerator.generate({ ...config, thinFactoryVersion: "v0.1.0" }));
   });
 
-  it("refuses a Project config without factory_version, naming the key", async () => {
+  it("refuses a Project config without thin_factory_version, naming the key", async () => {
     const projectDirectory = await ConfiguredProject.withoutConfig();
 
     const outcome = await FactoryExecutable.run(["workflow", "github"], { workingDirectory: projectDirectory, environment: process.env });
 
     assert.notEqual(outcome.exitCode, 0);
-    assert.match(outcome.stderr, /factory_version/);
+    assert.match(outcome.stderr, /thin_factory_version/);
     assert.equal(outcome.stdout, "");
   });
 });

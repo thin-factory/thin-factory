@@ -47,12 +47,12 @@ class GeneratedWorkflowOf {
   static async config(configText: string): Promise<GeneratedWorkflow> {
     const projectDirectory = await ConfiguredProject.withConfig(configText);
     const config = await ConfiguredProject.validConfigOf(projectDirectory);
-    const factoryVersion = config.factoryVersion ?? "";
-    return parseYaml(GithubWorkflowGenerator.generate({ ...config, factoryVersion })) as GeneratedWorkflow;
+    const thinFactoryVersion = config.thinFactoryVersion ?? "";
+    return parseYaml(GithubWorkflowGenerator.generate({ ...config, thinFactoryVersion })) as GeneratedWorkflow;
   }
 }
 
-const PINNED_CONFIG = "factory_version: v0.1.0\n";
+const PINNED_CONFIG = "thin_factory_version: v0.1.0\n";
 
 describe("GithubWorkflowGenerator.generate triggers", () => {
   it("fires one cron per schedule in the config", async () => {
@@ -119,7 +119,7 @@ class WorkflowSteps {
 }
 
 describe("GithubWorkflowGenerator.generate route job", () => {
-  it("checks out the Project's default branch and the Thin Factory at factory_version, with the deploy key only in that checkout", async () => {
+  it("checks out the Project's default branch and the Thin Factory at thin_factory_version, with the deploy key only in that checkout", async () => {
     const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
 
     const route = workflow.jobs.route;

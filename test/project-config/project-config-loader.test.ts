@@ -19,7 +19,7 @@ describe("ProjectConfigLoader.load", () => {
     assert.deepEqual(config.owners, []);
     assert.deepEqual(config.checkCommands, []);
     assert.deepEqual(config.ciWorkflows, []);
-    assert.equal(config.factoryVersion, undefined);
+    assert.equal(config.thinFactoryVersion, undefined);
     assert.equal(config.tracker, undefined);
     assert.equal(config.codeHost, undefined);
     assert.equal(config.identities, undefined);
