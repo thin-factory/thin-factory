@@ -12,6 +12,7 @@ interface WorkflowDispatchInput {
 }
 
 interface WorkflowStep {
+  readonly name?: string;
   readonly id?: string;
   readonly env?: Readonly<Record<string, string>>;
   readonly uses?: string;
@@ -31,6 +32,7 @@ interface WorkflowJob {
 }
 
 interface GeneratedWorkflow {
+  readonly name: string;
   readonly permissions: Readonly<Record<string, string>>;
   readonly jobs: { readonly route: WorkflowJob; readonly run: WorkflowJob };
   readonly on: {
@@ -119,6 +121,15 @@ class WorkflowSteps {
 }
 
 describe("GithubWorkflowGenerator.generate route job", () => {
+  it("names the workflow and the steps that check out and install the Thin Factory", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    const stepNames = workflow.jobs.route.steps.map((step) => step.name);
+    assert.equal(workflow.name, "Thin Factory");
+    assert.ok(stepNames.includes("Check out the Thin Factory at the pinned version (actions/checkout v4.4.0)"), stepNames.join(", "));
+    assert.ok(stepNames.includes("Install the Thin Factory"), stepNames.join(", "));
+  });
+
   it("checks out the Project's default branch and the Thin Factory at thin_factory_version, with the deploy key only in that checkout", async () => {
     const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
 
