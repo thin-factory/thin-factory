@@ -57,13 +57,13 @@ describe("AgentRunner.run outcome", () => {
 describe("AgentRunner.run environment", () => {
   it("passes the agent only the variables on its allowlist", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const environment = { HOME: "/home/factory", LINEAR_API_KEY: "linear-key", CLAUDE_CODE_OAUTH_TOKEN: "claude-token", FACTORY_UNLISTED_SECRET: "secret" };
+    const environment = { HOME: "/home/thin-factory", LINEAR_API_KEY: "linear-key", CLAUDE_CODE_OAUTH_TOKEN: "claude-token", THIN_FACTORY_UNLISTED_SECRET: "secret" };
 
     await new AgentRunner(new ProcessRunner()).run(AgentRequests.triage(harnessStub, environment));
 
     const variableNames = await harnessStub.recordedVariableNames();
     assert.ok(["PATH", "HOME", "LINEAR_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"].every((name) => variableNames.includes(name)), variableNames.join(", "));
-    assert.ok(!variableNames.includes("FACTORY_UNLISTED_SECRET"), variableNames.join(", "));
+    assert.ok(!variableNames.includes("THIN_FACTORY_UNLISTED_SECRET"), variableNames.join(", "));
   });
 
   it("passes the agent the Codex credentials", async () => {
@@ -80,7 +80,7 @@ describe("AgentRunner.run environment", () => {
 describe("AgentRunner.run Build variables", () => {
   it("passes the agent the GitHub token and the pick file", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const environment = { GH_TOKEN: "builder-token", THIN_FACTORY_PICK_FILE: "/tmp/factory-pick/pick" };
+    const environment = { GH_TOKEN: "builder-token", THIN_FACTORY_PICK_FILE: "/tmp/thin-factory-pick/pick" };
 
     await new AgentRunner(new ProcessRunner()).run(AgentRequests.triage(harnessStub, environment));
 
