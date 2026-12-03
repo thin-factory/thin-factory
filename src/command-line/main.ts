@@ -1,3 +1,3 @@
-import { FactoryCommandLine } from "./thin-factory-command-line.ts";
+import { ThinFactoryCommandLine } from "./thin-factory-command-line.ts";
 
-process.exitCode = await new FactoryCommandLine(process.stdout).run(process.argv.slice(2));
+process.exitCode = await new ThinFactoryCommandLine(process.stdout).run(process.argv.slice(2));
