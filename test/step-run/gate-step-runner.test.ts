@@ -221,7 +221,7 @@ describe("GateStepRunner.run", () => {
     await assert.rejects(harnessStub.recordedInput());
   });
 
-  it("skips a dispatched PR whose head isn't a Factory branch, without reading an Issue", async () => {
+  it("skips a dispatched PR whose head isn't a Thin Factory branch, without reading an Issue", async () => {
     const harnessStub = await HarnessStub.install(0);
     const issueStatusReader = new StubIssueStatusReader();
     const pullRequestHeadReader = new StubPullRequestHeadReader({ branch: "feature/x" });

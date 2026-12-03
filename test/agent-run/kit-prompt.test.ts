@@ -33,7 +33,7 @@ class KitFixture {
 const SCHEDULE_FACTS = { event: { kind: "schedule", schedule: "triage" }, statusLines: true } as const;
 
 describe("KitPrompt.compose run facts", () => {
-  it("states each field of the Factory Event", async () => {
+  it("states each field of the Thin Factory Event", async () => {
     const prompt = await KitPrompt.compose("triage", await KitFixture.triageSources(), {
       event: { kind: "schedule", schedule: "triage" },
       statusLines: true,
@@ -64,7 +64,7 @@ describe("KitPrompt.compose run facts", () => {
     assert.doesNotMatch(triagePrompt, /Build call/);
   });
 
-  it("states the Gate round with its mode when the Factory counted one", async () => {
+  it("states the Gate round with its mode when the Thin Factory counted one", async () => {
     const gateSources = { ...(await KitFixture.triageSources()), factoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/gate/gate.md", "providers/linear/usage.md", "providers/github/usage.md"]) };
     const facts = { event: { kind: "dispatch", step: "gate" }, statusLines: true } as const;
 
@@ -149,8 +149,8 @@ describe("KitPrompt.compose missing Project files", () => {
   });
 });
 
-describe("KitPrompt.compose Factory directory", () => {
-  it("says Kit paths such as kits/… and providers/… are relative to the Factory directory", async () => {
+describe("KitPrompt.compose Thin Factory directory", () => {
+  it("says Kit paths such as kits/… and providers/… are relative to the Thin Factory directory", async () => {
     const sources = await KitFixture.triageSources();
 
     const prompt = await KitPrompt.compose("triage", sources, SCHEDULE_FACTS);

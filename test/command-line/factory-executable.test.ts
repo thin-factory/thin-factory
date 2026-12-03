@@ -86,7 +86,7 @@ describe("bin/factory route", () => {
     assert.equal(outcome.stdout, "event schedule (nightly) → no route\n");
   });
 
-  it("prints the Owner Decision for an Owner's comment on a Factory PR", async () => {
+  it("prints the Owner Decision for an Owner's comment on a Thin Factory PR", async () => {
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_OWNER);
 
     const outcome = await FactoryExecutable.run(["route", "pr.comment", "--pr", "57", "--branch", "factory/KUD-42", "--actor", "mohasarc"], {
@@ -110,7 +110,7 @@ describe("bin/factory route", () => {
     assert.equal(outcome.stdout, "event pr.comment (pr feature/x, actor mohasarc) → no route\n");
   });
 
-  it("routes an opened Factory PR to the Gate only when the Project lists no CI workflows", async () => {
+  it("routes an opened Thin Factory PR to the Gate only when the Project lists no CI workflows", async () => {
     const withoutContinuousIntegration = await ConfiguredProject.withConfig("ci_workflows: []\n");
     const withContinuousIntegration = await ConfiguredProject.withConfig("ci_workflows: [CI]\n");
     const openedArgs = ["route", "pr.opened", "--pr", "57", "--branch", "factory/KUD-42", "--author", "factory-builder", "--actor", "factory-builder"];
@@ -294,7 +294,7 @@ describe("bin/factory entry github", () => {
     await assert.rejects(harnessStub.recordedInput());
   });
 
-  it("runs the Owner Decision for an Owner's comment on a Factory PR, stating the PR number in the agent's prompt", async () => {
+  it("runs the Owner Decision for an Owner's comment on a Thin Factory PR, stating the PR number in the agent's prompt", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_OWNER);
     const issueCommentEventPath = fileURLToPath(new URL("../fixtures/github-events/issue-comment.json", import.meta.url));

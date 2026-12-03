@@ -47,11 +47,11 @@ describe("Router.select with the default route table for the Owner Decision", ()
   ];
 
   for (const ownerActedEvent of ownerActedEvents) {
-    it(`selects the Owner Decision for ${ownerActedEvent.kind} by an Owner on a Factory PR`, () => {
+    it(`selects the Owner Decision for ${ownerActedEvent.kind} by an Owner on a Thin Factory PR`, () => {
       assert.deepEqual(router.select(ownerActedEvent).steps, ["owner-decision"]);
     });
 
-    it(`selects no Step for ${ownerActedEvent.kind} by a non-Owner on a Factory PR`, () => {
+    it(`selects no Step for ${ownerActedEvent.kind} by a non-Owner on a Thin Factory PR`, () => {
       assert.deepEqual(router.select({ ...ownerActedEvent, actor: "factory-builder" }).steps, []);
     });
 
@@ -60,7 +60,7 @@ describe("Router.select with the default route table for the Owner Decision", ()
     });
   }
 
-  it("selects the Owner Decision for a merged Factory PR, whatever its author", () => {
+  it("selects the Owner Decision for a merged Thin Factory PR, whatever its author", () => {
     const builderMerged = router.select({ kind: "pr.merged", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" } });
     const strangerMerged = router.select({ kind: "pr.merged", pullRequest: { number: 57, branch: "factory/KUD-42", author: "someone-else" } });
 
@@ -114,7 +114,7 @@ describe("Router.select pr.branch filter", () => {
 describe("Router.select with the default route table for the Gate", () => {
   const router = new Router(RouteTable.default(), NO_ROLES);
 
-  it("selects the Gate when checks complete on a Factory PR", () => {
+  it("selects the Gate when checks complete on a Thin Factory PR", () => {
     const decision = router.select({ kind: "checks.completed", pullRequest: { number: 57, branch: "factory/KUD-42" }, conclusion: "success" });
 
     assert.deepEqual(decision.steps, ["gate"]);
@@ -136,13 +136,13 @@ describe("Router.select with the default route table for the Gate", () => {
     actor: "factory-builder",
   };
 
-  it("selects the Gate when a Factory PR opens in a Project without CI", () => {
+  it("selects the Gate when a Thin Factory PR opens in a Project without CI", () => {
     const decision = new Router(RouteTable.default(), { ...NO_ROLES, continuousIntegration: "absent" }).select(factoryPullRequestOpened);
 
     assert.deepEqual(decision.steps, ["gate"]);
   });
 
-  it("selects no Step when a Factory PR opens in a Project with CI", () => {
+  it("selects no Step when a Thin Factory PR opens in a Project with CI", () => {
     const decision = new Router(RouteTable.default(), { ...NO_ROLES, continuousIntegration: "present" }).select(factoryPullRequestOpened);
 
     assert.deepEqual(decision.steps, []);

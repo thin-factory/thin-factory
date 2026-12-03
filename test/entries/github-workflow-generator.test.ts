@@ -119,7 +119,7 @@ class WorkflowSteps {
 }
 
 describe("GithubWorkflowGenerator.generate route job", () => {
-  it("checks out the Project's default branch and the Factory at factory_version, with the deploy key only in that checkout", async () => {
+  it("checks out the Project's default branch and the Thin Factory at factory_version, with the deploy key only in that checkout", async () => {
     const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
 
     const route = workflow.jobs.route;
@@ -148,7 +148,7 @@ describe("GithubWorkflowGenerator.generate route job", () => {
     assert.doesNotMatch(routeJobText, /LINEAR_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|CODEX_API_KEY/);
   });
 
-  it("installs the Factory's production dependencies and outputs the Steps factory entry github selects", async () => {
+  it("installs the Thin Factory's production dependencies and outputs the Steps factory entry github selects", async () => {
     const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
 
     const route = workflow.jobs.route;
@@ -235,7 +235,7 @@ describe("GithubWorkflowGenerator.generate run job Harnesses", () => {
     assert.equal(runStepEnvironment.CODEX_API_KEY, "${{ secrets.CODEX_API_KEY }}");
   });
 
-  it("passes secrets only to the Factory checkout and the Step run", async () => {
+  it("passes secrets only to the Thin Factory checkout and the Step run", async () => {
     const workflow = await GeneratedWorkflowOf.config(`${PINNED_CONFIG}harness: { default: codex }\n`);
 
     const run = workflow.jobs.run;

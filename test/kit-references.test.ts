@@ -105,7 +105,7 @@ class HarnessNeutrality {
 }
 
 describe("Kit references", () => {
-  it("resolve every Factory path a Kit, Provider doc, template, skill or the README names", async () => {
+  it("resolve every Thin Factory path a Kit, Provider doc, template, skill or the README names", async () => {
     const markdownFiles = await KitReferences.markdownFiles();
 
     const unresolved = await KitReferences.unresolved(markdownFiles);
