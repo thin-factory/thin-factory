@@ -5,7 +5,7 @@
         {
           "id": "8b1f2c3d-0000-4000-8000-000000000003",
           "identifier": "KUD-3",
-          "state": { "name": "Ready" },
+          "state": { "name": "Todo" },
           "labels": { "nodes": [{ "name": "type:feature" }, { "name": "owner-held" }] },
           "inverseRelations": { "nodes": [] },
           "children": { "nodes": [] }
@@ -13,7 +13,7 @@
         {
           "id": "8b1f2c3d-0000-4000-8000-000000000004",
           "identifier": "KUD-4",
-          "state": { "name": "Ready" },
+          "state": { "name": "Todo" },
           "labels": { "nodes": [{ "name": "type:bug" }] },
           "inverseRelations": {
             "nodes": [

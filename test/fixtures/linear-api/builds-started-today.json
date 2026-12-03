@@ -22,7 +22,7 @@
         },
         {
           "history": {
-            "nodes": [{ "createdAt": "2026-12-02T06:00:00.000Z", "toState": { "name": "Ready" } }]
+            "nodes": [{ "createdAt": "2026-12-02T06:00:00.000Z", "toState": { "name": "Todo" } }]
           }
         }
       ],
