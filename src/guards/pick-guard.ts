@@ -18,26 +18,34 @@ export interface PickRejection {
 }
 
 export type PickResult =
-  | { readonly kind: "picked"; readonly candidate: PickCandidate; readonly rejections: readonly PickRejection[] }
+  | { readonly kind: "picked"; readonly candidate: PickCandidate; readonly claimStatus: string; readonly rejections: readonly PickRejection[] }
   | { readonly kind: "idle"; readonly rejections: readonly PickRejection[] };
 
 export class PickGuard {
   static readonly TODO_STATUS = "Todo";
 
+  static readonly IN_PROGRESS_STATUS = "In Progress";
+
   static readonly HELD_LABEL = "owner-held";
+
+  private static readonly CLAIM_STATUS_BY_PICK_STATUS: ReadonlyMap<string, string> = new Map([[PickGuard.TODO_STATUS, PickGuard.IN_PROGRESS_STATUS]]);
 
   static firstEligible(candidates: readonly PickCandidate[]): PickResult {
     const rejections: PickRejection[] = [];
     for (const candidate of candidates) {
+      const claimStatus = PickGuard.CLAIM_STATUS_BY_PICK_STATUS.get(candidate.statusName);
+      if (claimStatus === undefined) {
+        rejections.push({ identifier: candidate.identifier, reason: `not in Todo (${candidate.statusName})` });
+        continue;
+      }
       const reason = PickGuard.rejectionReasonOf(candidate);
-      if (reason === undefined) return { kind: "picked", candidate, rejections };
+      if (reason === undefined) return { kind: "picked", candidate, claimStatus, rejections };
       rejections.push({ identifier: candidate.identifier, reason });
     }
     return { kind: "idle", rejections };
   }
 
   private static rejectionReasonOf(candidate: PickCandidate): string | undefined {
-    if (candidate.statusName !== PickGuard.TODO_STATUS) return `not in Todo (${candidate.statusName})`;
     if (candidate.labelNames.includes(PickGuard.HELD_LABEL)) return "held";
     const openBlockers = candidate.blockers.filter((blocker) => !blocker.finished);
     if (openBlockers.length > 0) return `blocked by ${openBlockers.map((blocker) => blocker.identifier).join(", ")}`;
