@@ -66,7 +66,7 @@ class StubPickSnapshotReader extends LinearPickSnapshotReader {
 }
 
 class RecordingIssueClaim extends LinearIssueClaim {
-  readonly claims: { readonly issueId: string; readonly afterBuildCall: boolean }[] = [];
+  readonly claims: { readonly issueId: string; readonly statusName: string; readonly afterBuildCall: boolean }[] = [];
 
   private readonly harnessStub: HarnessStub;
 
@@ -75,9 +75,9 @@ class RecordingIssueClaim extends LinearIssueClaim {
     this.harnessStub = harnessStub;
   }
 
-  override async moveToInProgress(issueId: string): Promise<void> {
+  override async moveTo(issueId: string, statusName: string): Promise<void> {
     const buildInput = await this.harnessStub.recordedBuildInput();
-    this.claims.push({ issueId, afterBuildCall: buildInput !== undefined });
+    this.claims.push({ issueId, statusName, afterBuildCall: buildInput !== undefined });
   }
 }
 
@@ -86,8 +86,8 @@ class FailingIssueClaim extends LinearIssueClaim {
     super(UNREACHABLE_LINEAR_CLIENT, "KUD");
   }
 
-  override moveToInProgress(issueId: string): Promise<void> {
-    return Promise.reject(new Error(`Linear did not move Issue ${issueId} to In Progress`));
+  override moveTo(issueId: string, statusName: string): Promise<void> {
+    return Promise.reject(new Error(`Linear did not move Issue ${issueId} to ${statusName}`));
   }
 }
 
@@ -123,7 +123,7 @@ describe("BuildStepRunner.run", () => {
     assert.deepEqual(outcome, { kind: "built", identifier: "KUD-5", agentOutcome: { kind: "succeeded" } });
     assert.match((await harnessStub.recordedPickInput()) ?? "", /^Build call: pick$/m);
     assert.deepEqual(pickSnapshotReader.readIdentifiers, [["KUD-3", "KUD-5"]]);
-    assert.deepEqual(issueClaim.claims, [{ issueId: "id-KUD-5", afterBuildCall: false }]);
+    assert.deepEqual(issueClaim.claims, [{ issueId: "id-KUD-5", statusName: "In Progress", afterBuildCall: false }]);
     assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: KUD-5$/m);
   });
 

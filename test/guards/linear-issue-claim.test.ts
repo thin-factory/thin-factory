@@ -8,7 +8,7 @@ import { LinearApiStub } from "../support/linear-api-stub.ts";
 
 const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
-const IN_PROGRESS_STATE = { data: { workflowStates: { nodes: [{ id: "state-in-progress" }] } } };
+const FIXING_STATE = { data: { workflowStates: { nodes: [{ id: "state-fixing" }] } } };
 
 class GuardQuery {
   static read(fileName: string): Promise<string> {
@@ -16,36 +16,36 @@ class GuardQuery {
   }
 }
 
-describe("LinearIssueClaim.moveToInProgress", () => {
-  it("moves the Issue to the In Progress state of the Project's team", async () => {
-    const linearApi = LinearApiStub.answering(IN_PROGRESS_STATE, { data: { issueUpdate: { success: true } } });
+describe("LinearIssueClaim.moveTo", () => {
+  it("moves the Issue to the named state of the Project's team", async () => {
+    const linearApi = LinearApiStub.answering(FIXING_STATE, { data: { issueUpdate: { success: true } } });
     const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
 
-    await new LinearIssueClaim(client, "KUD").moveToInProgress("issue-42");
+    await new LinearIssueClaim(client, "KUD").moveTo("issue-42", "Fixing");
 
     assert.deepEqual(
       linearApi.requests.map((request) => request.body),
       [
-        { query: await GuardQuery.read("workflow-states.graphql"), variables: { team: "KUD", name: "In Progress" } },
-        { query: await GuardQuery.read("move-issue.graphql"), variables: { issueId: "issue-42", stateId: "state-in-progress" } },
+        { query: await GuardQuery.read("workflow-states.graphql"), variables: { team: "KUD", name: "Fixing" } },
+        { query: await GuardQuery.read("move-issue.graphql"), variables: { issueId: "issue-42", stateId: "state-fixing" } },
       ],
     );
   });
 });
 
-describe("LinearIssueClaim.moveToInProgress failures", () => {
-  it("fails naming the team when it has no In Progress state, and moves nothing", async () => {
+describe("LinearIssueClaim.moveTo failures", () => {
+  it("fails naming the team when it has no state of that name, and moves nothing", async () => {
     const linearApi = LinearApiStub.answering({ data: { workflowStates: { nodes: [] } } });
     const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
 
-    await assert.rejects(new LinearIssueClaim(client, "KUD").moveToInProgress("issue-42"), /KUD has no In Progress state/);
+    await assert.rejects(new LinearIssueClaim(client, "KUD").moveTo("issue-42", "Fixing"), /KUD has no Fixing state/);
     assert.equal(linearApi.requests.length, 1);
   });
 
   it("fails when Linear doesn't move the Issue", async () => {
-    const linearApi = LinearApiStub.answering(IN_PROGRESS_STATE, { data: { issueUpdate: { success: false } } });
+    const linearApi = LinearApiStub.answering(FIXING_STATE, { data: { issueUpdate: { success: false } } });
     const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
 
-    await assert.rejects(new LinearIssueClaim(client, "KUD").moveToInProgress("issue-42"), /issue-42.*In Progress/);
+    await assert.rejects(new LinearIssueClaim(client, "KUD").moveTo("issue-42", "Fixing"), /issue-42.*Fixing/);
   });
 });
