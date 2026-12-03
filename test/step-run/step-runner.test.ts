@@ -43,7 +43,7 @@ describe("StepRunner.run", () => {
 
     const expectedPrompt = await KitPrompt.compose(
       "triage",
-      { factoryDirectory: FACTORY_DIRECTORY, projectDirectory, trackerProvider: "linear", codeHostProvider: "github" },
+      { thinFactoryDirectory: FACTORY_DIRECTORY, projectDirectory, trackerProvider: "linear", codeHostProvider: "github" },
       { event, statusLines: true },
     );
     assert.deepEqual(outcome, { kind: "succeeded" });

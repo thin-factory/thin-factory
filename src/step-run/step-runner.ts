@@ -27,7 +27,7 @@ export class StepRunner {
     const prompt = await KitPrompt.compose(
       step,
       {
-        factoryDirectory: context.factoryDirectory,
+        thinFactoryDirectory: context.factoryDirectory,
         projectDirectory: context.projectDirectory,
         trackerProvider: StepRunner.TRACKER_PROVIDER,
         codeHostProvider: StepRunner.CODE_HOST_PROVIDER,

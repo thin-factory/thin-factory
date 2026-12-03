@@ -4,7 +4,7 @@ import type { GateRoundAssessment } from "../guards/gate-round-guard.ts";
 import type { ThinFactoryEvent, StepName } from "../routing/thin-factory-event.ts";
 
 export interface KitPromptSources {
-  readonly factoryDirectory: string;
+  readonly thinFactoryDirectory: string;
   readonly projectDirectory: string;
   readonly trackerProvider: string;
   readonly codeHostProvider: string;
@@ -34,7 +34,7 @@ export class KitPrompt {
     const kitFiles = await KitPrompt.kitFiles(step, sources);
     const sections = [
       KitPrompt.readingSection(step, kitFiles),
-      KitPrompt.factoryDirectorySection(sources.factoryDirectory),
+      KitPrompt.thinFactoryDirectorySection(sources.thinFactoryDirectory),
       KitPrompt.eventSection(facts.event),
       ...KitPrompt.buildCallSections(facts.buildCall),
       ...KitPrompt.gateRoundSections(facts.gateRound),
@@ -45,16 +45,16 @@ export class KitPrompt {
   }
 
   private static async kitFiles(step: StepName, sources: KitPromptSources): Promise<string[]> {
-    const factoryFiles = await Promise.all(
+    const thinFactoryFiles = await Promise.all(
       [KitPrompt.SHARED_KIT_DIRECTORY, `kits/${step}`, `providers/${sources.trackerProvider}`, `providers/${sources.codeHostProvider}`].map((kitDirectory) =>
-        KitPrompt.markdownFilesIn(path.join(sources.factoryDirectory, kitDirectory)),
+        KitPrompt.markdownFilesIn(path.join(sources.thinFactoryDirectory, kitDirectory)),
       ),
     );
     const projectFiles = ["AGENTS.md", ".thin-factory/project.md", `.thin-factory/steps/${step}.md`].map((projectFile) =>
       path.join(sources.projectDirectory, projectFile),
     );
     const existingProjectFiles = await KitPrompt.existingFiles(projectFiles);
-    return [...factoryFiles.flat(), ...existingProjectFiles];
+    return [...thinFactoryFiles.flat(), ...existingProjectFiles];
   }
 
   private static async existingFiles(filePaths: readonly string[]): Promise<string[]> {
@@ -88,8 +88,8 @@ export class KitPrompt {
     ].join("\n");
   }
 
-  private static factoryDirectorySection(factoryDirectory: string): string {
-    return `Kit paths such as kits/… and providers/… are relative to the Thin Factory directory: ${factoryDirectory}`;
+  private static thinFactoryDirectorySection(thinFactoryDirectory: string): string {
+    return `Kit paths such as kits/… and providers/… are relative to the Thin Factory directory: ${thinFactoryDirectory}`;
   }
 
   private static eventSection(event: ThinFactoryEvent): string {
