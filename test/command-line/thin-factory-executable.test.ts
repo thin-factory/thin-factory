@@ -564,11 +564,11 @@ describe("bin/thin-factory run", () => {
 
     const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
       workingDirectory: projectDirectory,
-      environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(ONE_FAILED_GATE_ROUND, "Building") },
+      environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(ONE_FAILED_GATE_ROUND, "In Progress") },
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.equal(outcome.stdout, "event dispatch (gate) → gate\ngate: skipped, KUD-42 is Building, not In Review\n");
+    assert.equal(outcome.stdout, "event dispatch (gate) → gate\ngate: skipped, KUD-42 is In Progress, not In Review\n");
     await assert.rejects(harnessStub.recordedInput());
   });
 

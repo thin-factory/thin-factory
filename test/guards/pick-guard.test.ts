@@ -33,12 +33,12 @@ describe("PickGuard.firstEligible", () => {
   });
 
   it("rejects an Issue not in Todo, naming its status, and picks the next", () => {
-    const building = PickCandidates.todo("KUD-3", { statusName: "Building" });
+    const inProgress = PickCandidates.todo("KUD-3", { statusName: "In Progress" });
     const todo = PickCandidates.todo("KUD-5");
 
-    const result = PickGuard.firstEligible([building, todo]);
+    const result = PickGuard.firstEligible([inProgress, todo]);
 
-    assert.deepEqual(result, { kind: "picked", candidate: todo, rejections: [{ identifier: "KUD-3", reason: "not in Todo (Building)" }] });
+    assert.deepEqual(result, { kind: "picked", candidate: todo, rejections: [{ identifier: "KUD-3", reason: "not in Todo (In Progress)" }] });
   });
 
   it("rejects a Held Issue and picks the next", () => {
