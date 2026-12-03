@@ -68,12 +68,12 @@ describe("LinearCapsSnapshotReader.read", () => {
     assert.deepEqual(linearApi.requests[1]?.body.variables, { team: "KUD", status: "In Progress", first: LinearCapsSnapshotReader.ISSUE_PAGE_SIZE, after: "cursor-2" });
   });
 
-  it("counts moves to In Progress since 00:00 UTC over the team's Issues updated since then", async () => {
+  it("counts moves to In Progress or Fixing since 00:00 UTC over the team's Issues updated since then", async () => {
     const linearApi = LinearApiStub.answering(IssuePage.of(0), IssuePage.of(0), IssuePage.of(0), await LinearFixture.read("builds-started-today.json"));
 
     const snapshot = await CapsReading.readerOf(linearApi).read();
 
-    assert.equal(snapshot.buildsStartedToday, 2);
+    assert.equal(snapshot.buildsStartedToday, 3);
     assert.deepEqual(linearApi.requests[3]?.body, {
       query: await GuardQuery.read("builds-started-today.graphql"),
       variables: { team: "KUD", since: UTC_MIDNIGHT, first: LinearCapsSnapshotReader.ISSUE_PAGE_SIZE, historyFirst: LinearCapsSnapshotReader.HISTORY_PAGE_SIZE, after: null },

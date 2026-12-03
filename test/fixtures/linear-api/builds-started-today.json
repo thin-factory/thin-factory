@@ -22,7 +22,12 @@
         },
         {
           "history": {
-            "nodes": [{ "createdAt": "2026-12-02T06:00:00.000Z", "toState": { "name": "Todo" } }]
+            "nodes": [
+              { "createdAt": "2026-12-02T08:40:00.000Z", "toState": { "name": "Fixing" } },
+              { "createdAt": "2026-12-02T08:30:00.000Z", "toState": { "name": "Needs Fix" } },
+              { "createdAt": "2026-12-02T06:00:00.000Z", "toState": { "name": "Todo" } },
+              { "createdAt": "2026-12-01T22:00:00.000Z", "toState": { "name": "Fixing" } }
+            ]
           }
         }
       ],
