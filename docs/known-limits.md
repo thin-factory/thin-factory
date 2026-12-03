@@ -33,7 +33,7 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 
 ### Build
 
-- Builds run one at a time: the caps and the Orphaned Build rules assume it. GitHub Actions runs one Build at a time; a local `factory run build` alongside a scheduled one breaks that.
+- Builds run one at a time: the caps and the Orphaned Build rules assume it. GitHub Actions runs one Build at a time; a local `thin-factory run build` alongside a scheduled one breaks that.
 - Builds per day are the Issues' moves to Building since 00:00 UTC in Linear history. Any move counts, the Owner's too, and only the first 50 history entries of an Issue are read.
 - The caps count Issues by the state names `Building` and `In Review`. A state named otherwise counts 0, and its cap passes.
 - A claim that fails after the pick guard passed leaves the Issue Ready. A Build that crashes leaves it in Building, and the next pick call returns it as an Orphaned Build.
@@ -52,7 +52,7 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 - An Owner note that arrives in the seconds between a Build's last read in Building and its In Review move is addressed with the Issue In Review, so a `checks.completed` for the old head can Gate it.
 - Install's push to the default branch is a `main.moved`, so it starts one Gate run. That run finds no Thin Factory PR and changes nothing.
 - An Owner's dispatch for a PR whose head the Gate already judged judges it again. A new failure adds a round.
-- `main.moved`, and a dispatch without a PR, only re-check mergeability. A PR that missed its Gate is gated by `factory run gate --pr <number>` or by its next CI completion.
+- `main.moved`, and a dispatch without a PR, only re-check mergeability. A PR that missed its Gate is gated by `thin-factory run gate --pr <number>` or by its next CI completion.
 
 ### Owner Decision
 
