@@ -12,7 +12,7 @@ interface KitReference {
 }
 
 class KitReferences {
-  private static readonly FACTORY_DIRECTORY = fileURLToPath(new URL("..", import.meta.url));
+  private static readonly THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("..", import.meta.url));
 
   private static readonly SCANNED_DIRECTORIES = ["kits", "providers", "templates", "skills"];
 
@@ -33,20 +33,20 @@ class KitReferences {
   private static readonly EXTERNAL_LINK = /^([a-z]+:|#)/;
 
   static async markdownFiles(): Promise<string[]> {
-    const scannedDirectories = KitReferences.SCANNED_DIRECTORIES.map((directory) => path.join(KitReferences.FACTORY_DIRECTORY, directory)).filter(
+    const scannedDirectories = KitReferences.SCANNED_DIRECTORIES.map((directory) => path.join(KitReferences.THIN_FACTORY_DIRECTORY, directory)).filter(
       (directory) => existsSync(directory),
     );
     const filesPerDirectory = await Promise.all(scannedDirectories.map((directory) => readdir(directory, { recursive: true })));
     const directoryFiles = scannedDirectories.flatMap((directory, index) =>
       (filesPerDirectory[index] ?? []).filter((file) => file.endsWith(".md")).map((file) => path.join(directory, file)),
     );
-    const scannedFiles = KitReferences.SCANNED_FILES.map((file) => path.join(KitReferences.FACTORY_DIRECTORY, file)).filter((file) => existsSync(file));
+    const scannedFiles = KitReferences.SCANNED_FILES.map((file) => path.join(KitReferences.THIN_FACTORY_DIRECTORY, file)).filter((file) => existsSync(file));
     return [...directoryFiles, ...scannedFiles];
   }
 
   static async unresolved(markdownFiles: readonly string[]): Promise<KitReference[]> {
-    const factoryOwnedFiles = markdownFiles.filter((markdownFile) => !KitReferences.isVendored(markdownFile));
-    const referencesPerFile = await Promise.all(factoryOwnedFiles.map((markdownFile) => KitReferences.referencesIn(markdownFile)));
+    const thinFactoryOwnedFiles = markdownFiles.filter((markdownFile) => !KitReferences.isVendored(markdownFile));
+    const referencesPerFile = await Promise.all(thinFactoryOwnedFiles.map((markdownFile) => KitReferences.referencesIn(markdownFile)));
     return referencesPerFile.flat().filter((reference) => !existsSync(reference.resolvedPath));
   }
 
@@ -55,20 +55,20 @@ class KitReferences {
   }
 
   static relativePath(markdownFile: string): string {
-    return path.relative(KitReferences.FACTORY_DIRECTORY, markdownFile);
+    return path.relative(KitReferences.THIN_FACTORY_DIRECTORY, markdownFile);
   }
 
   private static async referencesIn(markdownFile: string): Promise<KitReference[]> {
     const text = (await readFile(markdownFile, "utf8")).replace(KitReferences.FENCED_BLOCK, "");
-    const factoryPaths = [...text.matchAll(KitReferences.CODE_SPAN)]
+    const thinFactoryPaths = [...text.matchAll(KitReferences.CODE_SPAN)]
       .map((match) => match[1] ?? "")
       .filter((codeSpan) => KitReferences.PATH_LIKE.test(codeSpan) && !KitReferences.isProjectPath(codeSpan))
-      .map((referencedPath) => ({ markdownFile, referencedPath, resolvedPath: path.join(KitReferences.FACTORY_DIRECTORY, referencedPath) }));
+      .map((referencedPath) => ({ markdownFile, referencedPath, resolvedPath: path.join(KitReferences.THIN_FACTORY_DIRECTORY, referencedPath) }));
     const linkedPaths = [...text.matchAll(KitReferences.LINK_TARGET)]
       .map((match) => match[1] ?? "")
       .filter((linkTarget) => !KitReferences.EXTERNAL_LINK.test(linkTarget))
       .map((referencedPath) => ({ markdownFile, referencedPath, resolvedPath: path.join(path.dirname(markdownFile), referencedPath) }));
-    return [...factoryPaths, ...linkedPaths];
+    return [...thinFactoryPaths, ...linkedPaths];
   }
 
   private static isVendored(markdownFile: string): boolean {
