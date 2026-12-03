@@ -28,6 +28,10 @@ class PickCandidates {
   static todo(identifier: string, changes: Partial<PickCandidate> = {}): PickCandidate {
     return { identifier, issueId: `id-${identifier}`, statusName: "Todo", labelNames: [], blockers: [], subIssueCount: 0, ...changes };
   }
+
+  static needsFix(identifier: string): PickCandidate {
+    return PickCandidates.todo(identifier, { statusName: "Needs Fix" });
+  }
 }
 
 const BELOW_EVERY_CAP: CapsSnapshot = { buildingCount: 0, inReviewCount: 0, buildsStartedToday: 0 };
@@ -125,6 +129,17 @@ describe("BuildStepRunner.run", () => {
     assert.deepEqual(pickSnapshotReader.readIdentifiers, [["KUD-3", "KUD-5"]]);
     assert.deepEqual(issueClaim.claims, [{ issueId: "id-KUD-5", statusName: "In Progress", afterBuildCall: false }]);
     assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: KUD-5$/m);
+  });
+
+  it("claims a picked Needs Fix Issue into Fixing before the build call", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
+    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.needsFix("KUD-7")]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+
+    await BuildRun.runnerOf(pickSnapshotReader, issueClaim).run(await BuildRun.context(harnessStub));
+
+    assert.deepEqual(issueClaim.claims, [{ issueId: "id-KUD-7", statusName: "Fixing", afterBuildCall: false }]);
+    assert.match((await harnessStub.recordedBuildInput()) ?? "", /^- claimed Issue: KUD-7$/m);
   });
 
   it("idles without claiming or building when no picked Issue is eligible, naming each rejection", async () => {

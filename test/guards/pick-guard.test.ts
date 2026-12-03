@@ -6,6 +6,10 @@ class PickCandidates {
   static todo(identifier: string, changes: Partial<PickCandidate> = {}): PickCandidate {
     return { identifier, issueId: `id-${identifier}`, statusName: "Todo", labelNames: [], blockers: [], subIssueCount: 0, ...changes };
   }
+
+  static needsFix(identifier: string): PickCandidate {
+    return PickCandidates.todo(identifier, { statusName: "Needs Fix" });
+  }
 }
 
 describe("PickGuard.firstEligible", () => {
@@ -15,6 +19,14 @@ describe("PickGuard.firstEligible", () => {
     const result = PickGuard.firstEligible([candidate]);
 
     assert.deepEqual(result, { kind: "picked", candidate, claimStatus: "In Progress", rejections: [] });
+  });
+
+  it("picks a Needs Fix Issue, claiming it into Fixing", () => {
+    const candidate = PickCandidates.needsFix("KUD-7");
+
+    const result = PickGuard.firstEligible([candidate]);
+
+    assert.deepEqual(result, { kind: "picked", candidate, claimStatus: "Fixing", rejections: [] });
   });
 
   it("picks the first eligible Issue in the agent's order", () => {
