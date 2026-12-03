@@ -1,14 +1,14 @@
-# Factory
+# Thin Factory
 
-A software factory that advances a **Project** with minimal human involvement: work enters as **Ideas** and **Issues**, agents build it, and the **Owner** steers and approves.
+A software factory that advances a **Project** with minimal human involvement, as a thin layer that coordinates **Harnesses** and **Providers**: work enters as **Ideas** and **Issues**, agents build it, and the **Owner** steers and approves.
 
 ## Language
 
 ### Parties
 
-**Factory**:
-The reusable core of processes and rules that runs inside a **Project**. Opinionated about how work flows; neutral about what the Project is.
-_Avoid_: Engine, platform
+**Thin Factory**:
+The reusable core that runs inside a **Project**. A thin layer that coordinates **Harnesses** and **Providers**; ships default rules, **Kits** and loops, each replaceable per Project. Neutral about what the Project is.
+_Avoid_: Engine, platform, Factory
 
 **Project**:
 A codebase the **Factory** is installed into, greenfield or existing.
