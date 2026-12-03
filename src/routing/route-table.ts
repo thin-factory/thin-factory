@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
-import { FACTORY_EVENT_KINDS, STEP_NAMES, type FactoryEventKind, type StepName } from "./factory-event.ts";
+import { FACTORY_EVENT_KINDS, STEP_NAMES, type FactoryEventKind, type StepName } from "./thin-factory-event.ts";
 
 const AUTHOR_ROLES = ["builder", "owner", "any"] as const;
 

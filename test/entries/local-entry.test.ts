@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { LocalEntry, type LocalEventOptions } from "../../src/entries/local-entry.ts";
-import { FACTORY_EVENT_KINDS, type FactoryEvent, type FactoryEventKind } from "../../src/routing/factory-event.ts";
+import { FACTORY_EVENT_KINDS, type FactoryEvent, type FactoryEventKind } from "../../src/routing/thin-factory-event.ts";
 
 const EVERY_OPTION: LocalEventOptions = {
   schedule: "triage",

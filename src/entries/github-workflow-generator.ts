@@ -1,7 +1,7 @@
 import { stringify as stringifyYaml } from "yaml";
 import { HARNESS_NAMES, type HarnessName } from "../agent-run/harness-invocation.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
-import { STEP_NAMES } from "../routing/factory-event.ts";
+import { STEP_NAMES } from "../routing/thin-factory-event.ts";
 
 export interface PinnedProjectConfig extends ProjectConfig {
   readonly thinFactoryVersion: string;

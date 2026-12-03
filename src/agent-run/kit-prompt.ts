@@ -1,7 +1,7 @@
 import { access, readdir } from "node:fs/promises";
 import path from "node:path";
 import type { GateRoundAssessment } from "../guards/gate-round-guard.ts";
-import type { FactoryEvent, StepName } from "../routing/factory-event.ts";
+import type { FactoryEvent, StepName } from "../routing/thin-factory-event.ts";
 
 export interface KitPromptSources {
   readonly factoryDirectory: string;

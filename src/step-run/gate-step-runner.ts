@@ -3,7 +3,7 @@ import type { GithubGateRoundReader } from "../guards/github-gate-round-reader.t
 import type { GithubPullRequestHeadReader, GateHeadFacts } from "../guards/github-pull-request-head-reader.ts";
 import type { LinearIssueStatusReader } from "../guards/linear-issue-status-reader.ts";
 import { GateRoundGuard } from "../guards/gate-round-guard.ts";
-import type { FactoryEvent } from "../routing/factory-event.ts";
+import type { FactoryEvent } from "../routing/thin-factory-event.ts";
 import type { StepRunContext, StepRunner } from "./step-runner.ts";
 
 export interface GateStepRunnerCollaborators {

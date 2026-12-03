@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parse as parseYaml } from "yaml";
 import { GithubWorkflowGenerator } from "../../src/entries/github-workflow-generator.ts";
-import { STEP_NAMES } from "../../src/routing/factory-event.ts";
+import { STEP_NAMES } from "../../src/routing/thin-factory-event.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
 
 interface WorkflowDispatchInput {

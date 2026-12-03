@@ -8,7 +8,7 @@ import { GithubGuardClient } from "../../src/guards/github-guard-client.ts";
 import { GithubPullRequestHeadReader, type GateHeadFacts } from "../../src/guards/github-pull-request-head-reader.ts";
 import { LinearGuardClient } from "../../src/guards/linear-guard-client.ts";
 import { LinearIssueStatusReader } from "../../src/guards/linear-issue-status-reader.ts";
-import type { FactoryEvent } from "../../src/routing/factory-event.ts";
+import type { FactoryEvent } from "../../src/routing/thin-factory-event.ts";
 import { GateStepRunner } from "../../src/step-run/gate-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../../src/step-run/step-runner.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";

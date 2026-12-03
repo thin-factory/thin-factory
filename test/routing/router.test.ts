@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { PullRequestClosedEvent, PullRequestCommentEvent, PullRequestOpenedEvent, PullRequestReviewEvent } from "../../src/routing/factory-event.ts";
+import type { PullRequestClosedEvent, PullRequestCommentEvent, PullRequestOpenedEvent, PullRequestReviewEvent } from "../../src/routing/thin-factory-event.ts";
 import { RouteTable } from "../../src/routing/route-table.ts";
 import { Router, RoutingDecision, type RoleDirectory } from "../../src/routing/router.ts";
 

@@ -1,4 +1,4 @@
-import type { FactoryEvent, FactoryEventKind, StepName } from "../routing/factory-event.ts";
+import type { FactoryEvent, FactoryEventKind, StepName } from "../routing/thin-factory-event.ts";
 
 export interface LocalEventOptions {
   readonly schedule?: string;

@@ -1,4 +1,4 @@
-import type { FactoryEvent, StepName } from "./factory-event.ts";
+import type { FactoryEvent, StepName } from "./thin-factory-event.ts";
 import type { ActorRole, AuthorRole, ContinuousIntegrationPresence, Route, RouteTable } from "./route-table.ts";
 
 export class RoutingDecision {
