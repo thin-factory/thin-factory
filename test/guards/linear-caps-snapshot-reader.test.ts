@@ -6,7 +6,7 @@ import { LinearCapsSnapshotReader } from "../../src/guards/linear-caps-snapshot-
 import { LinearGuardClient } from "../../src/guards/linear-guard-client.ts";
 import { LinearApiStub } from "../support/linear-api-stub.ts";
 
-const FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
+const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
 const NOW = new Date("2026-12-02T09:30:00.000Z");
 
@@ -35,7 +35,7 @@ class IssuePage {
 
 class CapsReading {
   static readerOf(linearApi: LinearApiStub): LinearCapsSnapshotReader {
-    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: FACTORY_DIRECTORY });
+    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
     return new LinearCapsSnapshotReader({ client, team: "KUD", now: () => NOW });
   }
 }

@@ -11,7 +11,7 @@ import { StepRunner } from "../../src/step-run/step-runner.ts";
 import { HarnessStub } from "../support/harness-stub.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
 
-const FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
+const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
 class RecordingAgentRunner extends AgentRunner {
   readonly requests: AgentRequest[] = [];
@@ -36,14 +36,14 @@ describe("StepRunner.run", () => {
     const outcome = await new StepRunner(new AgentRunner(new ProcessRunner())).run("triage", {
       event,
       projectDirectory,
-      thinFactoryDirectory: FACTORY_DIRECTORY,
+      thinFactoryDirectory: THIN_FACTORY_DIRECTORY,
       environment: { PATH: harnessStub.searchPath() },
       config: await ConfiguredProject.validConfigOf(projectDirectory),
     });
 
     const expectedPrompt = await KitPrompt.compose(
       "triage",
-      { thinFactoryDirectory: FACTORY_DIRECTORY, projectDirectory, trackerProvider: "linear", codeHostProvider: "github" },
+      { thinFactoryDirectory: THIN_FACTORY_DIRECTORY, projectDirectory, trackerProvider: "linear", codeHostProvider: "github" },
       { event, statusLines: true },
     );
     assert.deepEqual(outcome, { kind: "succeeded" });
@@ -60,7 +60,7 @@ describe("StepRunner.run", () => {
     await new StepRunner(agentRunner).run("triage", {
       event,
       projectDirectory,
-      thinFactoryDirectory: FACTORY_DIRECTORY,
+      thinFactoryDirectory: THIN_FACTORY_DIRECTORY,
       environment: {},
       config: await ConfiguredProject.validConfigOf(projectDirectory),
     });

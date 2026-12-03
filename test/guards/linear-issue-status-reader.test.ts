@@ -6,12 +6,12 @@ import { LinearGuardClient } from "../../src/guards/linear-guard-client.ts";
 import { LinearIssueStatusReader } from "../../src/guards/linear-issue-status-reader.ts";
 import { LinearApiStub } from "../support/linear-api-stub.ts";
 
-const FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
+const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
 describe("LinearIssueStatusReader.statusOf", () => {
   it("reads the status name of the Issue with the identifier", async () => {
     const linearApi = LinearApiStub.answering({ data: { issue: { identifier: "KUD-42", state: { name: "In Review" } } } });
-    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: FACTORY_DIRECTORY });
+    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
 
     const status = await new LinearIssueStatusReader(client).statusOf("KUD-42");
 

@@ -14,7 +14,7 @@ import { StepRunner, type StepRunContext } from "../../src/step-run/step-runner.
 import { ConfiguredProject } from "../support/configured-project.ts";
 import { HarnessStub } from "../support/harness-stub.ts";
 
-const FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
+const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
 const UNREACHABLE_GITHUB_CLIENT = new GithubGuardClient({
   repository: "mohasarc/sandbox",
@@ -69,7 +69,7 @@ class StubIssueStatusReader extends LinearIssueStatusReader {
   private readonly status: string;
 
   constructor(status = "In Review") {
-    super(new LinearGuardClient({ apiKey: "unused", fetchImplementation: () => Promise.reject(new Error("the test reads Linear through stubs")), thinFactoryDirectory: FACTORY_DIRECTORY }));
+    super(new LinearGuardClient({ apiKey: "unused", fetchImplementation: () => Promise.reject(new Error("the test reads Linear through stubs")), thinFactoryDirectory: THIN_FACTORY_DIRECTORY }));
     this.status = status;
   }
 
@@ -95,7 +95,7 @@ class GateRun {
     return {
       event,
       projectDirectory,
-      thinFactoryDirectory: FACTORY_DIRECTORY,
+      thinFactoryDirectory: THIN_FACTORY_DIRECTORY,
       environment: { PATH: harnessStub.searchPath() },
       config: await ConfiguredProject.validConfigOf(projectDirectory),
     };
