@@ -132,7 +132,7 @@ describe("GithubActionsEntry.toThinFactoryEvent for pull_request", () => {
 
     const event = await entry.toThinFactoryEvent(await GithubEventFixture.read("pull_request", "pull-request.json"));
 
-    assert.deepEqual(event, { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" });
+    assert.deepEqual(event, { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "thin-factory-builder" }, actor: "thin-factory-builder" });
   });
 
   it("converts a reopened PR and a pushed PR to pr.opened, so the Gate runs again without CI", async () => {
@@ -141,8 +141,8 @@ describe("GithubActionsEntry.toThinFactoryEvent for pull_request", () => {
     const reopened = await entry.toThinFactoryEvent(await PullRequestEventFixture.with({ action: "reopened", sender: "mohasarc" }));
     const pushed = await entry.toThinFactoryEvent(await PullRequestEventFixture.with({ action: "synchronize" }));
 
-    assert.deepEqual(reopened, { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "factory-builder" }, actor: "mohasarc" });
-    assert.deepEqual(pushed, { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" });
+    assert.deepEqual(reopened, { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "thin-factory-builder" }, actor: "mohasarc" });
+    assert.deepEqual(pushed, { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "thin-factory-builder" }, actor: "thin-factory-builder" });
   });
 
   it("converts a merged PR to pr.merged with its number, branch and author", async () => {
@@ -150,7 +150,7 @@ describe("GithubActionsEntry.toThinFactoryEvent for pull_request", () => {
 
     const event = await entry.toThinFactoryEvent(await PullRequestEventFixture.with({ action: "closed", merged: true, sender: "mohasarc" }));
 
-    assert.deepEqual(event, { kind: "pr.merged", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "factory-builder" } });
+    assert.deepEqual(event, { kind: "pr.merged", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "thin-factory-builder" } });
   });
 
   it("converts a PR closed without merging to pr.closed with its number and who closed it", async () => {

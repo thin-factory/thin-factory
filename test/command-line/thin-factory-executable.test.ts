@@ -113,7 +113,7 @@ describe("bin/thin-factory route", () => {
   it("routes an opened Thin Factory PR to the Gate only when the Project lists no CI workflows", async () => {
     const withoutContinuousIntegration = await ConfiguredProject.withConfig("ci_workflows: []\n");
     const withContinuousIntegration = await ConfiguredProject.withConfig("ci_workflows: [CI]\n");
-    const openedArgs = ["route", "pr.opened", "--pr", "57", "--branch", "thin-factory/KUD-42", "--author", "factory-builder", "--actor", "factory-builder"];
+    const openedArgs = ["route", "pr.opened", "--pr", "57", "--branch", "thin-factory/KUD-42", "--author", "thin-factory-builder", "--actor", "thin-factory-builder"];
 
     const withoutOutcome = await ThinFactoryExecutable.run(openedArgs, { workingDirectory: withoutContinuousIntegration, environment: process.env });
     const withOutcome = await ThinFactoryExecutable.run(openedArgs, { workingDirectory: withContinuousIntegration, environment: process.env });
@@ -261,7 +261,7 @@ describe("bin/thin-factory entry github", () => {
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.equal(outcome.stdout, "event pr.opened (pr thin-factory/KUD-42, author factory-builder, actor factory-builder) → triage\n");
+    assert.equal(outcome.stdout, "event pr.opened (pr thin-factory/KUD-42, author thin-factory-builder, actor thin-factory-builder) → triage\n");
     assert.match(await harnessStub.recordedInput(), /^- pullRequest\.branch: thin-factory\/KUD-42$/m);
   });
 

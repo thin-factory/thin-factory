@@ -19,7 +19,7 @@
       }
     },
     "user": {
-      "login": "factory-builder"
+      "login": "thin-factory-builder"
     }
   },
   "repository": {
@@ -27,6 +27,6 @@
     "default_branch": "main"
   },
   "sender": {
-    "login": "factory-builder"
+    "login": "thin-factory-builder"
   }
 }

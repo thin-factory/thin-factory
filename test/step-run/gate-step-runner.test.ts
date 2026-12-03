@@ -127,7 +127,7 @@ describe("GateStepRunner.run", () => {
 
   it("states the final round once max_gate_rounds - 1 rounds failed", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const event: ThinFactoryEvent = { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" };
+    const event: ThinFactoryEvent = { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "thin-factory-builder" }, actor: "thin-factory-builder" };
 
     await GateRun.runnerOf({ gateRoundReader: new StubGateRoundReader(2) }).run(await GateRun.context(harnessStub, event));
 

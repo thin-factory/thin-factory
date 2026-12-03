@@ -44,11 +44,11 @@ describe("KitPrompt.compose run facts", () => {
 
   it("states each fact of the PR a PR event is about", async () => {
     const prompt = await KitPrompt.compose("triage", await KitFixture.triageSources(), {
-      event: { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "factory-builder" }, actor: "mohasarc" },
+      event: { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "thin-factory-builder" }, actor: "mohasarc" },
       statusLines: true,
     });
 
-    assert.match(prompt, /^Thin Factory Event:\n- kind: pr\.opened\n- pullRequest\.number: 57\n- pullRequest\.branch: thin-factory\/KUD-42\n- pullRequest\.author: factory-builder\n- actor: mohasarc$/m);
+    assert.match(prompt, /^Thin Factory Event:\n- kind: pr\.opened\n- pullRequest\.number: 57\n- pullRequest\.branch: thin-factory\/KUD-42\n- pullRequest\.author: thin-factory-builder\n- actor: mohasarc$/m);
   });
 
   it("names the Build call, and the claimed Issue for the build call", async () => {

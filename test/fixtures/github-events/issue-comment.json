@@ -4,7 +4,7 @@
     "number": 57,
     "title": "Add the export button",
     "user": {
-      "login": "factory-builder"
+      "login": "thin-factory-builder"
     },
     "pull_request": {
       "url": "https://api.github.com/repos/mohasarc/sandbox/pulls/57"
