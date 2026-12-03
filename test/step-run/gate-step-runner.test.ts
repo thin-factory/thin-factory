@@ -229,7 +229,7 @@ describe("GateStepRunner.run", () => {
 
     const outcome = await GateRun.runnerOf({ pullRequestHeadReader, issueStatusReader }).run(await GateRun.context(harnessStub, event));
 
-    assert.deepEqual(outcome, { kind: "skipped", reason: "feature/x is not a Factory branch" });
+    assert.deepEqual(outcome, { kind: "skipped", reason: "feature/x is not a Thin Factory branch" });
     assert.deepEqual(issueStatusReader.readIdentifiers, []);
     await assert.rejects(harnessStub.recordedInput());
   });

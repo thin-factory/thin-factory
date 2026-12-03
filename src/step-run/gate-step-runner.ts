@@ -47,7 +47,7 @@ export class GateStepRunner {
     const isOwnerDispatch = event.kind === "dispatch";
     if (head.hasGateResultAfterChecks && !isOwnerDispatch) return { kind: "skipped", reason: `${shortSha} already judged` };
     const identifier = GateStepRunner.issueIdentifierOf(head.branch);
-    if (identifier === undefined) return { kind: "skipped", reason: `${head.branch} is not a Factory branch` };
+    if (identifier === undefined) return { kind: "skipped", reason: `${head.branch} is not a Thin Factory branch` };
     const status = await this.collaborators.issueStatusReader.statusOf(identifier);
     if (status !== GateStepRunner.IN_REVIEW_STATUS) return { kind: "skipped", reason: `${identifier} is ${status}, not ${GateStepRunner.IN_REVIEW_STATUS}` };
     return undefined;
