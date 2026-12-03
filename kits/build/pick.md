@@ -32,7 +32,7 @@ These are the only Issues you change in the pick call.
 
 List the candidates, best first:
 
-1. **Fixes of open PRs.** An Issue in Needs Fix, or in Todo, whose `thin-factory/<id>` PR is still open needs a fix Build: the Gate failed it, or the Owner asked for changes. These come first, the one waiting longest first.
+1. **Fixes of open PRs.** An Issue in Needs Fix whose `thin-factory/<id>` PR is still open needs a fix Build: the Gate failed it, or the Owner asked for changes or moved it there by hand. These come first, oldest Needs Fix first. An Issue in Needs Fix with no open PR ranks with the Ready Issues below, and `kits/build/build.md`'s PR table builds it fresh or reimplements it.
 2. **Ready Issues** in Todo by priority, then by order (`providers/linear/mapping.md`). Urgent before High before Medium before Low; no priority comes last.
 
 Leave out what the Thin Factory would reject anyway, so the list stays short:
