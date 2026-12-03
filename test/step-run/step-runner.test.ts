@@ -36,7 +36,7 @@ describe("StepRunner.run", () => {
     const outcome = await new StepRunner(new AgentRunner(new ProcessRunner())).run("triage", {
       event,
       projectDirectory,
-      factoryDirectory: FACTORY_DIRECTORY,
+      thinFactoryDirectory: FACTORY_DIRECTORY,
       environment: { PATH: harnessStub.searchPath() },
       config: await ConfiguredProject.validConfigOf(projectDirectory),
     });
@@ -60,7 +60,7 @@ describe("StepRunner.run", () => {
     await new StepRunner(agentRunner).run("triage", {
       event,
       projectDirectory,
-      factoryDirectory: FACTORY_DIRECTORY,
+      thinFactoryDirectory: FACTORY_DIRECTORY,
       environment: {},
       config: await ConfiguredProject.validConfigOf(projectDirectory),
     });

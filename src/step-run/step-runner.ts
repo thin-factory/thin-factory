@@ -6,7 +6,7 @@ import type { ThinFactoryEvent, StepName } from "../routing/thin-factory-event.t
 export interface StepRunContext {
   readonly event: ThinFactoryEvent;
   readonly projectDirectory: string;
-  readonly factoryDirectory: string;
+  readonly thinFactoryDirectory: string;
   readonly environment: NodeJS.ProcessEnv;
   readonly config: ProjectConfig;
 }
@@ -27,7 +27,7 @@ export class StepRunner {
     const prompt = await KitPrompt.compose(
       step,
       {
-        thinFactoryDirectory: context.factoryDirectory,
+        thinFactoryDirectory: context.thinFactoryDirectory,
         projectDirectory: context.projectDirectory,
         trackerProvider: StepRunner.TRACKER_PROVIDER,
         codeHostProvider: StepRunner.CODE_HOST_PROVIDER,

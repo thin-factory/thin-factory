@@ -97,7 +97,7 @@ class BuildRun {
     return {
       event: { kind: "schedule", schedule: "build" },
       projectDirectory,
-      factoryDirectory: FACTORY_DIRECTORY,
+      thinFactoryDirectory: FACTORY_DIRECTORY,
       environment: { PATH: harnessStub.searchPath() },
       config: await ConfiguredProject.validConfigOf(projectDirectory),
     };

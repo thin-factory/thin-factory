@@ -168,7 +168,7 @@ export class ThinFactoryCommandLine {
 
   private async runSteps(steps: readonly StepName[], event: ThinFactoryEvent, config: ProjectConfig, command: Command): Promise<void> {
     const stepRunner = new StepRunner(new AgentRunner(new ProcessRunner()));
-    const context = { event, config, projectDirectory: process.cwd(), factoryDirectory: ThinFactoryCommandLine.THIN_FACTORY_DIRECTORY, environment: process.env };
+    const context = { event, config, projectDirectory: process.cwd(), thinFactoryDirectory: ThinFactoryCommandLine.THIN_FACTORY_DIRECTORY, environment: process.env };
     const exitCodes: number[] = [];
     for (const selectedStep of steps) {
       exitCodes.push(await this.runStep(selectedStep, stepRunner, context, command));
@@ -221,7 +221,7 @@ export class ThinFactoryCommandLine {
       const missingSettings = settings.filter((setting) => !setting.isSet).map((setting) => setting.name);
       command.error(`error: build needs ${missingSettings.join(", ")}`, { code: "thinFactory.buildUnconfigured" });
     }
-    const client = new LinearGuardClient({ apiKey, fetchImplementation: fetch, thinFactoryDirectory: context.factoryDirectory });
+    const client = new LinearGuardClient({ apiKey, fetchImplementation: fetch, thinFactoryDirectory: context.thinFactoryDirectory });
     return new BuildStepRunner({
       stepRunner,
       capsSnapshotReader: new LinearCapsSnapshotReader({ client, team, now: () => new Date() }),
@@ -249,7 +249,7 @@ export class ThinFactoryCommandLine {
       command.error(`error: gate needs ${missingSettings.join(", ")}`, { code: "thinFactory.gateUnconfigured" });
     }
     const githubClient = new GithubGuardClient({ repository, token, fetchImplementation: fetch });
-    const linearClient = new LinearGuardClient({ apiKey, fetchImplementation: fetch, thinFactoryDirectory: context.factoryDirectory });
+    const linearClient = new LinearGuardClient({ apiKey, fetchImplementation: fetch, thinFactoryDirectory: context.thinFactoryDirectory });
     return new GateStepRunner({
       stepRunner,
       gateRoundReader: new GithubGateRoundReader(githubClient),
