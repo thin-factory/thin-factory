@@ -151,7 +151,7 @@ export class FactoryCommandLine {
     try {
       return await entry.toFactoryEvent(nativeEvent);
     } catch (error) {
-      command.error(`error: ${FactoryCommandLine.messageOf(error)}`, { code: "factory.eventUnconverted" });
+      command.error(`error: ${FactoryCommandLine.messageOf(error)}`, { code: "thinFactory.eventUnconverted" });
     }
   }
 
@@ -174,7 +174,7 @@ export class FactoryCommandLine {
       exitCodes.push(await this.runStep(selectedStep, stepRunner, context, command));
     }
     const firstFailedExitCode = exitCodes.find((exitCode) => exitCode !== FactoryCommandLine.SUCCESS_EXIT_CODE);
-    if (firstFailedExitCode !== undefined) throw new CommanderError(firstFailedExitCode, "factory.stepFailed", `${steps.join(", ")} failed`);
+    if (firstFailedExitCode !== undefined) throw new CommanderError(firstFailedExitCode, "thinFactory.stepFailed", `${steps.join(", ")} failed`);
   }
 
   private async runStep(step: StepName, stepRunner: StepRunner, context: StepRunContext, command: Command): Promise<number> {
@@ -182,7 +182,7 @@ export class FactoryCommandLine {
       return await this.runGuardedStep(step, stepRunner, context, command);
     } catch (error) {
       if (error instanceof CommanderError) throw error;
-      command.error(`error: ${FactoryCommandLine.messageOf(error)}`, { code: "factory.stepErrored" });
+      command.error(`error: ${FactoryCommandLine.messageOf(error)}`, { code: "thinFactory.stepErrored" });
     }
   }
 
@@ -219,7 +219,7 @@ export class FactoryCommandLine {
         { name: "tracker.team", isSet: team !== undefined },
       ];
       const missingSettings = settings.filter((setting) => !setting.isSet).map((setting) => setting.name);
-      command.error(`error: build needs ${missingSettings.join(", ")}`, { code: "factory.buildUnconfigured" });
+      command.error(`error: build needs ${missingSettings.join(", ")}`, { code: "thinFactory.buildUnconfigured" });
     }
     const client = new LinearGuardClient({ apiKey, fetchImplementation: fetch, factoryDirectory: context.factoryDirectory });
     return new BuildStepRunner({
@@ -246,7 +246,7 @@ export class FactoryCommandLine {
         { name: "tracker.team", isSet: team !== undefined },
       ];
       const missingSettings = settings.filter((setting) => !setting.isSet).map((setting) => setting.name);
-      command.error(`error: gate needs ${missingSettings.join(", ")}`, { code: "factory.gateUnconfigured" });
+      command.error(`error: gate needs ${missingSettings.join(", ")}`, { code: "thinFactory.gateUnconfigured" });
     }
     const githubClient = new GithubGuardClient({ repository, token, fetchImplementation: fetch });
     const linearClient = new LinearGuardClient({ apiKey, fetchImplementation: fetch, factoryDirectory: context.factoryDirectory });
@@ -279,26 +279,26 @@ export class FactoryCommandLine {
   private static localEventOf(eventKind: FactoryEventKind, options: LocalEventOptions, command: Command): FactoryEvent {
     const result = LocalEntry.eventOf(eventKind, options);
     if (result.built) return result.event;
-    command.error(`error: ${eventKind} needs ${result.missingOptions.join(", ")}`, { code: "factory.missingEventOption" });
+    command.error(`error: ${eventKind} needs ${result.missingOptions.join(", ")}`, { code: "thinFactory.missingEventOption" });
   }
 
   private static pinnedConfigOf(config: ProjectConfig, command: Command): PinnedProjectConfig {
     const { thinFactoryVersion } = config;
     if (thinFactoryVersion !== undefined) return { ...config, thinFactoryVersion };
-    command.error(`error: factory workflow github needs thin_factory_version in ${ProjectConfigLoader.CONFIG_PATH}`, { code: "factory.unpinnedFactoryVersion" });
+    command.error(`error: factory workflow github needs thin_factory_version in ${ProjectConfigLoader.CONFIG_PATH}`, { code: "thinFactory.unpinnedThinFactoryVersion" });
   }
 
   private static githubActionsRun(command: Command): GithubActionsRun {
     const result = GithubActionsEntry.runOf(process.env);
     if (result.found) return result.run;
-    command.error(`error: factory entry github needs ${result.missingVariables.join(", ")}`, { code: "factory.missingGithubVariable" });
+    command.error(`error: factory entry github needs ${result.missingVariables.join(", ")}`, { code: "thinFactory.missingGithubVariable" });
   }
 
   private static async projectConfig(command: Command): Promise<ProjectConfig> {
     const result = await ProjectConfigLoader.load(process.cwd());
     if (result.valid) return result.config;
     const problemLines = result.problems.map((problem) => `config invalid: ${problem}`);
-    command.error(problemLines.join("\n"), { exitCode: FactoryCommandLine.CONFIG_INVALID_EXIT_CODE, code: "factory.configInvalid" });
+    command.error(problemLines.join("\n"), { exitCode: FactoryCommandLine.CONFIG_INVALID_EXIT_CODE, code: "thinFactory.configInvalid" });
   }
 
   private static routerOf(config: ProjectConfig): Router {
@@ -319,7 +319,7 @@ export class FactoryCommandLine {
       case "timed-out":
         return FactoryCommandLine.TIMED_OUT_EXIT_CODE;
       case "harness-not-found":
-        command.error(`error: ${outcome.command} not found on PATH`, { exitCode: FactoryCommandLine.HARNESS_NOT_FOUND_EXIT_CODE, code: "factory.harnessNotFound" });
+        command.error(`error: ${outcome.command} not found on PATH`, { exitCode: FactoryCommandLine.HARNESS_NOT_FOUND_EXIT_CODE, code: "thinFactory.harnessNotFound" });
     }
   }
 }
