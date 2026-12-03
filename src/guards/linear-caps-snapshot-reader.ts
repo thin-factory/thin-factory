@@ -35,7 +35,9 @@ export class LinearCapsSnapshotReader {
   }
 
   async read(): Promise<CapsSnapshot> {
-    const buildingCount = await this.countIssuesIn(PickGuard.IN_PROGRESS_STATUS);
+    const inProgressCount = await this.countIssuesIn(PickGuard.IN_PROGRESS_STATUS);
+    const fixingCount = await this.countIssuesIn(PickGuard.FIXING_STATUS);
+    const buildingCount = inProgressCount + fixingCount;
     const inReviewCount = await this.countIssuesIn(LinearCapsSnapshotReader.IN_REVIEW_STATUS);
     const buildsStartedToday = await this.countBuildsStartedToday();
     return { buildingCount, inReviewCount, buildsStartedToday };
