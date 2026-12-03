@@ -1,6 +1,6 @@
-# Factory
+# Thin Factory
 
-A software factory that advances a Project with little human involvement. Installed into a Project, it runs the Project's Main Loop on a Linear Backlog: Triage readies Issues, Build turns each Ready Issue into one PR, the Gate checks the PR, and the Owner decides. Each Step is an agent given a Kit of instructions and Provider docs. Code only routes events and guards what must never go wrong: caps, the pick, and the Gate's rounds. Steps run headless in Claude Code or Codex, from GitHub Actions or from the Owner's own machine.
+A software factory that advances a Project with little human involvement: a thin layer that coordinates Harnesses and Providers, with the tracker, the git host, rules, Kits and loops each replaceable per Project. Installed into a Project, it runs the Project's Main Loop on a Linear Backlog: Triage readies Issues, Build turns each Ready Issue into one PR, the Gate checks the PR, and the Owner decides. Each Step is an agent given a Kit of instructions and Provider docs. Code only routes events and guards what must never go wrong: caps, the pick, and the Gate's rounds. Steps run headless in Claude Code or Codex, from GitHub Actions or from the Owner's own machine.
 
 ## Install
 
