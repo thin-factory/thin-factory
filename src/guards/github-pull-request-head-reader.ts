@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { GithubGuardClient } from "./github-guard-client.ts";
 
-export interface PullRequestHead {
+export interface GateHeadFacts {
   readonly sha: string;
   readonly branch: string;
   readonly unfinishedWorkflows: readonly string[];
@@ -49,7 +49,7 @@ export class GithubPullRequestHeadReader {
     this.client = client;
   }
 
-  async read(pullRequestNumber: number, workflowNames: readonly string[]): Promise<PullRequestHead> {
+  async read(pullRequestNumber: number, workflowNames: readonly string[]): Promise<GateHeadFacts> {
     const pullRequest = await this.client.get(`/pulls/${String(pullRequestNumber)}`, GithubPullRequestHeadReader.PULL_REQUEST_SCHEMA);
     const { sha, ref: branch } = pullRequest.head;
     const workflowRuns = workflowNames.length === 0 ? [] : await this.workflowRunsOn(sha);

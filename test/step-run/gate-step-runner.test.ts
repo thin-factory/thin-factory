@@ -5,7 +5,7 @@ import { AgentRunner } from "../../src/agent-run/agent-runner.ts";
 import { ProcessRunner } from "../../src/agent-run/process-runner.ts";
 import { GithubGateRoundReader } from "../../src/guards/github-gate-round-reader.ts";
 import { GithubGuardClient } from "../../src/guards/github-guard-client.ts";
-import { GithubPullRequestHeadReader, type PullRequestHead } from "../../src/guards/github-pull-request-head-reader.ts";
+import { GithubPullRequestHeadReader, type GateHeadFacts } from "../../src/guards/github-pull-request-head-reader.ts";
 import { LinearGuardClient } from "../../src/guards/linear-guard-client.ts";
 import { LinearIssueStatusReader } from "../../src/guards/linear-issue-status-reader.ts";
 import type { FactoryEvent } from "../../src/routing/factory-event.ts";
@@ -56,7 +56,7 @@ class StubPullRequestHeadReader extends GithubPullRequestHeadReader {
     this.branch = head.branch ?? "factory/KUD-42";
   }
 
-  override read(pullRequestNumber: number, workflowNames: readonly string[]): Promise<PullRequestHead> {
+  override read(pullRequestNumber: number, workflowNames: readonly string[]): Promise<GateHeadFacts> {
     this.readPullRequests.push({ pullRequestNumber, workflowNames });
     const unfinishedWorkflows = workflowNames.filter((workflowName) => this.unfinished.includes(workflowName));
     return Promise.resolve({ sha: CHECKED_HEAD_SHA, branch: this.branch, unfinishedWorkflows, hasGateResultAfterChecks: this.hasGateResultAfterChecks });
