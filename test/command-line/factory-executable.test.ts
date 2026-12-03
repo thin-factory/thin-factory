@@ -231,7 +231,7 @@ describe("bin/factory entry github", () => {
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
     assert.equal(outcome.stdout, "event schedule (triage) → triage\n");
-    assert.match(await harnessStub.recordedInput(), /^Factory Event:\n- kind: schedule\n- schedule: triage$/m);
+    assert.match(await harnessStub.recordedInput(), /^Thin Factory Event:\n- kind: schedule\n- schedule: triage$/m);
   });
 
   it("states the Issue the Owner dispatched in the agent's prompt", async () => {
@@ -435,7 +435,7 @@ describe("bin/factory run", () => {
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.match(await harnessStub.recordedInput(), /^Factory Event:\n- kind: dispatch\n- step: triage\n- issue: KUD-7$/m);
+    assert.match(await harnessStub.recordedInput(), /^Thin Factory Event:\n- kind: dispatch\n- step: triage\n- issue: KUD-7$/m);
   });
 
   it("runs the agent on codex when the config selects it for the Step, with the prompt Claude Code receives", async () => {

@@ -39,7 +39,7 @@ describe("KitPrompt.compose run facts", () => {
       statusLines: true,
     });
 
-    assert.match(prompt, /^Factory Event:\n- kind: schedule\n- schedule: triage$/m);
+    assert.match(prompt, /^Thin Factory Event:\n- kind: schedule\n- schedule: triage$/m);
   });
 
   it("states each fact of the PR a PR event is about", async () => {
@@ -48,7 +48,7 @@ describe("KitPrompt.compose run facts", () => {
       statusLines: true,
     });
 
-    assert.match(prompt, /^Factory Event:\n- kind: pr\.opened\n- pullRequest\.number: 57\n- pullRequest\.branch: factory\/KUD-42\n- pullRequest\.author: factory-builder\n- actor: mohasarc$/m);
+    assert.match(prompt, /^Thin Factory Event:\n- kind: pr\.opened\n- pullRequest\.number: 57\n- pullRequest\.branch: factory\/KUD-42\n- pullRequest\.author: factory-builder\n- actor: mohasarc$/m);
   });
 
   it("names the Build call, and the claimed Issue for the build call", async () => {
@@ -155,6 +155,6 @@ describe("KitPrompt.compose Factory directory", () => {
 
     const prompt = await KitPrompt.compose("triage", sources, SCHEDULE_FACTS);
 
-    assert.ok(prompt.includes(`relative to the Factory directory: ${sources.factoryDirectory}\n`), prompt);
+    assert.ok(prompt.includes(`relative to the Thin Factory directory: ${sources.factoryDirectory}\n`), prompt);
   });
 });

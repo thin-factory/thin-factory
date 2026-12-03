@@ -82,19 +82,19 @@ export class KitPrompt {
   private static readingSection(step: StepName, kitFiles: readonly string[]): string {
     const fileLines = kitFiles.map((kitFile, index) => `${String(index + 1)}. ${kitFile}`);
     return [
-      `You are the Factory's ${step} Step agent. Read these files in order before you act. A later file wins over an earlier one on conflict:`,
+      `You are the Thin Factory's ${step} Step agent. Read these files in order before you act. A later file wins over an earlier one on conflict:`,
       "",
       ...fileLines,
     ].join("\n");
   }
 
   private static factoryDirectorySection(factoryDirectory: string): string {
-    return `Kit paths such as kits/… and providers/… are relative to the Factory directory: ${factoryDirectory}`;
+    return `Kit paths such as kits/… and providers/… are relative to the Thin Factory directory: ${factoryDirectory}`;
   }
 
   private static eventSection(event: FactoryEvent): string {
     const fieldLines = Object.entries(event).flatMap(([fieldName, fieldValue]: [string, unknown]) => KitPrompt.factLinesOf(fieldName, fieldValue));
-    return ["Factory Event:", ...fieldLines].join("\n");
+    return ["Thin Factory Event:", ...fieldLines].join("\n");
   }
 
   private static factLinesOf(factName: string, factValue: unknown): string[] {
