@@ -149,7 +149,7 @@ export class FactoryCommandLine {
 
   private static async factoryEventOf(entry: GithubActionsEntry, nativeEvent: GithubNativeEvent, command: Command): Promise<ThinFactoryEvent | undefined> {
     try {
-      return await entry.toFactoryEvent(nativeEvent);
+      return await entry.toThinFactoryEvent(nativeEvent);
     } catch (error) {
       command.error(`error: ${FactoryCommandLine.messageOf(error)}`, { code: "thinFactory.eventUnconverted" });
     }

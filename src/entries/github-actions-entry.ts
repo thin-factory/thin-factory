@@ -144,7 +144,7 @@ export class GithubActionsEntry {
     return `event github ${nativeEvent.name} → no route`;
   }
 
-  async toFactoryEvent(nativeEvent: GithubNativeEvent): Promise<ThinFactoryEvent | undefined> {
+  async toThinFactoryEvent(nativeEvent: GithubNativeEvent): Promise<ThinFactoryEvent | undefined> {
     switch (nativeEvent.name) {
       case "schedule":
         return this.scheduleEventOf(nativeEvent.payload);
