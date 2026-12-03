@@ -61,7 +61,7 @@ export class BuildStepRunner {
       return { kind: "idle", reason: BuildStepRunner.idleReasonOf(rejections) };
     }
     const { candidate } = pickResult;
-    await this.collaborators.issueClaim.moveToBuilding(candidate.issueId);
+    await this.collaborators.issueClaim.moveToInProgress(candidate.issueId);
     const agentOutcome = await this.collaborators.stepRunner.run("build", context, { buildCall: { section: "build", issue: candidate.identifier } });
     return { kind: "built", identifier: candidate.identifier, agentOutcome };
   }

@@ -35,7 +35,7 @@ export class LinearCapsSnapshotReader {
   }
 
   async read(): Promise<CapsSnapshot> {
-    const buildingCount = await this.countIssuesIn(LinearIssueClaim.BUILDING_STATUS);
+    const buildingCount = await this.countIssuesIn(LinearIssueClaim.IN_PROGRESS_STATUS);
     const inReviewCount = await this.countIssuesIn(LinearCapsSnapshotReader.IN_REVIEW_STATUS);
     const buildsStartedToday = await this.countBuildsStartedToday();
     return { buildingCount, inReviewCount, buildsStartedToday };
@@ -73,8 +73,8 @@ export class LinearCapsSnapshotReader {
   }
 
   private static isBuildStartedSince(entry: z.infer<typeof LinearCapsSnapshotReader.HISTORY_ENTRY_SCHEMA>, since: Date): boolean {
-    const isMoveToBuilding = entry.toState?.name === LinearIssueClaim.BUILDING_STATUS;
-    return isMoveToBuilding && new Date(entry.createdAt) >= since;
+    const isMoveToInProgress = entry.toState?.name === LinearIssueClaim.IN_PROGRESS_STATUS;
+    return isMoveToInProgress && new Date(entry.createdAt) >= since;
   }
 
   private static utcMidnightOf(moment: Date): Date {
