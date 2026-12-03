@@ -24,11 +24,18 @@ export type PickResult =
 export class PickGuard {
   static readonly TODO_STATUS = "Todo";
 
+  static readonly NEEDS_FIX_STATUS = "Needs Fix";
+
   static readonly IN_PROGRESS_STATUS = "In Progress";
+
+  static readonly FIXING_STATUS = "Fixing";
 
   static readonly HELD_LABEL = "owner-held";
 
-  private static readonly CLAIM_STATUS_BY_PICK_STATUS: ReadonlyMap<string, string> = new Map([[PickGuard.TODO_STATUS, PickGuard.IN_PROGRESS_STATUS]]);
+  private static readonly CLAIM_STATUS_BY_PICK_STATUS: ReadonlyMap<string, string> = new Map([
+    [PickGuard.TODO_STATUS, PickGuard.IN_PROGRESS_STATUS],
+    [PickGuard.NEEDS_FIX_STATUS, PickGuard.FIXING_STATUS],
+  ]);
 
   static firstEligible(candidates: readonly PickCandidate[]): PickResult {
     const rejections: PickRejection[] = [];
