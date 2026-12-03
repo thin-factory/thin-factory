@@ -25,8 +25,8 @@ const UNREACHABLE_LINEAR_CLIENT = new LinearGuardClient({
 });
 
 class PickCandidates {
-  static ready(identifier: string, changes: Partial<PickCandidate> = {}): PickCandidate {
-    return { identifier, issueId: `id-${identifier}`, statusName: "Ready", labelNames: [], blockers: [], subIssueCount: 0, ...changes };
+  static todo(identifier: string, changes: Partial<PickCandidate> = {}): PickCandidate {
+    return { identifier, issueId: `id-${identifier}`, statusName: "Todo", labelNames: [], blockers: [], subIssueCount: 0, ...changes };
   }
 }
 
@@ -115,7 +115,7 @@ class BuildRun {
 describe("BuildStepRunner.run", () => {
   it("runs the pick call, then the pick guard, then the claim, then the build call for the claimed Issue", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-3", "KUD-5"] });
-    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.ready("KUD-3", { labelNames: ["owner-held"] }), PickCandidates.ready("KUD-5")]);
+    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.todo("KUD-3", { labelNames: ["owner-held"] }), PickCandidates.todo("KUD-5")]);
     const issueClaim = new RecordingIssueClaim(harnessStub);
 
     const outcome = await BuildRun.runnerOf(pickSnapshotReader, issueClaim).run(await BuildRun.context(harnessStub));
@@ -130,8 +130,8 @@ describe("BuildStepRunner.run", () => {
   it("idles without claiming or building when no picked Issue is eligible, naming each rejection", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-3", "KUD-4"] });
     const pickSnapshotReader = new StubPickSnapshotReader([
-      PickCandidates.ready("KUD-3", { labelNames: ["owner-held"] }),
-      PickCandidates.ready("KUD-4", { blockers: [{ identifier: "KUD-2", finished: false }] }),
+      PickCandidates.todo("KUD-3", { labelNames: ["owner-held"] }),
+      PickCandidates.todo("KUD-4", { blockers: [{ identifier: "KUD-2", finished: false }] }),
     ]);
     const issueClaim = new RecordingIssueClaim(harnessStub);
 
@@ -155,7 +155,7 @@ describe("BuildStepRunner.run", () => {
 
   it("fails without reading, claiming or building when the pick call fails", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"], pickExitCode: FAILING_PICK_EXIT_CODE });
-    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.ready("KUD-5")]);
+    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.todo("KUD-5")]);
     const issueClaim = new RecordingIssueClaim(harnessStub);
 
     const outcome = await BuildRun.runnerOf(pickSnapshotReader, issueClaim).run(await BuildRun.context(harnessStub));
@@ -168,7 +168,7 @@ describe("BuildStepRunner.run", () => {
 
   it("idles before the pick call at max_in_review, without any agent call", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"] });
-    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.ready("KUD-5")]);
+    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.todo("KUD-5")]);
     const issueClaim = new RecordingIssueClaim(harnessStub);
     const capsSnapshotReader = new StubCapsSnapshotReader({ ...BELOW_EVERY_CAP, inReviewCount: 3 });
 
@@ -182,7 +182,7 @@ describe("BuildStepRunner.run", () => {
 
   it("idles after the pick call at max_building, counting Building once the agent returned orphans, without claiming or building", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"] });
-    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.ready("KUD-5")]);
+    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.todo("KUD-5")]);
     const issueClaim = new RecordingIssueClaim(harnessStub);
     const capsSnapshotReader = new StubCapsSnapshotReader(BELOW_EVERY_CAP, { ...BELOW_EVERY_CAP, buildingCount: 1 });
 
@@ -196,7 +196,7 @@ describe("BuildStepRunner.run", () => {
 
   it("fails without the build call when the claim fails", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"] });
-    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.ready("KUD-5")]);
+    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.todo("KUD-5")]);
 
     const run = BuildRun.runnerOf(pickSnapshotReader, new FailingIssueClaim()).run(await BuildRun.context(harnessStub));
 
@@ -206,7 +206,7 @@ describe("BuildStepRunner.run", () => {
 
   it("names picked identifiers Linear doesn't return for the team when it idles", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["kud-5", "KUD-3", "OPS-7"] });
-    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.ready("KUD-3", { labelNames: ["owner-held"] })]);
+    const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.todo("KUD-3", { labelNames: ["owner-held"] })]);
     const issueClaim = new RecordingIssueClaim(harnessStub);
 
     const outcome = await BuildRun.runnerOf(pickSnapshotReader, issueClaim).run(await BuildRun.context(harnessStub));
