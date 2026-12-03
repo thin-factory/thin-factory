@@ -45,7 +45,7 @@ export class GithubWorkflowGenerator {
   private static readonly ROUTE_TOKEN = "${{ github.token }}";
 
   private static readonly STEP_IDENTITY_TOKEN =
-    "${{ matrix.step == 'gate' && secrets.FACTORY_REVIEWER_TOKEN || matrix.step != 'gate' && secrets.FACTORY_BUILDER_TOKEN || '' }}";
+    "${{ matrix.step == 'gate' && secrets.THIN_FACTORY_REVIEWER_TOKEN || matrix.step != 'gate' && secrets.THIN_FACTORY_BUILDER_TOKEN || '' }}";
 
   private static readonly PULL_REQUEST_NUMBER_EXPRESSION =
     "(github.event.pull_request.number || github.event.issue.number || github.event.workflow_run.pull_requests[0].number)";
@@ -111,7 +111,7 @@ export class GithubWorkflowGenerator {
       needs: "route",
       if: "needs.route.outputs.steps != '[]'",
       strategy: { "fail-fast": false, matrix: { step: "${{ fromJSON(needs.route.outputs.steps) }}" } },
-      concurrency: { group: `factory-\${{ matrix.step }}\${{ ${GithubWorkflowGenerator.GATE_PULL_REQUEST_SUFFIX_EXPRESSION} }}`, "cancel-in-progress": false },
+      concurrency: { group: `thin-factory-\${{ matrix.step }}\${{ ${GithubWorkflowGenerator.GATE_PULL_REQUEST_SUFFIX_EXPRESSION} }}`, "cancel-in-progress": false },
       "runs-on": GithubWorkflowGenerator.RUNNER,
       "timeout-minutes": Math.ceil(config.agentTimeoutMinutes) + GithubWorkflowGenerator.JOB_TIMEOUT_MARGIN_MINUTES,
       steps: [
@@ -119,10 +119,10 @@ export class GithubWorkflowGenerator {
         ...harnessSetups.map((harnessSetup) => ({ run: `npm install --global ${harnessSetup.pinnedPackage}` })),
         {
           name: "Run the Step",
-          run: `node ${GithubWorkflowGenerator.FACTORY_EXECUTABLE} entry github --run "$FACTORY_STEP"`,
+          run: `node ${GithubWorkflowGenerator.FACTORY_EXECUTABLE} entry github --run "$THIN_FACTORY_STEP"`,
           "working-directory": GithubWorkflowGenerator.PROJECT_DIRECTORY,
           env: {
-            FACTORY_STEP: "${{ matrix.step }}",
+            THIN_FACTORY_STEP: "${{ matrix.step }}",
             GH_TOKEN: GithubWorkflowGenerator.STEP_IDENTITY_TOKEN,
             LINEAR_API_KEY: "${{ secrets.LINEAR_API_KEY }}",
             ...Object.fromEntries(harnessSetups.map((harnessSetup) => [harnessSetup.credentialVariable, `\${{ secrets.${harnessSetup.credentialVariable} }}`])),

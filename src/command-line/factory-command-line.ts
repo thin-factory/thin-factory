@@ -114,7 +114,7 @@ export class FactoryCommandLine {
       .command("workflow")
       .description("print the workflow an environment needs to run the Thin Factory")
       .command("github")
-      .description("print .github/workflows/factory.yml generated from the Project config")
+      .description("print .github/workflows/thin-factory.yml generated from the Project config")
       .action(async (_options: unknown, command: Command) => {
         const config = FactoryCommandLine.pinnedConfigOf(await FactoryCommandLine.projectConfig(command), command);
         this.output.write(GithubWorkflowGenerator.generate(config));

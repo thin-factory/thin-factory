@@ -33,8 +33,8 @@ Install stores these as Actions secrets of the Project repository, or tells the 
 | --- | --- |
 | `FACTORY_CORE_DEPLOY_KEY` | a read-only deploy key on `mohasarc/factory`, which Install creates |
 | `LINEAR_API_KEY` | the Thin Factory's Linear user's API key |
-| `FACTORY_BUILDER_TOKEN` | the Builder's fine-grained token: contents and pull requests write, actions read |
-| `FACTORY_REVIEWER_TOKEN` | the Reviewer's fine-grained token: commit statuses and pull requests write, contents and actions read |
+| `THIN_FACTORY_BUILDER_TOKEN` | the Builder's fine-grained token: contents and pull requests write, actions read |
+| `THIN_FACTORY_REVIEWER_TOKEN` | the Reviewer's fine-grained token: commit statuses and pull requests write, contents and actions read |
 | `CLAUDE_CODE_OAUTH_TOKEN` | for Steps on Claude Code: the token `claude setup-token` creates |
 | `CODEX_API_KEY` | for Steps on Codex: an OpenAI API key |
 

@@ -177,7 +177,7 @@ describe("GithubWorkflowGenerator.generate run job", () => {
 
     const pullRequestNumber = "(github.event.pull_request.number || github.event.issue.number || github.event.workflow_run.pull_requests[0].number)";
     assert.deepEqual(workflow.jobs.run.concurrency, {
-      group: `factory-\${{ matrix.step }}\${{ matrix.step == 'gate' && ${pullRequestNumber} && format('-{0}', ${pullRequestNumber}) || '' }}`,
+      group: `thin-factory-\${{ matrix.step }}\${{ matrix.step == 'gate' && ${pullRequestNumber} && format('-{0}', ${pullRequestNumber}) || '' }}`,
       "cancel-in-progress": false,
     });
   });
@@ -198,11 +198,11 @@ describe("GithubWorkflowGenerator.generate run job", () => {
     WorkflowSteps.checkoutInto(run, "project");
     WorkflowSteps.checkoutInto(run, "factory-core");
     const [runStep] = WorkflowSteps.mentioning(run, "entry github --run");
-    assert.equal(runStep?.run, 'node ../factory-core/bin/factory entry github --run "$FACTORY_STEP"');
+    assert.equal(runStep?.run, 'node ../factory-core/bin/factory entry github --run "$THIN_FACTORY_STEP"');
     assert.equal(runStep["working-directory"], "project");
     const runStepEnvironment = runStep.env ?? {};
-    assert.equal(runStepEnvironment.FACTORY_STEP, "${{ matrix.step }}");
-    assert.equal(runStepEnvironment.FACTORY_ISSUE, undefined);
+    assert.equal(runStepEnvironment.THIN_FACTORY_STEP, "${{ matrix.step }}");
+    assert.equal(runStepEnvironment.THIN_FACTORY_ISSUE, undefined);
     assert.equal(runStepEnvironment.LINEAR_API_KEY, "${{ secrets.LINEAR_API_KEY }}");
   });
 });
@@ -257,6 +257,6 @@ describe("GithubWorkflowGenerator.generate GitHub tokens", () => {
     const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
 
     const [runStep] = WorkflowSteps.mentioning(workflow.jobs.run, "entry github --run");
-    assert.equal(runStep?.env?.GH_TOKEN, "${{ matrix.step == 'gate' && secrets.FACTORY_REVIEWER_TOKEN || matrix.step != 'gate' && secrets.FACTORY_BUILDER_TOKEN || '' }}");
+    assert.equal(runStep?.env?.GH_TOKEN, "${{ matrix.step == 'gate' && secrets.THIN_FACTORY_REVIEWER_TOKEN || matrix.step != 'gate' && secrets.THIN_FACTORY_BUILDER_TOKEN || '' }}");
   });
 });

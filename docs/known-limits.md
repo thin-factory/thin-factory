@@ -14,7 +14,7 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 - Only the Reviewer should write commit statuses, so nobody else can forge `thin-factory/gate`. Install and Doctor keep the Builder token and the Project's workflows from writing them. A human collaborator with write access, or a GitHub App with commit statuses write (a preview deploy service, say), can still set `thin-factory/gate`.
 - The Owners bypass the default branch rules through the repository's admin role. An Owner who isn't a repository admin can't bypass, so their own PRs can't merge: they never get a `thin-factory/gate` result, because the Gate ignores Owner PRs.
 - Doctor checks a secret's value only when the Owner's environment holds it under the secret's own name. Otherwise only a successful Thin Factory run shows that the stored secret works. The value in the Owner's environment may also differ from the stored one.
-- Doctor writes a regenerated `factory.yml` into the working tree and reports it as `✗` until the Owner commits and pushes it. Spec §8.2 calls it `↻ fixed`. A hand edit to `factory.yml` is overwritten in the working tree; git shows the diff.
+- Doctor writes a regenerated `thin-factory.yml` into the working tree and reports it as `✗` until the Owner commits and pushes it. Spec §8.2 calls it `↻ fixed`. A hand edit to `thin-factory.yml` is overwritten in the working tree; git shows the diff.
 - Doctor checks that `gh` has `--attach` only on the Owner's machine. A runner without it stops each Build with a Build failed Report.
 - The auto-merge policy is `never`. The Gate Overlay is where a later policy would go.
 - Schedules are checked as five-field cron syntax only: `99 * * * *` passes and `0 6 * * MON` is rejected. A Route's `when.schedule` isn't checked against `schedules`.
@@ -61,7 +61,7 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 
 ### Upgrade
 
-- Upgrade replaces the whole `factory.yml`. It shows the diff of a hand edit and asks first, but a yes drops the edit.
+- Upgrade replaces the whole `thin-factory.yml`. It shows the diff of a hand edit and asks first, but a yes drops the edit.
 - A Project whose config has `routes` keeps its own route table, so it doesn't get the target's route changes. Upgrade names them.
 - Upgrade changes no Linear status or label and no repository rule itself. Doctor, at its end, creates missing statuses and labels and the Thin Factory branch ruleset, and shows the rest.
 - A run already going when Upgrade pushes finishes on the pinned version. An open Thin Factory PR that the pinned version built is judged by the target's Gate from then on.

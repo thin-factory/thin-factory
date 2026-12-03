@@ -371,7 +371,7 @@ describe("bin/factory entry github", () => {
 });
 
 describe("bin/factory workflow github", () => {
-  it("prints the factory.yml generated from the Project config", async () => {
+  it("prints the thin-factory.yml generated from the Project config", async () => {
     const projectDirectory = await ConfiguredProject.withConfig("thin_factory_version: v0.1.0\nschedules: { triage: '0 7 * * *' }\n");
     const config = await ConfiguredProject.validConfigOf(projectDirectory);
 
