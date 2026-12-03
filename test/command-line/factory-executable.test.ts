@@ -67,7 +67,7 @@ describe("bin/thin-factory", () => {
     const outcome = await FactoryExecutable.run(["--help"]);
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.match(outcome.stdout, /^Usage: factory\b/m);
+    assert.match(outcome.stdout, /^Usage: thin-factory\b/m);
   });
 });
 

@@ -159,7 +159,7 @@ describe("GithubWorkflowGenerator.generate route job", () => {
     assert.doesNotMatch(routeJobText, /LINEAR_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|CODEX_API_KEY/);
   });
 
-  it("installs the Thin Factory's production dependencies and outputs the Steps factory entry github selects", async () => {
+  it("installs the Thin Factory's production dependencies and outputs the Steps thin-factory entry github selects", async () => {
     const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
 
     const route = workflow.jobs.route;

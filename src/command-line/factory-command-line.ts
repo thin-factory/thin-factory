@@ -67,7 +67,7 @@ export class FactoryCommandLine {
   }
 
   private program(): Command {
-    const program = new Command("factory")
+    const program = new Command("thin-factory")
       .exitOverride()
       .configureOutput({ writeOut: (text) => { this.output.write(text); } });
     program
