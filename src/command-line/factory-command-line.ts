@@ -73,7 +73,7 @@ export class FactoryCommandLine {
     program
       .command("route")
       .description("print which Steps an event selects, without running them")
-      .addArgument(new Argument("<event>", "Factory Event kind").choices(FACTORY_EVENT_KINDS))
+      .addArgument(new Argument("<event>", "Thin Factory Event kind").choices(FACTORY_EVENT_KINDS))
       .option("--schedule <name>", "the schedule that fired (schedule)")
       .addOption(new Option("--step <step>", "the Step asked for (dispatch)").choices(STEP_NAMES))
       .option("--pr <number>", "the PR number (pr.*, checks.completed)", (value) => FactoryCommandLine.pullRequestNumberOf(value))
@@ -112,7 +112,7 @@ export class FactoryCommandLine {
       });
     program
       .command("workflow")
-      .description("print the workflow an environment needs to run the Factory")
+      .description("print the workflow an environment needs to run the Thin Factory")
       .command("github")
       .description("print .github/workflows/factory.yml generated from the Project config")
       .action(async (_options: unknown, command: Command) => {
