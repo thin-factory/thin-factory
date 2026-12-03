@@ -137,7 +137,7 @@ export class ThinFactoryCommandLine {
   private async decideGithubEvent(run: GithubActionsRun, config: ProjectConfig, command: Command): Promise<RoutingDecision | undefined> {
     const nativeEvent = await GithubActionsEntry.readNativeEvent(run);
     const pullRequestLookup = new GithubPullRequestLookup({ repository: run.repository, token: run.token, fetchImplementation: fetch });
-    const event = await ThinFactoryCommandLine.factoryEventOf(new GithubActionsEntry(config, pullRequestLookup), nativeEvent, command);
+    const event = await ThinFactoryCommandLine.thinFactoryEventOf(new GithubActionsEntry(config, pullRequestLookup), nativeEvent, command);
     if (event === undefined) {
       this.output.write(`${GithubActionsEntry.describeUnconverted(nativeEvent)}\n`);
       return undefined;
@@ -147,7 +147,7 @@ export class ThinFactoryCommandLine {
     return decision;
   }
 
-  private static async factoryEventOf(entry: GithubActionsEntry, nativeEvent: GithubNativeEvent, command: Command): Promise<ThinFactoryEvent | undefined> {
+  private static async thinFactoryEventOf(entry: GithubActionsEntry, nativeEvent: GithubNativeEvent, command: Command): Promise<ThinFactoryEvent | undefined> {
     try {
       return await entry.toThinFactoryEvent(nativeEvent);
     } catch (error) {
