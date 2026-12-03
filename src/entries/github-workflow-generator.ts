@@ -13,7 +13,7 @@ interface HarnessSetup {
 }
 
 export class GithubWorkflowGenerator {
-  private static readonly FACTORY_REPOSITORY = "mohasarc/thin-factory";
+  private static readonly THIN_FACTORY_REPOSITORY = "mohasarc/thin-factory";
 
   private static readonly WORKFLOW_NAME = "Thin Factory";
 
@@ -38,9 +38,9 @@ export class GithubWorkflowGenerator {
 
   private static readonly PROJECT_DIRECTORY = "project";
 
-  private static readonly FACTORY_DIRECTORY = "thin-factory-core";
+  private static readonly THIN_FACTORY_DIRECTORY = "thin-factory-core";
 
-  private static readonly FACTORY_EXECUTABLE = `../${GithubWorkflowGenerator.FACTORY_DIRECTORY}/bin/factory`;
+  private static readonly THIN_FACTORY_EXECUTABLE = `../${GithubWorkflowGenerator.THIN_FACTORY_DIRECTORY}/bin/factory`;
 
   private static readonly ROUTE_TOKEN = "${{ github.token }}";
 
@@ -97,7 +97,7 @@ export class GithubWorkflowGenerator {
         {
           name: "Route the event",
           id: "route",
-          run: `node ${GithubWorkflowGenerator.FACTORY_EXECUTABLE} entry github`,
+          run: `node ${GithubWorkflowGenerator.THIN_FACTORY_EXECUTABLE} entry github`,
           "working-directory": GithubWorkflowGenerator.PROJECT_DIRECTORY,
           env: { GH_TOKEN: GithubWorkflowGenerator.ROUTE_TOKEN },
         },
@@ -119,7 +119,7 @@ export class GithubWorkflowGenerator {
         ...harnessSetups.map((harnessSetup) => ({ run: `npm install --global ${harnessSetup.pinnedPackage}` })),
         {
           name: "Run the Step",
-          run: `node ${GithubWorkflowGenerator.FACTORY_EXECUTABLE} entry github --run "$THIN_FACTORY_STEP"`,
+          run: `node ${GithubWorkflowGenerator.THIN_FACTORY_EXECUTABLE} entry github --run "$THIN_FACTORY_STEP"`,
           "working-directory": GithubWorkflowGenerator.PROJECT_DIRECTORY,
           env: {
             THIN_FACTORY_STEP: "${{ matrix.step }}",
@@ -152,9 +152,9 @@ export class GithubWorkflowGenerator {
         name: "Check out the Thin Factory at the pinned version (actions/checkout v4.4.0)",
         uses: GithubWorkflowGenerator.CHECKOUT_ACTION,
         with: {
-          repository: GithubWorkflowGenerator.FACTORY_REPOSITORY,
+          repository: GithubWorkflowGenerator.THIN_FACTORY_REPOSITORY,
           ref: config.thinFactoryVersion,
-          path: GithubWorkflowGenerator.FACTORY_DIRECTORY,
+          path: GithubWorkflowGenerator.THIN_FACTORY_DIRECTORY,
           "ssh-key": "${{ secrets.THIN_FACTORY_CORE_DEPLOY_KEY }}",
           "persist-credentials": false,
         },
@@ -162,7 +162,7 @@ export class GithubWorkflowGenerator {
       {
         name: "Set up pnpm (pnpm/action-setup v4.4.0)",
         uses: GithubWorkflowGenerator.PNPM_SETUP_ACTION,
-        with: { package_json_file: `${GithubWorkflowGenerator.FACTORY_DIRECTORY}/package.json` },
+        with: { package_json_file: `${GithubWorkflowGenerator.THIN_FACTORY_DIRECTORY}/package.json` },
       },
       {
         name: "Set up Node (actions/setup-node v4.4.0)",
@@ -172,7 +172,7 @@ export class GithubWorkflowGenerator {
       {
         name: "Install the Thin Factory",
         run: "pnpm install --prod --frozen-lockfile",
-        "working-directory": GithubWorkflowGenerator.FACTORY_DIRECTORY,
+        "working-directory": GithubWorkflowGenerator.THIN_FACTORY_DIRECTORY,
       },
     ];
   }
