@@ -8,7 +8,7 @@ Every run ends with the Issue In Review with its PR opened or its fix pushed, or
 
 1. The claimed Issue: title, description, labels, comments and history. Its Reports matter most: an Owner note or a Gate failed Report says what this Build must address.
 2. Its PRs: every PR on `factory/<identifier>`, open or closed (`providers/github/usage.md`).
-3. `.factory/project.md`, the Overlay `.factory/steps/build.md`, and the Project's `AGENTS.md`.
+3. `.thin-factory/project.md`, the Overlay `.thin-factory/steps/build.md`, and the Project's `AGENTS.md`.
 
 Then write one Status Line, `Thin Factory · Build started` (`kits/shared/status-line.md`).
 
@@ -28,7 +28,7 @@ Set up `git` and `gh` as `providers/github/usage.md` says. Then run the vendored
 
 - **Work description**: the Issue as you read it, with its acceptance criteria, and every point of the Owner note or Gate failed Report for a fix or reimplement.
 - **One part** on `factory/<identifier>`, kept under that exact name.
-- **Verification**: the Project's `check_commands` in `.factory/config.yml`. They must pass on the final head.
+- **Verification**: the Project's `check_commands` in `.thin-factory/config.yml`. They must pass on the final head.
 - **Fix Build**: the part continues on the existing branch, based on its current head. Add commits on top of it and rewrite only commits this run added. When the PR conflicts with the default branch, merge the default branch in (`providers/github/usage.md`) and resolve the conflicts in that merge commit. Never rebase it.
 
 ## 4. Open or update the PR

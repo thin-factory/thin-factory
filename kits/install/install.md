@@ -6,7 +6,7 @@ You set the Thin Factory up in a Project, with its Owner present, so the Main Lo
 
 ## Before you start
 
-1. When the Project already has `.factory/`, the Thin Factory is installed. Say so, suggest Doctor, or Upgrade for a newer Thin Factory version, and stop. Change nothing.
+1. When the Project already has `.thin-factory/`, the Thin Factory is installed. Say so, suggest Doctor, or Upgrade for a newer Thin Factory version, and stop. Change nothing.
 2. Check what Install needs. When something is missing, name it with what the Owner must do, and stop: nothing is written yet, so Install starts again from the top.
    - The Project is a git repository on GitHub: `gh repo view --json nameWithOwner,defaultBranchRef` answers from the Project root.
    - Your `gh` login administers it (`providers/github/usage.md`, Repository setup).
@@ -79,10 +79,10 @@ Read `docs/known-limits.md`. Walk the Owner through each limit that applies to t
 
 ## 5. Write the Project Config
 
-1. Copy `templates/project/.thin-factory/` into the Project: `.factory/config.yml`, `.factory/project.md` and every Overlay in `.factory/steps/`, left empty.
-2. Fill `.factory/config.yml` with the values from step 3. Leave out `identities` and `routes` when step 3 left them out.
-3. Copy `schema/project-config.schema.json` to `.factory/config.schema.json`. The first line of `.factory/config.yml` points editors at it.
-4. Write the answers from step 2 into the sections of `.factory/project.md`. Never repeat `AGENTS.md` there.
+1. Copy `templates/project/.thin-factory/` into the Project: `.thin-factory/config.yml`, `.thin-factory/project.md` and every Overlay in `.thin-factory/steps/`, left empty.
+2. Fill `.thin-factory/config.yml` with the values from step 3. Leave out `identities` and `routes` when step 3 left them out.
+3. Copy `schema/project-config.schema.json` to `.thin-factory/config.schema.json`. The first line of `.thin-factory/config.yml` points editors at it.
+4. Write the answers from step 2 into the sections of `.thin-factory/project.md`. Never repeat `AGENTS.md` there.
 5. Add the entry skill: copy `skills/factory/SKILL.md`, as SKILL.md in a folder named factory, into the skills folder of every Harness the Owners use and the config selects, unless the Owner's agent already added it there. One shared folder that the other Harnesses' folders link to does too. Ask the Owner which Harnesses they use when the Project doesn't show it.
 6. Run `node <factory>/bin/factory route schedule --schedule triage` from the Project root. It exits 0 when the config is valid, and otherwise names the bad key: fix that value with the Owner, and run it again.
 
@@ -120,13 +120,13 @@ With the commands in `providers/github/usage.md` under Repository setup:
 1. **Workflow tokens only read.** When the repository's default workflow permissions are `write`, name the workflows from step 1 that have no `permissions` key and would lose write access, ask the Owner, and on a yes set them to `read`. Name each workflow that grants `statuses: write` or `write-all` to the Owner: Install doesn't change the Project's workflows, and Doctor shows them until the Owner does.
 2. **Auto-merge allowed** on the repository.
 3. **The default branch ruleset.** Read the default branch's classic protection first. When it has any, show it to the Owner: it applies on top of the ruleset, and with `enforce_admins` on, the Owners can't bypass. Then create the default branch ruleset: `factory/gate` required, one approval, stale approvals dismissed, code owner review required, and the repository's admins may bypass. The Owners bypass as admins; tell the Owner that an Owner who isn't an admin can't, and can't merge their own PRs either, because the Gate never judges an Owner PR. Tell the Owner too that a ruleset can't tell Thin Factory PRs from others: every PR into the default branch needs `factory/gate`, which only Thin Factory PRs get, so every other PR, a collaborator's or a dependency bot's, merges only through an admin's bypass.
-4. **Code owners.** Add three lines to the end of `.github/CODEOWNERS`, creating it when it is missing: `/.factory/ <owners>`, `/.github/ <owners>` and `/kits/ <owners>`, where `<owners>` is every Owner's `@login`. A PR that changes them then needs an Owner's approval, whatever the Gate Overlay's auto-merge policy says.
+4. **Code owners.** Add three lines to the end of `.github/CODEOWNERS`, creating it when it is missing: `/.thin-factory/ <owners>`, `/.github/ <owners>` and `/kits/ <owners>`, where `<owners>` is every Owner's `@login`. A PR that changes them then needs an Owner's approval, whatever the Gate Overlay's auto-merge policy says.
 5. **The Thin Factory branch ruleset**: no force pushes to Thin Factory branches, so every failed Gate round stays in its PR.
 
 ## 9. The Thin Factory workflow
 
 1. From the Project root, write the output of `node <factory>/bin/factory workflow github` to `.github/workflows/factory.yml`. It runs the pinned `factory_version`, with schedules generated from `schedules`. Never edit it by hand: Doctor and Upgrade regenerate it.
-2. Commit everything Install wrote, and nothing else, in one commit titled `Install the Thin Factory` on the default branch, checked out and up to date with `origin`: `.factory/`, `.github/workflows/factory.yml`, `.github/CODEOWNERS` and the entry skill.
+2. Commit everything Install wrote, and nothing else, in one commit titled `Install the Thin Factory` on the default branch, checked out and up to date with `origin`: `.thin-factory/`, `.github/workflows/factory.yml`, `.github/CODEOWNERS` and the entry skill.
 3. When every secret from step 7 is stored, ask the Owner, and on a yes push the commit to the default branch. The Owners bypass its rules as admins. The push makes the schedules and event triggers active: they fire only from the default branch. It is also a `main.moved`, so it starts one Gate run, which finds no Thin Factory PR and changes nothing.
 4. When a secret is still missing, don't push: every Thin Factory run would fail without it. Tell the Owner to push the commit once the missing secrets are stored. Until then the Main Loop stays idle, and Doctor shows the workflow as not current.
 
@@ -143,4 +143,4 @@ Follow `kits/install/gap-scan.md`.
    - the known limits the Owner accepted
 2. Run Doctor: follow `kits/doctor/doctor.md`, and show its result last. Every `✗` in it is what still stands between the Project and its first scheduled run.
 
-When Install stops halfway after writing `.factory/`, running it again stops at "Before you start". Doctor then names what is left.
+When Install stops halfway after writing `.thin-factory/`, running it again stops at "Before you start". Doctor then names what is left.

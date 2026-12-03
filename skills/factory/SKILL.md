@@ -11,7 +11,7 @@ The Thin Factory (`mohasarc/factory`) runs this Project's Main Loop from GitHub 
 
 `<factory>` is a checkout of `mohasarc/factory` at the version the Project pins. Every Kit and command below is in it.
 
-1. **The version** is `factory_version` in `.factory/config.yml`. Before Install, when the Project has no `.factory/`, it is the tag of the latest release, `gh release view --repo mohasarc/factory --json tagName --jq .tagName`, or the full SHA of the default branch's head when there is no release, `gh api repos/mohasarc/factory/commits/HEAD --jq .sha`. Install pins that version.
+1. **The version** is `factory_version` in `.thin-factory/config.yml`. Before Install, when the Project has no `.thin-factory/`, it is the tag of the latest release, `gh release view --repo mohasarc/factory --json tagName --jq .tagName`, or the full SHA of the default branch's head when there is no release, `gh api repos/mohasarc/factory/commits/HEAD --jq .sha`. Install pins that version.
 2. **It needs** Node 24 or later and pnpm. Check both first. When one is missing, name it and stop.
 3. **The checkout** lives in the user cache folder, at `${XDG_CACHE_HOME:-$HOME/.cache}/factory/<version>`.
    - When it is missing, clone it with your own `gh` login, which must be able to read `mohasarc/factory`: run `gh repo clone mohasarc/factory <factory> -- --quiet`, then `git -C <factory> checkout --quiet --detach <version>`.
@@ -24,7 +24,7 @@ Never change a file in `<factory>` or `<target>`. A change to the Thin Factory i
 
 ## Owner-run Steps
 
-Run them here, with the Owner, from the Project root. Read the Step's Kit in full and follow it. The Kit names everything else to read, and the Step's Overlay `.factory/steps/<step>.md` wins over it on conflict.
+Run them here, with the Owner, from the Project root. Read the Step's Kit in full and follow it. The Kit names everything else to read, and the Step's Overlay `.thin-factory/steps/<step>.md` wins over it on conflict.
 
 | The Owner asks | Step | Kit, in `<factory>` unless it says otherwise |
 | --- | --- | --- |

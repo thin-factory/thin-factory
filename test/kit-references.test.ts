@@ -18,7 +18,7 @@ class KitReferences {
 
   private static readonly SCANNED_FILES = ["README.md"];
 
-  private static readonly PROJECT_PATHS = [/^AGENTS\.md$/, /^\.factory\//, /^\.github\//];
+  private static readonly PROJECT_PATHS = [/^AGENTS\.md$/, /^\.thin-factory\//, /^\.github\//];
 
   private static readonly VENDORED_DIRECTORIES = ["kits/build/work-to-prs/"];
 

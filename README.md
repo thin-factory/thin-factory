@@ -17,7 +17,7 @@ The agent adds the skill in three steps:
 2. Copy `skills/factory/SKILL.md` from that checkout into the Project, as SKILL.md in a folder named factory inside the skills folder of each Harness the Owners use, or in one shared folder the others link to.
 3. Run the skill's Install, which follows `kits/install/install.md`.
 
-Install interviews the Owner one question at a time, writes `.factory/`, sets up Linear and the GitHub repository, files Issues for missing guardrails and ends with Doctor. Before it starts, have ready:
+Install interviews the Owner one question at a time, writes `.thin-factory/`, sets up Linear and the GitHub repository, files Issues for missing guardrails and ends with Doctor. Before it starts, have ready:
 
 - `gh` logged in as an admin of the Project repository, who can also add deploy keys to `mohasarc/factory`.
 - The Project repository in an organization, a free one will do: the Thin Factory identities' fine-grained tokens can't reach a repository of a personal account.
@@ -44,7 +44,7 @@ Read `docs/known-limits.md` first. Install walks the Owner through the limits th
 
 ## Use
 
-In the Project, ask the agent to "run the factory doctor" to check the setup and repair what it can. Ask it to "upgrade the factory", optionally naming a version, to move the Project to the latest release or that version: it shows what changed, regenerates the Thin Factory workflow, proposes changes to the Overlays and `.factory/project.md`, and ends with Doctor. The Main Loop runs on its own from the Thin Factory workflow. The skill also runs one Step by hand.
+In the Project, ask the agent to "run the factory doctor" to check the setup and repair what it can. Ask it to "upgrade the factory", optionally naming a version, to move the Project to the latest release or that version: it shows what changed, regenerates the Thin Factory workflow, proposes changes to the Overlays and `.thin-factory/project.md`, and ends with Doctor. The Main Loop runs on its own from the Thin Factory workflow. The skill also runs one Step by hand.
 
 ## Develop
 

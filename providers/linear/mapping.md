@@ -4,7 +4,7 @@ How the Thin Factory's terms map onto Linear, the Project's Tracker. `providers/
 
 ## Team
 
-The Project's Issues live in one Linear team. Its key is `tracker.team` in `.factory/config.yml`, for example `KUD`. Issue identifiers are Linear's own, for example `KUD-42`.
+The Project's Issues live in one Linear team. Its key is `tracker.team` in `.thin-factory/config.yml`, for example `KUD`. Issue identifiers are Linear's own, for example `KUD-42`.
 
 ## Statuses
 

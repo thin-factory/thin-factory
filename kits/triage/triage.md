@@ -6,7 +6,7 @@ You keep the Project's Backlog clean, ordered and ready to build. You act direct
 
 1. The Issues in Backlog and Ready, with their labels, priority, order, Blockers, Sub-Issues, comments and history.
 2. The Issues in Canceled, to spot near-duplicates of rejected work.
-3. `.factory/project.md` for priorities, anti-goals and Ready bar additions, and the Overlay `.factory/steps/triage.md`.
+3. `.thin-factory/project.md` for priorities, anti-goals and Ready bar additions, and the Overlay `.thin-factory/steps/triage.md`.
 4. The Project's code, when an Issue needs it to be understood. Never change the code.
 
 Never touch an Issue in Idea. Only the Owner promotes an Idea to Backlog.
@@ -24,7 +24,7 @@ For each Issue in Backlog and Ready:
 
 Then order the Issues:
 
-- Order by the priorities in `.factory/project.md`, then by how much each Issue unblocks.
+- Order by the priorities in `.thin-factory/project.md`, then by how much each Issue unblocks.
 - Keep the Owner's order. Move an Issue only when its place is not Owner-set (`kits/shared/owner-fields.md`). When you would move an Issue the Owner placed, post a Triage suggestion Report instead.
 - Order Backlog and Ready Issues together, so an Issue readied today doesn't jump ahead of ones readied earlier only because of when Triage ran.
 
