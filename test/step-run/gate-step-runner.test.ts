@@ -69,7 +69,7 @@ class StubIssueStatusReader extends LinearIssueStatusReader {
   private readonly status: string;
 
   constructor(status = "In Review") {
-    super(new LinearGuardClient({ apiKey: "unused", fetchImplementation: () => Promise.reject(new Error("the test reads Linear through stubs")), factoryDirectory: FACTORY_DIRECTORY }));
+    super(new LinearGuardClient({ apiKey: "unused", fetchImplementation: () => Promise.reject(new Error("the test reads Linear through stubs")), thinFactoryDirectory: FACTORY_DIRECTORY }));
     this.status = status;
   }
 

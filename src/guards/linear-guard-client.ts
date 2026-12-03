@@ -5,7 +5,7 @@ import { z } from "zod";
 export interface LinearGuardClientOptions {
   readonly apiKey: string;
   readonly fetchImplementation: typeof fetch;
-  readonly factoryDirectory: string;
+  readonly thinFactoryDirectory: string;
 }
 
 export class LinearGuardClient {
@@ -22,7 +22,7 @@ export class LinearGuardClient {
   }
 
   async query<TData>(queryFileName: string, variables: Record<string, unknown>, dataSchema: z.ZodType<TData>): Promise<TData> {
-    const query = await readFile(path.join(this.options.factoryDirectory, LinearGuardClient.GUARD_QUERY_DIRECTORY, queryFileName), "utf8");
+    const query = await readFile(path.join(this.options.thinFactoryDirectory, LinearGuardClient.GUARD_QUERY_DIRECTORY, queryFileName), "utf8");
     const response = await this.options.fetchImplementation(LinearGuardClient.ENDPOINT, {
       method: "POST",
       headers: { Authorization: this.options.apiKey, "Content-Type": "application/json" },

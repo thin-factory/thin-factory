@@ -13,18 +13,18 @@ const VIEWER_SCHEMA = z.object({ viewer: z.object({ id: z.string() }) });
 
 class FactoryWithGuardQuery {
   static async create(): Promise<string> {
-    const factoryDirectory = await mkdtemp(path.join(tmpdir(), "factory-core-"));
-    const guardQueryDirectory = path.join(factoryDirectory, "providers/linear/guard-queries");
+    const thinFactoryDirectory = await mkdtemp(path.join(tmpdir(), "factory-core-"));
+    const guardQueryDirectory = path.join(thinFactoryDirectory, "providers/linear/guard-queries");
     await mkdir(guardQueryDirectory, { recursive: true });
     await writeFile(path.join(guardQueryDirectory, "viewer.graphql"), VIEWER_QUERY);
-    return factoryDirectory;
+    return thinFactoryDirectory;
   }
 }
 
 describe("LinearGuardClient.query", () => {
   it("sends a guard query file with its variables to Linear with the API key and returns the data", async () => {
     const linearApi = LinearApiStub.answering({ data: { viewer: { id: "user-1" } } });
-    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, factoryDirectory: await FactoryWithGuardQuery.create() });
+    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: await FactoryWithGuardQuery.create() });
 
     const data = await client.query("viewer.graphql", { team: "KUD" }, VIEWER_SCHEMA);
 
@@ -41,14 +41,14 @@ describe("LinearGuardClient.query", () => {
 describe("LinearGuardClient.query failures", () => {
   it("fails naming the status when Linear refuses the request", async () => {
     const linearApi = LinearApiStub.answeringWithStatus(401);
-    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, factoryDirectory: await FactoryWithGuardQuery.create() });
+    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: await FactoryWithGuardQuery.create() });
 
     await assert.rejects(client.query("viewer.graphql", {}, VIEWER_SCHEMA), /viewer\.graphql.*401/);
   });
 
   it("fails naming Linear's errors when the query has errors", async () => {
     const linearApi = LinearApiStub.answering({ data: null, errors: [{ message: "Entity not found" }] });
-    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, factoryDirectory: await FactoryWithGuardQuery.create() });
+    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: await FactoryWithGuardQuery.create() });
 
     await assert.rejects(client.query("viewer.graphql", {}, VIEWER_SCHEMA), /viewer\.graphql.*Entity not found/);
   });

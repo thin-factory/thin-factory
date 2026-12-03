@@ -221,7 +221,7 @@ export class ThinFactoryCommandLine {
       const missingSettings = settings.filter((setting) => !setting.isSet).map((setting) => setting.name);
       command.error(`error: build needs ${missingSettings.join(", ")}`, { code: "thinFactory.buildUnconfigured" });
     }
-    const client = new LinearGuardClient({ apiKey, fetchImplementation: fetch, factoryDirectory: context.factoryDirectory });
+    const client = new LinearGuardClient({ apiKey, fetchImplementation: fetch, thinFactoryDirectory: context.factoryDirectory });
     return new BuildStepRunner({
       stepRunner,
       capsSnapshotReader: new LinearCapsSnapshotReader({ client, team, now: () => new Date() }),
@@ -249,7 +249,7 @@ export class ThinFactoryCommandLine {
       command.error(`error: gate needs ${missingSettings.join(", ")}`, { code: "thinFactory.gateUnconfigured" });
     }
     const githubClient = new GithubGuardClient({ repository, token, fetchImplementation: fetch });
-    const linearClient = new LinearGuardClient({ apiKey, fetchImplementation: fetch, factoryDirectory: context.factoryDirectory });
+    const linearClient = new LinearGuardClient({ apiKey, fetchImplementation: fetch, thinFactoryDirectory: context.factoryDirectory });
     return new GateStepRunner({
       stepRunner,
       gateRoundReader: new GithubGateRoundReader(githubClient),

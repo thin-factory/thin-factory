@@ -19,7 +19,7 @@ class GuardQuery {
 describe("LinearIssueClaim.moveToBuilding", () => {
   it("moves the Issue to the Building state of the Project's team", async () => {
     const linearApi = LinearApiStub.answering(BUILDING_STATE, { data: { issueUpdate: { success: true } } });
-    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, factoryDirectory: FACTORY_DIRECTORY });
+    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: FACTORY_DIRECTORY });
 
     await new LinearIssueClaim(client, "KUD").moveToBuilding("issue-42");
 
@@ -36,7 +36,7 @@ describe("LinearIssueClaim.moveToBuilding", () => {
 describe("LinearIssueClaim.moveToBuilding failures", () => {
   it("fails naming the team when it has no Building state, and moves nothing", async () => {
     const linearApi = LinearApiStub.answering({ data: { workflowStates: { nodes: [] } } });
-    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, factoryDirectory: FACTORY_DIRECTORY });
+    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: FACTORY_DIRECTORY });
 
     await assert.rejects(new LinearIssueClaim(client, "KUD").moveToBuilding("issue-42"), /KUD has no Building state/);
     assert.equal(linearApi.requests.length, 1);
@@ -44,7 +44,7 @@ describe("LinearIssueClaim.moveToBuilding failures", () => {
 
   it("fails when Linear doesn't move the Issue", async () => {
     const linearApi = LinearApiStub.answering(BUILDING_STATE, { data: { issueUpdate: { success: false } } });
-    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, factoryDirectory: FACTORY_DIRECTORY });
+    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: FACTORY_DIRECTORY });
 
     await assert.rejects(new LinearIssueClaim(client, "KUD").moveToBuilding("issue-42"), /issue-42.*Building/);
   });

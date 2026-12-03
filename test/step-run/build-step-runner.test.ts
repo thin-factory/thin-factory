@@ -21,7 +21,7 @@ const FAILING_PICK_EXIT_CODE = 4;
 const UNREACHABLE_LINEAR_CLIENT = new LinearGuardClient({
   apiKey: "unused",
   fetchImplementation: () => Promise.reject(new Error("the test reads Linear through stubs")),
-  factoryDirectory: FACTORY_DIRECTORY,
+  thinFactoryDirectory: FACTORY_DIRECTORY,
 });
 
 class PickCandidates {

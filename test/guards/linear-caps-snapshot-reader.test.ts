@@ -35,7 +35,7 @@ class IssuePage {
 
 class CapsReading {
   static readerOf(linearApi: LinearApiStub): LinearCapsSnapshotReader {
-    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, factoryDirectory: FACTORY_DIRECTORY });
+    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: FACTORY_DIRECTORY });
     return new LinearCapsSnapshotReader({ client, team: "KUD", now: () => NOW });
   }
 }
