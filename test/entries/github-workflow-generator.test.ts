@@ -145,13 +145,13 @@ describe("GithubWorkflowGenerator.generate route job", () => {
 
     const route = workflow.jobs.route;
     const projectCheckout = WorkflowSteps.checkoutInto(route, "project");
-    const factoryCheckout = WorkflowSteps.checkoutInto(route, "thin-factory-core");
-    const factoryCheckoutInputs = factoryCheckout.with ?? {};
+    const thinFactoryCheckout = WorkflowSteps.checkoutInto(route, "thin-factory-core");
+    const thinFactoryCheckoutInputs = thinFactoryCheckout.with ?? {};
     assert.equal(projectCheckout.with?.ref, "${{ github.event.repository.default_branch || github.ref }}");
-    assert.equal(factoryCheckoutInputs.repository, "mohasarc/thin-factory");
-    assert.equal(factoryCheckoutInputs.ref, "v0.1.0");
-    assert.equal(factoryCheckoutInputs["ssh-key"], "${{ secrets.THIN_FACTORY_CORE_DEPLOY_KEY }}");
-    assert.deepEqual(WorkflowSteps.mentioning(route, "secrets."), [factoryCheckout]);
+    assert.equal(thinFactoryCheckoutInputs.repository, "mohasarc/thin-factory");
+    assert.equal(thinFactoryCheckoutInputs.ref, "v0.1.0");
+    assert.equal(thinFactoryCheckoutInputs["ssh-key"], "${{ secrets.THIN_FACTORY_CORE_DEPLOY_KEY }}");
+    assert.deepEqual(WorkflowSteps.mentioning(route, "secrets."), [thinFactoryCheckout]);
   });
 
   it("pins every action to a full commit SHA", async () => {
