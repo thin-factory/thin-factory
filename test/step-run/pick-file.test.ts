@@ -7,7 +7,7 @@ import { PickFile } from "../../src/step-run/pick-file.ts";
 
 class PickFiles {
   static async with(text: string): Promise<string> {
-    const pickFile = path.join(await mkdtemp(path.join(tmpdir(), "factory-pick-")), "pick");
+    const pickFile = path.join(await mkdtemp(path.join(tmpdir(), "thin-factory-pick-")), "pick");
     await writeFile(pickFile, text);
     return pickFile;
   }
@@ -23,7 +23,7 @@ describe("PickFile.read", () => {
   });
 
   it("reads no identifier from a pick file the agent didn't write", async () => {
-    const missingPickFile = path.join(await mkdtemp(path.join(tmpdir(), "factory-pick-")), "pick");
+    const missingPickFile = path.join(await mkdtemp(path.join(tmpdir(), "thin-factory-pick-")), "pick");
 
     const identifiers = await PickFile.read(missingPickFile);
 

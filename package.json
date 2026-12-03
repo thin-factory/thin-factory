@@ -1,10 +1,10 @@
 {
-  "name": "factory",
+  "name": "thin-factory",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "bin": {
-    "factory": "bin/factory"
+    "thin-factory": "bin/thin-factory"
   },
   "engines": {
     "node": ">=24"

@@ -59,7 +59,7 @@ class HeadAnswers {
   }
 
   static withRuns(workflowRuns: readonly WorkflowRun[], gateStatuses: readonly GateStatus[] = []): GithubAnswers {
-    const statuses = gateStatuses.map((gateStatus) => ({ context: "factory/gate", description: "", ...gateStatus }));
+    const statuses = gateStatuses.map((gateStatus) => ({ context: "thin-factory/gate", description: "", ...gateStatus }));
     return { [RUNS_PATH]: { total_count: workflowRuns.length, workflow_runs: workflowRuns }, [STATUSES_PATH]: statuses };
   }
 }
@@ -70,7 +70,7 @@ describe("GithubPullRequestHeadReader.read", () => {
 
     const head = await reader.read(57, ["CI", "E2E"]);
 
-    assert.deepEqual(head, { sha: HEAD_SHA, branch: "factory/KUD-42", unfinishedWorkflows: ["E2E"], hasGateResultAfterChecks: false });
+    assert.deepEqual(head, { sha: HEAD_SHA, branch: "thin-factory/KUD-42", unfinishedWorkflows: ["E2E"], hasGateResultAfterChecks: false });
     assert.deepEqual(
       githubApi.requests.map((request) => request.url),
       [`${GithubApiStub.API_URL}${PULL_REQUEST_PATH}`, `${GithubApiStub.API_URL}${RUNS_PATH}`],
@@ -80,7 +80,7 @@ describe("GithubPullRequestHeadReader.read", () => {
   it("reads no workflow runs when the Project lists none", async () => {
     const { reader, githubApi } = await HeadAnswers.readerAnswering({ [STATUSES_PATH]: [] });
 
-    assert.deepEqual(await reader.read(57, []), { sha: HEAD_SHA, branch: "factory/KUD-42", unfinishedWorkflows: [], hasGateResultAfterChecks: false });
+    assert.deepEqual(await reader.read(57, []), { sha: HEAD_SHA, branch: "thin-factory/KUD-42", unfinishedWorkflows: [], hasGateResultAfterChecks: false });
     assert.deepEqual(
       githubApi.requests.map((request) => request.url),
       [`${GithubApiStub.API_URL}${PULL_REQUEST_PATH}`, `${GithubApiStub.API_URL}${STATUSES_PATH}`],
@@ -127,7 +127,7 @@ describe("GithubPullRequestHeadReader.read", () => {
     assert.deepEqual((await reader.read(57, ["E2E"])).unfinishedWorkflows, ["E2E"]);
   });
 
-  it("tells a factory/gate success or failure set on the head after its listed CI last finished", async () => {
+  it("tells a thin-factory/gate success or failure set on the head after its listed CI last finished", async () => {
     const runs = [HeadAnswers.run(1, "CI", "completed", "success")];
     const passed = await HeadAnswers.readerAnswering(HeadAnswers.withRuns(runs, [{ state: "success", created_at: "2026-12-02T09:05:00Z" }]));
     const failed = await HeadAnswers.readerAnswering(HeadAnswers.withRuns(runs, [{ state: "failure", created_at: "2026-12-02T09:05:00Z" }]));
@@ -136,7 +136,7 @@ describe("GithubPullRequestHeadReader.read", () => {
     assert.equal((await failed.reader.read(57, ["CI"])).hasGateResultAfterChecks, true);
   });
 
-  it("ignores a factory/gate result set before a re-run of the listed CI finished, a conflict's error and other contexts", async () => {
+  it("ignores a thin-factory/gate result set before a re-run of the listed CI finished, a conflict's error and other contexts", async () => {
     const runs = [HeadAnswers.run(1, "CI", "completed", "success")];
     const gateStatuses = [
       { state: "failure", created_at: "2026-12-02T09:01:00Z" },
@@ -148,9 +148,9 @@ describe("GithubPullRequestHeadReader.read", () => {
     assert.equal((await reader.read(57, ["CI"])).hasGateResultAfterChecks, false);
   });
 
-  it("tells any factory/gate success or failure on the head when the Project lists no CI workflows", async () => {
+  it("tells any thin-factory/gate success or failure on the head when the Project lists no CI workflows", async () => {
     const { reader } = await HeadAnswers.readerAnswering({
-      [STATUSES_PATH]: [{ context: "factory/gate", state: "failure", description: "", created_at: "2026-12-02T09:05:00Z" }],
+      [STATUSES_PATH]: [{ context: "thin-factory/gate", state: "failure", description: "", created_at: "2026-12-02T09:05:00Z" }],
     });
 
     assert.equal((await reader.read(57, [])).hasGateResultAfterChecks, true);

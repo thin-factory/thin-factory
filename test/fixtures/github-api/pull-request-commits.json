@@ -9,6 +9,6 @@
   },
   {
     "sha": "3333333333333333333333333333333333333333",
-    "commit": { "message": "Merge branch 'main' into factory/KUD-42" }
+    "commit": { "message": "Merge branch 'main' into thin-factory/KUD-42" }
   }
 ]

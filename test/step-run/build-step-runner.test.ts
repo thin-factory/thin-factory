@@ -14,14 +14,14 @@ import { StepRunner, type StepRunContext } from "../../src/step-run/step-runner.
 import { ConfiguredProject } from "../support/configured-project.ts";
 import { HarnessStub } from "../support/harness-stub.ts";
 
-const FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
+const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
 const FAILING_PICK_EXIT_CODE = 4;
 
 const UNREACHABLE_LINEAR_CLIENT = new LinearGuardClient({
   apiKey: "unused",
   fetchImplementation: () => Promise.reject(new Error("the test reads Linear through stubs")),
-  factoryDirectory: FACTORY_DIRECTORY,
+  thinFactoryDirectory: THIN_FACTORY_DIRECTORY,
 });
 
 class PickCandidates {
@@ -97,7 +97,7 @@ class BuildRun {
     return {
       event: { kind: "schedule", schedule: "build" },
       projectDirectory,
-      factoryDirectory: FACTORY_DIRECTORY,
+      thinFactoryDirectory: THIN_FACTORY_DIRECTORY,
       environment: { PATH: harnessStub.searchPath() },
       config: await ConfiguredProject.validConfigOf(projectDirectory),
     };

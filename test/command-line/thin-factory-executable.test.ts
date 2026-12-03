@@ -11,9 +11,9 @@ import { GithubApiPreload } from "../support/github-api-preload.ts";
 import { LinearApiPreload } from "../support/linear-api-preload.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
 
-const FACTORY_EXECUTABLE = fileURLToPath(new URL("../../bin/factory", import.meta.url));
+const THIN_FACTORY_EXECUTABLE = fileURLToPath(new URL("../../bin/thin-factory", import.meta.url));
 
-const FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
+const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
 const FAILING_EXIT_CODE = 3;
 
@@ -38,70 +38,70 @@ const CONFIG_FOR_GATE = `${CONFIG_WITH_CODE_HOST}${CONFIG_WITH_TRACKER}`;
 const PULL_REQUEST_HEAD_SHA = "6dcbd2575d7d97bf08b14409965af613a8f808f8";
 
 const ONE_FAILED_GATE_ROUND = {
-  "/repos/mohasarc/sandbox/pulls/57": { head: { sha: PULL_REQUEST_HEAD_SHA, ref: "factory/KUD-42" } },
+  "/repos/mohasarc/sandbox/pulls/57": { head: { sha: PULL_REQUEST_HEAD_SHA, ref: "thin-factory/KUD-42" } },
   [`/repos/mohasarc/sandbox/commits/${PULL_REQUEST_HEAD_SHA}/statuses?per_page=100`]: [],
   "/repos/mohasarc/sandbox/pulls/57/commits?per_page=100&page=1": [{ sha: "1111111111111111111111111111111111111111" }],
-  "/repos/mohasarc/sandbox/commits/1111111111111111111111111111111111111111/statuses?per_page=100": [{ context: "factory/gate", state: "failure" }],
+  "/repos/mohasarc/sandbox/commits/1111111111111111111111111111111111111111/statuses?per_page=100": [{ context: "thin-factory/gate", state: "failure" }],
 };
 
 const NO_ISSUES = { data: { issues: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } };
 
-interface FactoryExecutableRun {
+interface ThinFactoryExecutableRun {
   readonly workingDirectory: string;
   readonly environment: NodeJS.ProcessEnv;
 }
 
-class FactoryExecutable {
-  static run(args: readonly string[], executableRun: FactoryExecutableRun = { workingDirectory: tmpdir(), environment: process.env }): Promise<ProcessOutcome> {
+class ThinFactoryExecutable {
+  static run(args: readonly string[], executableRun: ThinFactoryExecutableRun = { workingDirectory: tmpdir(), environment: process.env }): Promise<ProcessOutcome> {
     return new ProcessRunner().run({
       command: process.execPath,
-      args: [FACTORY_EXECUTABLE, ...args],
+      args: [THIN_FACTORY_EXECUTABLE, ...args],
       workingDirectory: executableRun.workingDirectory,
       environment: executableRun.environment,
     });
   }
 }
 
-describe("bin/factory", () => {
+describe("bin/thin-factory", () => {
   it("prints its usage on --help from any directory", async () => {
-    const outcome = await FactoryExecutable.run(["--help"]);
+    const outcome = await ThinFactoryExecutable.run(["--help"]);
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.match(outcome.stdout, /^Usage: factory\b/m);
+    assert.match(outcome.stdout, /^Usage: thin-factory\b/m);
   });
 });
 
-describe("bin/factory route", () => {
+describe("bin/thin-factory route", () => {
   it("prints the Step a routed schedule selects", async () => {
-    const outcome = await FactoryExecutable.run(["route", "schedule", "--schedule", "triage"]);
+    const outcome = await ThinFactoryExecutable.run(["route", "schedule", "--schedule", "triage"]);
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
     assert.equal(outcome.stdout, "event schedule (triage) → triage\n");
   });
 
   it("prints no route for a schedule no Route names", async () => {
-    const outcome = await FactoryExecutable.run(["route", "schedule", "--schedule", "nightly"]);
+    const outcome = await ThinFactoryExecutable.run(["route", "schedule", "--schedule", "nightly"]);
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
     assert.equal(outcome.stdout, "event schedule (nightly) → no route\n");
   });
 
-  it("prints the Owner Decision for an Owner's comment on a Factory PR", async () => {
+  it("prints the Owner Decision for an Owner's comment on a Thin Factory PR", async () => {
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_OWNER);
 
-    const outcome = await FactoryExecutable.run(["route", "pr.comment", "--pr", "57", "--branch", "factory/KUD-42", "--actor", "mohasarc"], {
+    const outcome = await ThinFactoryExecutable.run(["route", "pr.comment", "--pr", "57", "--branch", "thin-factory/KUD-42", "--actor", "mohasarc"], {
       workingDirectory: projectDirectory,
       environment: process.env,
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.equal(outcome.stdout, "event pr.comment (pr factory/KUD-42, actor mohasarc) → owner-decision\n");
+    assert.equal(outcome.stdout, "event pr.comment (pr thin-factory/KUD-42, actor mohasarc) → owner-decision\n");
   });
 
   it("prints no route for an Owner's comment on another PR", async () => {
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_OWNER);
 
-    const outcome = await FactoryExecutable.run(["route", "pr.comment", "--pr", "58", "--branch", "feature/x", "--actor", "mohasarc"], {
+    const outcome = await ThinFactoryExecutable.run(["route", "pr.comment", "--pr", "58", "--branch", "feature/x", "--actor", "mohasarc"], {
       workingDirectory: projectDirectory,
       environment: process.env,
     });
@@ -110,20 +110,20 @@ describe("bin/factory route", () => {
     assert.equal(outcome.stdout, "event pr.comment (pr feature/x, actor mohasarc) → no route\n");
   });
 
-  it("routes an opened Factory PR to the Gate only when the Project lists no CI workflows", async () => {
+  it("routes an opened Thin Factory PR to the Gate only when the Project lists no CI workflows", async () => {
     const withoutContinuousIntegration = await ConfiguredProject.withConfig("ci_workflows: []\n");
     const withContinuousIntegration = await ConfiguredProject.withConfig("ci_workflows: [CI]\n");
-    const openedArgs = ["route", "pr.opened", "--pr", "57", "--branch", "factory/KUD-42", "--author", "factory-builder", "--actor", "factory-builder"];
+    const openedArgs = ["route", "pr.opened", "--pr", "57", "--branch", "thin-factory/KUD-42", "--author", "thin-factory-builder", "--actor", "thin-factory-builder"];
 
-    const withoutOutcome = await FactoryExecutable.run(openedArgs, { workingDirectory: withoutContinuousIntegration, environment: process.env });
-    const withOutcome = await FactoryExecutable.run(openedArgs, { workingDirectory: withContinuousIntegration, environment: process.env });
+    const withoutOutcome = await ThinFactoryExecutable.run(openedArgs, { workingDirectory: withoutContinuousIntegration, environment: process.env });
+    const withOutcome = await ThinFactoryExecutable.run(openedArgs, { workingDirectory: withContinuousIntegration, environment: process.env });
 
     assert.match(withoutOutcome.stdout, /→ gate\n$/, withoutOutcome.stderr);
     assert.match(withOutcome.stdout, /→ no route\n$/, withOutcome.stderr);
   });
 
   it("rejects a PR event missing a fact, naming its option", async () => {
-    const outcome = await FactoryExecutable.run(["route", "pr.comment", "--branch", "factory/KUD-42"]);
+    const outcome = await ThinFactoryExecutable.run(["route", "pr.comment", "--branch", "thin-factory/KUD-42"]);
 
     assert.notEqual(outcome.exitCode, 0);
     assert.match(outcome.stderr, /--actor/);
@@ -131,7 +131,7 @@ describe("bin/factory route", () => {
   });
 
   it("rejects a --pr that is not a PR number", async () => {
-    const outcome = await FactoryExecutable.run(["route", "checks.completed", "--pr", "KUD-42", "--branch", "factory/KUD-42", "--conclusion", "success"]);
+    const outcome = await ThinFactoryExecutable.run(["route", "checks.completed", "--pr", "KUD-42", "--branch", "thin-factory/KUD-42", "--conclusion", "success"]);
 
     assert.notEqual(outcome.exitCode, 0);
     assert.match(outcome.stderr, /--pr/);
@@ -141,7 +141,7 @@ describe("bin/factory route", () => {
   it("selects from the Project config's routes instead of the default route table", async () => {
     const projectDirectory = await ConfiguredProject.withConfig("routes:\n  - on: schedule\n    step: build\n    when: { schedule: nightly }\n");
 
-    const outcome = await FactoryExecutable.run(["route", "schedule", "--schedule", "nightly"], { workingDirectory: projectDirectory, environment: process.env });
+    const outcome = await ThinFactoryExecutable.run(["route", "schedule", "--schedule", "nightly"], { workingDirectory: projectDirectory, environment: process.env });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
     assert.equal(outcome.stdout, "event schedule (nightly) → build\n");
@@ -150,7 +150,7 @@ describe("bin/factory route", () => {
   it("refuses an invalid Project config, naming the bad key, and prints no decision", async () => {
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_WRONG_TYPE);
 
-    const outcome = await FactoryExecutable.run(["route", "schedule", "--schedule", "triage"], { workingDirectory: projectDirectory, environment: process.env });
+    const outcome = await ThinFactoryExecutable.run(["route", "schedule", "--schedule", "triage"], { workingDirectory: projectDirectory, environment: process.env });
 
     assert.equal(outcome.exitCode, CONFIG_INVALID_EXIT_CODE);
     assert.match(outcome.stderr, /^config invalid: caps\.max_building: .*expected number/m);
@@ -158,7 +158,7 @@ describe("bin/factory route", () => {
   });
 
   it("rejects a schedule event without --schedule", async () => {
-    const outcome = await FactoryExecutable.run(["route", "schedule"]);
+    const outcome = await ThinFactoryExecutable.run(["route", "schedule"]);
 
     assert.notEqual(outcome.exitCode, 0);
     assert.match(outcome.stderr, /--schedule/);
@@ -171,7 +171,7 @@ class GithubActionsRun {
   static readonly REPOSITORY_AND_TOKEN = { GITHUB_REPOSITORY: "mohasarc/sandbox", GH_TOKEN: "github-token" };
 
   static async outputFile(): Promise<string> {
-    const outputFile = path.join(await mkdtemp(path.join(tmpdir(), "factory-github-output-")), "output");
+    const outputFile = path.join(await mkdtemp(path.join(tmpdir(), "thin-factory-github-output-")), "output");
     await writeFile(outputFile, "");
     return outputFile;
   }
@@ -191,12 +191,12 @@ class GateProviders {
   }
 }
 
-describe("bin/factory entry github", () => {
+describe("bin/thin-factory entry github", () => {
   it("logs the decision for a schedule and writes the Steps it selects to GITHUB_OUTPUT", async () => {
     const projectDirectory = await ConfiguredProject.withoutConfig();
     const outputFile = await GithubActionsRun.outputFile();
 
-    const outcome = await FactoryExecutable.run(["entry", "github"], {
+    const outcome = await ThinFactoryExecutable.run(["entry", "github"], {
       workingDirectory: projectDirectory,
       environment: { ...process.env, ...GithubActionsRun.REPOSITORY_AND_TOKEN, GITHUB_EVENT_NAME: "schedule", GITHUB_EVENT_PATH: GithubActionsRun.SCHEDULE_EVENT_PATH, GITHUB_OUTPUT: outputFile },
     });
@@ -210,7 +210,7 @@ describe("bin/factory entry github", () => {
     const projectDirectory = await ConfiguredProject.withoutConfig();
     const outputFile = await GithubActionsRun.outputFile();
 
-    const outcome = await FactoryExecutable.run(["entry", "github"], {
+    const outcome = await ThinFactoryExecutable.run(["entry", "github"], {
       workingDirectory: projectDirectory,
       environment: { ...process.env, ...GithubActionsRun.REPOSITORY_AND_TOKEN, GITHUB_EVENT_NAME: "release", GITHUB_EVENT_PATH: GithubActionsRun.SCHEDULE_EVENT_PATH, GITHUB_OUTPUT: outputFile },
     });
@@ -224,14 +224,14 @@ describe("bin/factory entry github", () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withConfig("routes:\n  - on: schedule\n    step: triage\n    when: { schedule: triage }\n");
 
-    const outcome = await FactoryExecutable.run(["entry", "github", "--run", "triage"], {
+    const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "triage"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath(), ...GithubActionsRun.REPOSITORY_AND_TOKEN, GITHUB_EVENT_NAME: "schedule", GITHUB_EVENT_PATH: GithubActionsRun.SCHEDULE_EVENT_PATH, GITHUB_OUTPUT: await GithubActionsRun.outputFile() },
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
     assert.equal(outcome.stdout, "event schedule (triage) → triage\n");
-    assert.match(await harnessStub.recordedInput(), /^Factory Event:\n- kind: schedule\n- schedule: triage$/m);
+    assert.match(await harnessStub.recordedInput(), /^Thin Factory Event:\n- kind: schedule\n- schedule: triage$/m);
   });
 
   it("states the Issue the Owner dispatched in the agent's prompt", async () => {
@@ -240,7 +240,7 @@ describe("bin/factory entry github", () => {
     const dispatchEventPath = path.join(projectDirectory, "workflow-dispatch.json");
     await writeFile(dispatchEventPath, JSON.stringify({ inputs: { step: "triage", issue: "KUD-7" } }));
 
-    const outcome = await FactoryExecutable.run(["entry", "github", "--run", "triage"], {
+    const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "triage"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath(), ...GithubActionsRun.REPOSITORY_AND_TOKEN, GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_EVENT_PATH: dispatchEventPath, GITHUB_OUTPUT: await GithubActionsRun.outputFile() },
     });
@@ -252,17 +252,17 @@ describe("bin/factory entry github", () => {
 
   it("states the facts of the PR event it routes in the agent's prompt", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const projectDirectory = await ConfiguredProject.withConfig("routes:\n  - on: pr.opened\n    step: triage\n    when: { pr.branch: 'factory/*' }\n");
+    const projectDirectory = await ConfiguredProject.withConfig("routes:\n  - on: pr.opened\n    step: triage\n    when: { pr.branch: 'thin-factory/*' }\n");
     const pullRequestEventPath = fileURLToPath(new URL("../fixtures/github-events/pull-request.json", import.meta.url));
 
-    const outcome = await FactoryExecutable.run(["entry", "github", "--run", "triage"], {
+    const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "triage"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath(), ...GithubActionsRun.REPOSITORY_AND_TOKEN, GITHUB_EVENT_NAME: "pull_request", GITHUB_EVENT_PATH: pullRequestEventPath, GITHUB_OUTPUT: await GithubActionsRun.outputFile() },
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.equal(outcome.stdout, "event pr.opened (pr factory/KUD-42, author factory-builder, actor factory-builder) → triage\n");
-    assert.match(await harnessStub.recordedInput(), /^- pullRequest\.branch: factory\/KUD-42$/m);
+    assert.equal(outcome.stdout, "event pr.opened (pr thin-factory/KUD-42, author thin-factory-builder, actor thin-factory-builder) → triage\n");
+    assert.match(await harnessStub.recordedInput(), /^- pullRequest\.branch: thin-factory\/KUD-42$/m);
   });
 
   it("skips the Gate for a CI completion on a head the Gate already judged after its CI finished", async () => {
@@ -274,10 +274,10 @@ describe("bin/factory entry github", () => {
       [`/repos/mohasarc/sandbox/actions/runs?head_sha=${PULL_REQUEST_HEAD_SHA}&per_page=100&page=1`]: {
         workflow_runs: [{ id: 1, name: "CI", status: "completed", conclusion: "success", created_at: "2026-12-02T09:00:00Z", updated_at: "2026-12-02T09:05:00Z" }],
       },
-      [`/repos/mohasarc/sandbox/commits/${PULL_REQUEST_HEAD_SHA}/statuses?per_page=100`]: [{ context: "factory/gate", state: "success", created_at: "2026-12-02T09:06:00Z" }],
+      [`/repos/mohasarc/sandbox/commits/${PULL_REQUEST_HEAD_SHA}/statuses?per_page=100`]: [{ context: "thin-factory/gate", state: "success", created_at: "2026-12-02T09:06:00Z" }],
     };
 
-    const outcome = await FactoryExecutable.run(["entry", "github", "--run", "gate"], {
+    const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "gate"], {
       workingDirectory: projectDirectory,
       environment: {
         PATH: harnessStub.searchPath(),
@@ -290,17 +290,17 @@ describe("bin/factory entry github", () => {
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.equal(outcome.stdout, "event checks.completed (pr factory/KUD-42, conclusion success) → gate\ngate: skipped, 6dcbd25 already judged\n");
+    assert.equal(outcome.stdout, "event checks.completed (pr thin-factory/KUD-42, conclusion success) → gate\ngate: skipped, 6dcbd25 already judged\n");
     await assert.rejects(harnessStub.recordedInput());
   });
 
-  it("runs the Owner Decision for an Owner's comment on a Factory PR, stating the PR number in the agent's prompt", async () => {
+  it("runs the Owner Decision for an Owner's comment on a Thin Factory PR, stating the PR number in the agent's prompt", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_OWNER);
     const issueCommentEventPath = fileURLToPath(new URL("../fixtures/github-events/issue-comment.json", import.meta.url));
-    const githubAnswers = { "/repos/mohasarc/sandbox/pulls/57": { head: { ref: "factory/KUD-42", repo: { full_name: "mohasarc/sandbox" } } } };
+    const githubAnswers = { "/repos/mohasarc/sandbox/pulls/57": { head: { ref: "thin-factory/KUD-42", repo: { full_name: "mohasarc/sandbox" } } } };
 
-    const outcome = await FactoryExecutable.run(["entry", "github", "--run", "owner-decision"], {
+    const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "owner-decision"], {
       workingDirectory: projectDirectory,
       environment: {
         PATH: harnessStub.searchPath(),
@@ -313,7 +313,7 @@ describe("bin/factory entry github", () => {
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.equal(outcome.stdout, "event pr.comment (pr factory/KUD-42, actor mohasarc) → owner-decision\n");
+    assert.equal(outcome.stdout, "event pr.comment (pr thin-factory/KUD-42, actor mohasarc) → owner-decision\n");
     assert.match(await harnessStub.recordedInput(), /^- pullRequest\.number: 57$/m);
   });
 
@@ -322,7 +322,7 @@ describe("bin/factory entry github", () => {
     const issueCommentEventPath = fileURLToPath(new URL("../fixtures/github-events/issue-comment.json", import.meta.url));
     const outputFile = await GithubActionsRun.outputFile();
 
-    const outcome = await FactoryExecutable.run(["entry", "github"], {
+    const outcome = await ThinFactoryExecutable.run(["entry", "github"], {
       workingDirectory: projectDirectory,
       environment: {
         ...GithubActionsRun.REPOSITORY_AND_TOKEN,
@@ -344,7 +344,7 @@ describe("bin/factory entry github", () => {
     const buildScheduleEventPath = path.join(projectDirectory, "build-schedule.json");
     await writeFile(buildScheduleEventPath, JSON.stringify({ schedule: "0 * * * *" }));
 
-    const outcome = await FactoryExecutable.run(["entry", "github", "--run", "triage"], {
+    const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "triage"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath(), ...GithubActionsRun.REPOSITORY_AND_TOKEN, GITHUB_EVENT_NAME: "schedule", GITHUB_EVENT_PATH: buildScheduleEventPath, GITHUB_OUTPUT: await GithubActionsRun.outputFile() },
     });
@@ -357,54 +357,54 @@ describe("bin/factory entry github", () => {
   it("refuses to run outside GitHub Actions, naming the variable it lacks", async () => {
     const projectDirectory = await ConfiguredProject.withoutConfig();
 
-    const outcome = await FactoryExecutable.run(["entry", "github"], {
+    const outcome = await ThinFactoryExecutable.run(["entry", "github"], {
       workingDirectory: projectDirectory,
       environment: { GITHUB_EVENT_NAME: "schedule", GITHUB_EVENT_PATH: GithubActionsRun.SCHEDULE_EVENT_PATH },
     });
 
     assert.notEqual(outcome.exitCode, 0);
-    assert.match(outcome.stderr, /GITHUB_OUTPUT/);
+    assert.match(outcome.stderr, /thin-factory entry github needs .*GITHUB_OUTPUT/);
     assert.match(outcome.stderr, /GITHUB_REPOSITORY/);
     assert.match(outcome.stderr, /GH_TOKEN/);
     assert.equal(outcome.stdout, "");
   });
 });
 
-describe("bin/factory workflow github", () => {
-  it("prints the factory.yml generated from the Project config", async () => {
-    const projectDirectory = await ConfiguredProject.withConfig("factory_version: v0.1.0\nschedules: { triage: '0 7 * * *' }\n");
+describe("bin/thin-factory workflow github", () => {
+  it("prints the thin-factory.yml generated from the Project config", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig("thin_factory_version: v0.1.0\nschedules: { triage: '0 7 * * *' }\n");
     const config = await ConfiguredProject.validConfigOf(projectDirectory);
 
-    const outcome = await FactoryExecutable.run(["workflow", "github"], { workingDirectory: projectDirectory, environment: process.env });
+    const outcome = await ThinFactoryExecutable.run(["workflow", "github"], { workingDirectory: projectDirectory, environment: process.env });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.equal(outcome.stdout, GithubWorkflowGenerator.generate({ ...config, factoryVersion: "v0.1.0" }));
+    assert.equal(outcome.stdout, GithubWorkflowGenerator.generate({ ...config, thinFactoryVersion: "v0.1.0" }));
   });
 
-  it("refuses a Project config without factory_version, naming the key", async () => {
+  it("refuses a Project config without thin_factory_version, naming the key", async () => {
     const projectDirectory = await ConfiguredProject.withoutConfig();
 
-    const outcome = await FactoryExecutable.run(["workflow", "github"], { workingDirectory: projectDirectory, environment: process.env });
+    const outcome = await ThinFactoryExecutable.run(["workflow", "github"], { workingDirectory: projectDirectory, environment: process.env });
 
     assert.notEqual(outcome.exitCode, 0);
-    assert.match(outcome.stderr, /factory_version/);
+    assert.match(outcome.stderr, /thin-factory workflow github needs thin_factory_version in \.thin-factory\/config\.yml/);
     assert.equal(outcome.stdout, "");
   });
 });
 
-describe("bin/factory run", () => {
+describe("bin/thin-factory run", () => {
   it("runs the Triage agent with its Kit for a dispatch event and exits with the agent's exit code", async () => {
     const harnessStub = await HarnessStub.install(FAILING_EXIT_CODE);
-    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));
+    const projectDirectory = await mkdtemp(path.join(tmpdir(), "thin-factory-project-"));
 
-    const outcome = await FactoryExecutable.run(["run", "triage"], {
+    const outcome = await ThinFactoryExecutable.run(["run", "triage"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath() },
     });
 
     assert.equal(outcome.exitCode, FAILING_EXIT_CODE, outcome.stderr);
     assert.equal(outcome.stdout, "event dispatch (triage) → triage\n");
-    const triageKit = path.join(FACTORY_DIRECTORY, "kits/triage/triage.md");
+    const triageKit = path.join(THIN_FACTORY_DIRECTORY, "kits/triage/triage.md");
     assert.ok((await harnessStub.recordedInput()).includes(`. ${triageKit}\n`), "the prompt lists the Triage Kit");
   });
 
@@ -412,7 +412,7 @@ describe("bin/factory run", () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withoutConfig();
 
-    const outcome = await FactoryExecutable.run(["run", "owner-decision", "--pr", "57"], {
+    const outcome = await ThinFactoryExecutable.run(["run", "owner-decision", "--pr", "57"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath() },
     });
@@ -420,7 +420,7 @@ describe("bin/factory run", () => {
     assert.equal(outcome.exitCode, 0, outcome.stderr);
     assert.equal(outcome.stdout, "event dispatch (owner-decision) → owner-decision\n");
     const recordedInput = await harnessStub.recordedInput();
-    const ownerDecisionKit = path.join(FACTORY_DIRECTORY, "kits/owner-decision/owner-decision.md");
+    const ownerDecisionKit = path.join(THIN_FACTORY_DIRECTORY, "kits/owner-decision/owner-decision.md");
     assert.ok(recordedInput.includes(`. ${ownerDecisionKit}\n`), "the prompt lists the Owner Decision Kit");
     assert.match(recordedInput, /^- pullRequestNumber: 57$/m);
   });
@@ -429,13 +429,13 @@ describe("bin/factory run", () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withoutConfig();
 
-    const outcome = await FactoryExecutable.run(["run", "triage", "--issue", "KUD-7"], {
+    const outcome = await ThinFactoryExecutable.run(["run", "triage", "--issue", "KUD-7"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath() },
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.match(await harnessStub.recordedInput(), /^Factory Event:\n- kind: dispatch\n- step: triage\n- issue: KUD-7$/m);
+    assert.match(await harnessStub.recordedInput(), /^Thin Factory Event:\n- kind: dispatch\n- step: triage\n- issue: KUD-7$/m);
   });
 
   it("runs the agent on codex when the config selects it for the Step, with the prompt Claude Code receives", async () => {
@@ -444,8 +444,8 @@ describe("bin/factory run", () => {
     const claudeProjectDirectory = await ConfiguredProject.withoutConfig();
     const codexProjectDirectory = await ConfiguredProject.withConfig("harness: { triage: { provider: codex } }\n");
 
-    const claudeOutcome = await FactoryExecutable.run(["run", "triage"], { workingDirectory: claudeProjectDirectory, environment: { PATH: claudeStub.searchPath() } });
-    const codexOutcome = await FactoryExecutable.run(["run", "triage"], { workingDirectory: codexProjectDirectory, environment: { PATH: codexStub.searchPath() } });
+    const claudeOutcome = await ThinFactoryExecutable.run(["run", "triage"], { workingDirectory: claudeProjectDirectory, environment: { PATH: claudeStub.searchPath() } });
+    const codexOutcome = await ThinFactoryExecutable.run(["run", "triage"], { workingDirectory: codexProjectDirectory, environment: { PATH: codexStub.searchPath() } });
 
     assert.equal(claudeOutcome.exitCode, 0, claudeOutcome.stderr);
     assert.equal(codexOutcome.exitCode, 0, codexOutcome.stderr);
@@ -455,9 +455,9 @@ describe("bin/factory run", () => {
 
   it("exits with 0 when the agent succeeds", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));
+    const projectDirectory = await mkdtemp(path.join(tmpdir(), "thin-factory-project-"));
 
-    const outcome = await FactoryExecutable.run(["run", "triage"], {
+    const outcome = await ThinFactoryExecutable.run(["run", "triage"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath() },
     });
@@ -469,7 +469,7 @@ describe("bin/factory run", () => {
     const harnessStub = await HarnessStub.installPicking({ picked: [] });
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
 
-    const outcome = await FactoryExecutable.run(["run", "build"], {
+    const outcome = await ThinFactoryExecutable.run(["run", "build"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf({ IssuesByStatus: NO_ISSUES, BuildsStartedToday: NO_ISSUES }) },
     });
@@ -485,7 +485,7 @@ describe("bin/factory run", () => {
     const threeIssues = { data: { issues: { nodes: [{ id: "a" }, { id: "b" }, { id: "c" }], pageInfo: { hasNextPage: false, endCursor: null } } } };
     const linearAnswers = { IssuesByStatus: threeIssues, BuildsStartedToday: NO_ISSUES };
 
-    const outcome = await FactoryExecutable.run(["run", "build"], {
+    const outcome = await ThinFactoryExecutable.run(["run", "build"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf(linearAnswers) },
     });
@@ -499,7 +499,7 @@ describe("bin/factory run", () => {
     const harnessStub = await HarnessStub.installPicking({ picked: [] });
     const projectDirectory = await ConfiguredProject.withoutConfig();
 
-    const outcome = await FactoryExecutable.run(["run", "build"], {
+    const outcome = await ThinFactoryExecutable.run(["run", "build"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath() },
     });
@@ -513,7 +513,7 @@ describe("bin/factory run", () => {
     const harnessStub = await HarnessStub.installPicking({ picked: [] });
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
 
-    const outcome = await FactoryExecutable.run(["run", "build"], {
+    const outcome = await ThinFactoryExecutable.run(["run", "build"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "", ...LinearApiPreload.environmentOf({ IssuesByStatus: NO_ISSUES, BuildsStartedToday: NO_ISSUES }) },
     });
@@ -527,7 +527,7 @@ describe("bin/factory run", () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_FOR_GATE);
 
-    const outcome = await FactoryExecutable.run(["run", "gate", "--pr", "57"], {
+    const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(ONE_FAILED_GATE_ROUND) },
     });
@@ -548,7 +548,7 @@ describe("bin/factory run", () => {
       },
     };
 
-    const outcome = await FactoryExecutable.run(["run", "gate", "--pr", "57"], {
+    const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(githubAnswers) },
     });
@@ -562,7 +562,7 @@ describe("bin/factory run", () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_FOR_GATE);
 
-    const outcome = await FactoryExecutable.run(["run", "gate", "--pr", "57"], {
+    const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(ONE_FAILED_GATE_ROUND, "Building") },
     });
@@ -576,7 +576,7 @@ describe("bin/factory run", () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_FOR_GATE);
 
-    const outcome = await FactoryExecutable.run(["run", "gate", "--pr", "57"], {
+    const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf({}) },
     });
@@ -590,7 +590,7 @@ describe("bin/factory run", () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withoutConfig();
 
-    const outcome = await FactoryExecutable.run(["run", "gate", "--pr", "57"], {
+    const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath() },
     });
@@ -604,7 +604,7 @@ describe("bin/factory run", () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_CODE_HOST);
 
-    const outcome = await FactoryExecutable.run(["run", "gate", "--pr", "57"], {
+    const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath(), GH_TOKEN: "" },
     });
@@ -616,9 +616,9 @@ describe("bin/factory run", () => {
 
   it("shows the agent's output, so a failed run names its cause", async () => {
     const harnessStub = await HarnessStub.installFailing(FAILING_EXIT_CODE, "Invalid API key");
-    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));
+    const projectDirectory = await mkdtemp(path.join(tmpdir(), "thin-factory-project-"));
 
-    const outcome = await FactoryExecutable.run(["run", "triage"], {
+    const outcome = await ThinFactoryExecutable.run(["run", "triage"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath() },
     });
@@ -628,10 +628,10 @@ describe("bin/factory run", () => {
   });
 
   it("names a Harness executable missing from PATH in one line", async () => {
-    const emptyDirectory = await mkdtemp(path.join(tmpdir(), "factory-empty-path-"));
+    const emptyDirectory = await mkdtemp(path.join(tmpdir(), "thin-factory-empty-path-"));
     const projectDirectory = await ConfiguredProject.withoutConfig();
 
-    const outcome = await FactoryExecutable.run(["run", "triage"], { workingDirectory: projectDirectory, environment: { PATH: emptyDirectory } });
+    const outcome = await ThinFactoryExecutable.run(["run", "triage"], { workingDirectory: projectDirectory, environment: { PATH: emptyDirectory } });
 
     assert.equal(outcome.exitCode, HARNESS_NOT_FOUND_EXIT_CODE);
     assert.equal(outcome.stderr, "error: claude not found on PATH\n");
@@ -641,7 +641,7 @@ describe("bin/factory run", () => {
     const harnessStub = await HarnessStub.installHanging();
     const projectDirectory = await ConfiguredProject.withConfig("agent_timeout_minutes: 0.02\n");
 
-    const outcome = await FactoryExecutable.run(["run", "triage"], {
+    const outcome = await ThinFactoryExecutable.run(["run", "triage"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath() },
     });
@@ -653,7 +653,7 @@ describe("bin/factory run", () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withConfig("routes:\n  - on: schedule\n    step: triage\n    when: { schedule: triage }\n");
 
-    const outcome = await FactoryExecutable.run(["run", "triage"], {
+    const outcome = await ThinFactoryExecutable.run(["run", "triage"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath() },
     });
@@ -667,7 +667,7 @@ describe("bin/factory run", () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_WRONG_TYPE);
 
-    const outcome = await FactoryExecutable.run(["run", "triage"], {
+    const outcome = await ThinFactoryExecutable.run(["run", "triage"], {
       workingDirectory: projectDirectory,
       environment: { PATH: harnessStub.searchPath() },
     });

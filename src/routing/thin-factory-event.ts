@@ -2,7 +2,7 @@ export const STEP_NAMES = ["triage", "build", "gate", "owner-decision"] as const
 
 export type StepName = (typeof STEP_NAMES)[number];
 
-export const FACTORY_EVENT_KINDS = [
+export const THIN_FACTORY_EVENT_KINDS = [
   "schedule",
   "dispatch",
   "pr.opened",
@@ -14,7 +14,7 @@ export const FACTORY_EVENT_KINDS = [
   "main.moved",
 ] as const;
 
-export type FactoryEventKind = (typeof FACTORY_EVENT_KINDS)[number];
+export type ThinFactoryEventKind = (typeof THIN_FACTORY_EVENT_KINDS)[number];
 
 export interface ScheduleEvent {
   readonly kind: "schedule";
@@ -84,7 +84,7 @@ export interface MainMovedEvent {
   readonly kind: "main.moved";
 }
 
-export type FactoryEvent =
+export type ThinFactoryEvent =
   | ScheduleEvent
   | DispatchEvent
   | PullRequestOpenedEvent

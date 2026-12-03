@@ -3,7 +3,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 export type GithubPreloadAnswers = Readonly<Record<string, unknown>>;
 
 export class GithubApiPreload {
-  private static readonly ANSWERS_VARIABLE = "FACTORY_TEST_GITHUB_ANSWERS";
+  private static readonly ANSWERS_VARIABLE = "THIN_FACTORY_TEST_GITHUB_ANSWERS";
 
   private static readonly API_URL = "https://api.github.com";
 

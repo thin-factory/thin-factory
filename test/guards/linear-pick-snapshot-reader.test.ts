@@ -6,7 +6,7 @@ import { LinearGuardClient } from "../../src/guards/linear-guard-client.ts";
 import { LinearPickSnapshotReader } from "../../src/guards/linear-pick-snapshot-reader.ts";
 import { LinearApiStub } from "../support/linear-api-stub.ts";
 
-const FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
+const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
 class LinearFixture {
   static async read(fileName: string): Promise<object> {
@@ -17,7 +17,7 @@ class LinearFixture {
 describe("LinearPickSnapshotReader.read", () => {
   it("reads each picked Issue's state, labels, Blockers and Sub-Issue count, in the agent's order", async () => {
     const linearApi = LinearApiStub.answering(await LinearFixture.read("pick-candidates.json"));
-    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, factoryDirectory: FACTORY_DIRECTORY });
+    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
 
     const candidates = await new LinearPickSnapshotReader(client, "KUD").read(["KUD-4", "KUD-3"]);
 
@@ -47,7 +47,7 @@ describe("LinearPickSnapshotReader.read", () => {
 
   it("asks Linear for the picked Issues of the Project's team with the pick-candidate guard query", async () => {
     const linearApi = LinearApiStub.answering(await LinearFixture.read("pick-candidates.json"));
-    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, factoryDirectory: FACTORY_DIRECTORY });
+    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
     const pickCandidateQuery = await readFile(new URL("../../providers/linear/guard-queries/pick-candidate.graphql", import.meta.url), "utf8");
 
     await new LinearPickSnapshotReader(client, "KUD").read(["KUD-4", "OPS-7", "KUD-3"]);
@@ -58,7 +58,7 @@ describe("LinearPickSnapshotReader.read", () => {
 
   it("reads nothing from Linear when the agent picked nothing", async () => {
     const linearApi = LinearApiStub.answering();
-    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, factoryDirectory: FACTORY_DIRECTORY });
+    const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
 
     const candidates = await new LinearPickSnapshotReader(client, "KUD").read([]);
 

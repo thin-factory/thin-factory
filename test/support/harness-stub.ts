@@ -30,13 +30,13 @@ export class HarnessStub {
   }
 
   static async installPicking(options: { readonly picked: readonly string[]; readonly pickExitCode?: number }): Promise<HarnessStub> {
-    const directory = await mkdtemp(path.join(tmpdir(), "factory-harness-stub-"));
+    const directory = await mkdtemp(path.join(tmpdir(), "thin-factory-harness-stub-"));
     const pickedLines = options.picked.map((identifier) => `${identifier}\\n`).join("");
     const script = [
       "#!/bin/sh",
-      'if [ -n "$FACTORY_PICK_FILE" ]; then',
+      'if [ -n "$THIN_FACTORY_PICK_FILE" ]; then',
       `  cat > '${directory}/pick-input'`,
-      `  printf '${pickedLines}' > "$FACTORY_PICK_FILE"`,
+      `  printf '${pickedLines}' > "$THIN_FACTORY_PICK_FILE"`,
       `  exit ${String(options.pickExitCode ?? 0)}`,
       "fi",
       `cat > '${directory}/build-input'`,
@@ -48,7 +48,7 @@ export class HarnessStub {
   }
 
   private static async installWithLastLine(executable: string, lastLine: string): Promise<HarnessStub> {
-    const directory = await mkdtemp(path.join(tmpdir(), "factory-harness-stub-"));
+    const directory = await mkdtemp(path.join(tmpdir(), "thin-factory-harness-stub-"));
     const script = ["#!/bin/sh", `printf '%s\\n' "$@" > '${directory}/arguments'`, `cat > '${directory}/input'`, `env > '${directory}/environment'`, lastLine, ""].join("\n");
     await writeFile(path.join(directory, executable), script, { mode: HarnessStub.EXECUTABLE_MODE });
     return new HarnessStub(directory);

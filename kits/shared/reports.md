@@ -4,10 +4,10 @@ A Report is a purposeful comment, written for the Owner or the next agent. Post 
 
 ## Format
 
-The first line is the heading `**Factory Report: <kind>**`. The body says what happened and why, in plain language. When the Owner must act, end with what they need to decide.
+The first line is the heading `**Thin Factory Report: <kind>**`. The body says what happened and why, in plain language. When the Owner must act, end with what they need to decide.
 
 ```text
-**Factory Report: Build failed**
+**Thin Factory Report: Build failed**
 
 The wall header has no count field in the current data model, and adding one
 needs a migration the Issue doesn't mention.
@@ -29,4 +29,4 @@ it to counting on the client.
 ## Rules
 
 - Post the Report on the Issue it concerns, through the Tracker Provider docs.
-- A Report records why. Never rely on it for state: the Factory reads counts and decisions from Provider state, never from comments.
+- A Report records why. Never rely on it for state: the Thin Factory reads counts and decisions from Provider state, never from comments.

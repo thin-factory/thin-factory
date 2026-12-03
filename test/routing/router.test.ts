@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { PullRequestClosedEvent, PullRequestCommentEvent, PullRequestOpenedEvent, PullRequestReviewEvent } from "../../src/routing/factory-event.ts";
+import type { PullRequestClosedEvent, PullRequestCommentEvent, PullRequestOpenedEvent, PullRequestReviewEvent } from "../../src/routing/thin-factory-event.ts";
 import { RouteTable } from "../../src/routing/route-table.ts";
 import { Router, RoutingDecision, type RoleDirectory } from "../../src/routing/router.ts";
 
@@ -39,20 +39,20 @@ describe("Router.select step filter", () => {
 });
 
 describe("Router.select with the default route table for the Owner Decision", () => {
-  const router = new Router(RouteTable.default(), { owners: ["mohasarc"], builder: "factory-builder", continuousIntegration: "present" });
+  const router = new Router(RouteTable.default(), { owners: ["mohasarc"], builder: "thin-factory-builder", continuousIntegration: "present" });
   const ownerActedEvents: readonly (PullRequestReviewEvent | PullRequestCommentEvent | PullRequestClosedEvent)[] = [
-    { kind: "pr.review", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "mohasarc", state: "approved" },
-    { kind: "pr.comment", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "mohasarc" },
-    { kind: "pr.closed", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "mohasarc" },
+    { kind: "pr.review", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "mohasarc", state: "approved" },
+    { kind: "pr.comment", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "mohasarc" },
+    { kind: "pr.closed", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "mohasarc" },
   ];
 
   for (const ownerActedEvent of ownerActedEvents) {
-    it(`selects the Owner Decision for ${ownerActedEvent.kind} by an Owner on a Factory PR`, () => {
+    it(`selects the Owner Decision for ${ownerActedEvent.kind} by an Owner on a Thin Factory PR`, () => {
       assert.deepEqual(router.select(ownerActedEvent).steps, ["owner-decision"]);
     });
 
-    it(`selects no Step for ${ownerActedEvent.kind} by a non-Owner on a Factory PR`, () => {
-      assert.deepEqual(router.select({ ...ownerActedEvent, actor: "factory-builder" }).steps, []);
+    it(`selects no Step for ${ownerActedEvent.kind} by a non-Owner on a Thin Factory PR`, () => {
+      assert.deepEqual(router.select({ ...ownerActedEvent, actor: "thin-factory-builder" }).steps, []);
     });
 
     it(`selects no Step for ${ownerActedEvent.kind} by an Owner on another PR`, () => {
@@ -60,9 +60,9 @@ describe("Router.select with the default route table for the Owner Decision", ()
     });
   }
 
-  it("selects the Owner Decision for a merged Factory PR, whatever its author", () => {
-    const builderMerged = router.select({ kind: "pr.merged", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" } });
-    const strangerMerged = router.select({ kind: "pr.merged", pullRequest: { number: 57, branch: "factory/KUD-42", author: "someone-else" } });
+  it("selects the Owner Decision for a merged Thin Factory PR, whatever its author", () => {
+    const builderMerged = router.select({ kind: "pr.merged", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "thin-factory-builder" } });
+    const strangerMerged = router.select({ kind: "pr.merged", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "someone-else" } });
 
     assert.deepEqual(builderMerged.steps, ["owner-decision"]);
     assert.deepEqual(strangerMerged.steps, ["owner-decision"]);
@@ -77,18 +77,18 @@ describe("Router.select with the default route table for the Owner Decision", ()
 
 describe("Router.select pr.branch filter", () => {
   const branchFilteredTable = RouteTable.parse(
-    "- on: pr.comment\n  step: owner-decision\n  when: { pr.branch: 'factory/*' }\n" +
+    "- on: pr.comment\n  step: owner-decision\n  when: { pr.branch: 'thin-factory/*' }\n" +
       "- on: pr.comment\n  step: gate\n  when: { pr.branch: release/1 }\n",
   );
   const router = new Router(branchFilteredTable, NO_ROLES);
 
-  it("matches every branch under factory/ against the factory/* glob", () => {
-    const decision = router.select({ kind: "pr.comment", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "mohasarc" });
+  it("matches every branch under thin-factory/ against the thin-factory/* glob", () => {
+    const decision = router.select({ kind: "pr.comment", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "mohasarc" });
 
     assert.deepEqual(decision.steps, ["owner-decision"]);
   });
 
-  it("matches a branch outside factory/ against no glob", () => {
+  it("matches a branch outside thin-factory/ against no glob", () => {
     const decision = router.select({ kind: "pr.comment", pullRequest: { number: 57, branch: "feature/x" }, actor: "mohasarc" });
 
     assert.deepEqual(decision.steps, []);
@@ -103,7 +103,7 @@ describe("Router.select pr.branch filter", () => {
   });
 
   it("never matches a pr.branch filter against an event without a PR", () => {
-    const filteredMainTable = RouteTable.parse("- on: main.moved\n  step: gate\n  when: { pr.branch: 'factory/*' }\n");
+    const filteredMainTable = RouteTable.parse("- on: main.moved\n  step: gate\n  when: { pr.branch: 'thin-factory/*' }\n");
 
     const decision = new Router(filteredMainTable, NO_ROLES).select({ kind: "main.moved" });
 
@@ -114,8 +114,8 @@ describe("Router.select pr.branch filter", () => {
 describe("Router.select with the default route table for the Gate", () => {
   const router = new Router(RouteTable.default(), NO_ROLES);
 
-  it("selects the Gate when checks complete on a Factory PR", () => {
-    const decision = router.select({ kind: "checks.completed", pullRequest: { number: 57, branch: "factory/KUD-42" }, conclusion: "success" });
+  it("selects the Gate when checks complete on a Thin Factory PR", () => {
+    const decision = router.select({ kind: "checks.completed", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, conclusion: "success" });
 
     assert.deepEqual(decision.steps, ["gate"]);
   });
@@ -130,27 +130,27 @@ describe("Router.select with the default route table for the Gate", () => {
     assert.deepEqual(router.select({ kind: "main.moved" }).steps, ["gate"]);
   });
 
-  const factoryPullRequestOpened: PullRequestOpenedEvent = {
+  const thinFactoryPullRequestOpened: PullRequestOpenedEvent = {
     kind: "pr.opened",
-    pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" },
-    actor: "factory-builder",
+    pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "thin-factory-builder" },
+    actor: "thin-factory-builder",
   };
 
-  it("selects the Gate when a Factory PR opens in a Project without CI", () => {
-    const decision = new Router(RouteTable.default(), { ...NO_ROLES, continuousIntegration: "absent" }).select(factoryPullRequestOpened);
+  it("selects the Gate when a Thin Factory PR opens in a Project without CI", () => {
+    const decision = new Router(RouteTable.default(), { ...NO_ROLES, continuousIntegration: "absent" }).select(thinFactoryPullRequestOpened);
 
     assert.deepEqual(decision.steps, ["gate"]);
   });
 
-  it("selects no Step when a Factory PR opens in a Project with CI", () => {
-    const decision = new Router(RouteTable.default(), { ...NO_ROLES, continuousIntegration: "present" }).select(factoryPullRequestOpened);
+  it("selects no Step when a Thin Factory PR opens in a Project with CI", () => {
+    const decision = new Router(RouteTable.default(), { ...NO_ROLES, continuousIntegration: "present" }).select(thinFactoryPullRequestOpened);
 
     assert.deepEqual(decision.steps, []);
   });
 
   it("selects no Step when another PR opens in a Project without CI", () => {
     const decision = new Router(RouteTable.default(), { ...NO_ROLES, continuousIntegration: "absent" }).select({
-      ...factoryPullRequestOpened,
+      ...thinFactoryPullRequestOpened,
       pullRequest: { number: 58, branch: "feature/x", author: "mohasarc" },
     });
 
@@ -163,22 +163,22 @@ describe("Router.select actor filter", () => {
     "- on: pr.comment\n  step: owner-decision\n  when: { actor: owner }\n" +
       "- on: pr.comment\n  step: gate\n  when: { actor: any }\n",
   );
-  const router = new Router(actorFilteredTable, { owners: ["mohasarc"], builder: "factory-builder", continuousIntegration: "present" });
+  const router = new Router(actorFilteredTable, { owners: ["mohasarc"], builder: "thin-factory-builder", continuousIntegration: "present" });
 
   it("matches an Owner as the owner actor", () => {
-    const decision = router.select({ kind: "pr.comment", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "mohasarc" });
+    const decision = router.select({ kind: "pr.comment", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "mohasarc" });
 
     assert.deepEqual(decision.steps, ["owner-decision", "gate"]);
   });
 
   it("matches an Owner login whatever its case", () => {
-    const decision = router.select({ kind: "pr.comment", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "MoHasarc" });
+    const decision = router.select({ kind: "pr.comment", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "MoHasarc" });
 
     assert.deepEqual(decision.steps, ["owner-decision", "gate"]);
   });
 
   it("matches anyone else only as the any actor", () => {
-    const decision = router.select({ kind: "pr.comment", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "factory-builder" });
+    const decision = router.select({ kind: "pr.comment", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "thin-factory-builder" });
 
     assert.deepEqual(decision.steps, ["gate"]);
   });
@@ -188,7 +188,7 @@ describe("Router.select actor filter", () => {
 
     const decision = new Router(ownerMergedTable, { owners: ["mohasarc"], builder: undefined, continuousIntegration: "present" }).select({
       kind: "pr.merged",
-      pullRequest: { number: 57, branch: "factory/KUD-42", author: "mohasarc" },
+      pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "mohasarc" },
     });
 
     assert.deepEqual(decision.steps, []);
@@ -201,14 +201,14 @@ describe("Router.select pr.author filter", () => {
       "- on: pr.opened\n  step: owner-decision\n  when: { pr.author: owner }\n" +
       "- on: pr.opened\n  step: triage\n  when: { pr.author: any }\n",
   );
-  const router = new Router(authorFilteredTable, { owners: ["mohasarc"], builder: "Factory-Builder", continuousIntegration: "present" });
+  const router = new Router(authorFilteredTable, { owners: ["mohasarc"], builder: "Thin-Factory-Builder", continuousIntegration: "present" });
 
   function openedBy(author: string): PullRequestOpenedEvent {
-    return { kind: "pr.opened", pullRequest: { number: 57, branch: "factory/KUD-42", author }, actor: author };
+    return { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author }, actor: author };
   }
 
   it("matches the Builder login, whatever its case, as the builder author", () => {
-    assert.deepEqual(router.select(openedBy("factory-builder")).steps, ["gate", "triage"]);
+    assert.deepEqual(router.select(openedBy("thin-factory-builder")).steps, ["gate", "triage"]);
   });
 
   it("matches an Owner as the owner author", () => {
@@ -220,7 +220,7 @@ describe("Router.select pr.author filter", () => {
   });
 
   it("matches nobody as the builder author when no Builder login is configured", () => {
-    const decision = new Router(authorFilteredTable, { owners: [], builder: undefined, continuousIntegration: "present" }).select(openedBy("factory-builder"));
+    const decision = new Router(authorFilteredTable, { owners: [], builder: undefined, continuousIntegration: "present" }).select(openedBy("thin-factory-builder"));
 
     assert.deepEqual(decision.steps, ["triage"]);
   });
@@ -228,10 +228,10 @@ describe("Router.select pr.author filter", () => {
   it("never matches the builder author against an event without a PR author", () => {
     const builderCommentTable = RouteTable.parse("- on: pr.comment\n  step: gate\n  when: { pr.author: builder }\n");
 
-    const decision = new Router(builderCommentTable, { owners: [], builder: "factory-builder", continuousIntegration: "present" }).select({
+    const decision = new Router(builderCommentTable, { owners: [], builder: "thin-factory-builder", continuousIntegration: "present" }).select({
       kind: "pr.comment",
-      pullRequest: { number: 57, branch: "factory/KUD-42" },
-      actor: "factory-builder",
+      pullRequest: { number: 57, branch: "thin-factory/KUD-42" },
+      actor: "thin-factory-builder",
     });
 
     assert.deepEqual(decision.steps, []);
@@ -273,12 +273,12 @@ describe("Router.select determinism", () => {
   const REPEATED_SELECTIONS = 5;
 
   it("gives the same decision every time for the same event and route table", () => {
-    const event: PullRequestCommentEvent = { kind: "pr.comment", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "mohasarc" };
-    const roles: RoleDirectory = { owners: ["mohasarc"], builder: "factory-builder", continuousIntegration: "absent" };
+    const event: PullRequestCommentEvent = { kind: "pr.comment", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "mohasarc" };
+    const roles: RoleDirectory = { owners: ["mohasarc"], builder: "thin-factory-builder", continuousIntegration: "absent" };
 
     const descriptions = Array.from({ length: REPEATED_SELECTIONS }, () => new Router(RouteTable.default(), roles).select(event).describe());
 
-    assert.deepEqual(new Set(descriptions), new Set(["event pr.comment (pr factory/KUD-42, actor mohasarc) → owner-decision"]));
+    assert.deepEqual(new Set(descriptions), new Set(["event pr.comment (pr thin-factory/KUD-42, actor mohasarc) → owner-decision"]));
   });
 });
 
@@ -308,42 +308,42 @@ describe("RoutingDecision.describe", () => {
   });
 
   it("names the PR branch and actor of a PR comment, as in spec §8.10", () => {
-    const decision = new RoutingDecision({ kind: "pr.comment", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "mohasarc" }, ["owner-decision"]);
+    const decision = new RoutingDecision({ kind: "pr.comment", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "mohasarc" }, ["owner-decision"]);
 
-    assert.equal(decision.describe(), "event pr.comment (pr factory/KUD-42, actor mohasarc) → owner-decision");
+    assert.equal(decision.describe(), "event pr.comment (pr thin-factory/KUD-42, actor mohasarc) → owner-decision");
   });
 
   it("names the PR author and actor of an opened PR", () => {
     const decision = new RoutingDecision(
-      { kind: "pr.opened", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" },
+      { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "thin-factory-builder" }, actor: "thin-factory-builder" },
       ["gate"],
     );
 
-    assert.equal(decision.describe(), "event pr.opened (pr factory/KUD-42, author factory-builder, actor factory-builder) → gate");
+    assert.equal(decision.describe(), "event pr.opened (pr thin-factory/KUD-42, author thin-factory-builder, actor thin-factory-builder) → gate");
   });
 
   it("names the review state of a PR review", () => {
-    const decision = new RoutingDecision({ kind: "pr.review", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "mohasarc", state: "approved" }, []);
+    const decision = new RoutingDecision({ kind: "pr.review", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "mohasarc", state: "approved" }, []);
 
-    assert.equal(decision.describe(), "event pr.review (pr factory/KUD-42, actor mohasarc, state approved) → no route");
+    assert.equal(decision.describe(), "event pr.review (pr thin-factory/KUD-42, actor mohasarc, state approved) → no route");
   });
 
   it("names the actor of a closed PR", () => {
-    const decision = new RoutingDecision({ kind: "pr.closed", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "mohasarc" }, []);
+    const decision = new RoutingDecision({ kind: "pr.closed", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "mohasarc" }, []);
 
-    assert.equal(decision.describe(), "event pr.closed (pr factory/KUD-42, actor mohasarc) → no route");
+    assert.equal(decision.describe(), "event pr.closed (pr thin-factory/KUD-42, actor mohasarc) → no route");
   });
 
   it("names the PR author of a merged PR", () => {
-    const decision = new RoutingDecision({ kind: "pr.merged", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" } }, []);
+    const decision = new RoutingDecision({ kind: "pr.merged", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "thin-factory-builder" } }, []);
 
-    assert.equal(decision.describe(), "event pr.merged (pr factory/KUD-42, author factory-builder) → no route");
+    assert.equal(decision.describe(), "event pr.merged (pr thin-factory/KUD-42, author thin-factory-builder) → no route");
   });
 
   it("names the conclusion of completed checks", () => {
-    const decision = new RoutingDecision({ kind: "checks.completed", pullRequest: { number: 57, branch: "factory/KUD-42" }, conclusion: "success" }, ["gate"]);
+    const decision = new RoutingDecision({ kind: "checks.completed", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, conclusion: "success" }, ["gate"]);
 
-    assert.equal(decision.describe(), "event checks.completed (pr factory/KUD-42, conclusion success) → gate");
+    assert.equal(decision.describe(), "event checks.completed (pr thin-factory/KUD-42, conclusion success) → gate");
   });
 
   it("prints no detail for an event without fields", () => {

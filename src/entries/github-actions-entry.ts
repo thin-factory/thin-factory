@@ -5,7 +5,7 @@ import {
   STEP_NAMES,
   type ChecksCompletedEvent,
   type DispatchEvent,
-  type FactoryEvent,
+  type ThinFactoryEvent,
   type MainMovedEvent,
   type PullRequestClosedEvent,
   type PullRequestCommentEvent,
@@ -14,7 +14,7 @@ import {
   type PullRequestReviewEvent,
   type ScheduleEvent,
   type StepName,
-} from "../routing/factory-event.ts";
+} from "../routing/thin-factory-event.ts";
 import type { PullRequestLookup } from "./github-pull-request-lookup.ts";
 
 export interface GithubNativeEvent {
@@ -144,7 +144,7 @@ export class GithubActionsEntry {
     return `event github ${nativeEvent.name} → no route`;
   }
 
-  async toFactoryEvent(nativeEvent: GithubNativeEvent): Promise<FactoryEvent | undefined> {
+  async toThinFactoryEvent(nativeEvent: GithubNativeEvent): Promise<ThinFactoryEvent | undefined> {
     switch (nativeEvent.name) {
       case "schedule":
         return this.scheduleEventOf(nativeEvent.payload);

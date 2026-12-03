@@ -1,5 +1,5 @@
 import type { HarnessSelection } from "../agent-run/harness-invocation.ts";
-import type { StepName } from "../routing/factory-event.ts";
+import type { StepName } from "../routing/thin-factory-event.ts";
 import type { RouteTable } from "../routing/route-table.ts";
 
 export interface CapsConfig {
@@ -39,7 +39,7 @@ export interface IdentitiesConfig {
 }
 
 export interface ProjectConfig {
-  readonly factoryVersion: string | undefined;
+  readonly thinFactoryVersion: string | undefined;
   readonly tracker: TrackerConfig | undefined;
   readonly codeHost: CodeHostConfig | undefined;
   readonly owners: readonly string[];

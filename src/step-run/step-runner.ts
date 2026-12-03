@@ -1,12 +1,12 @@
 import type { AgentRunner, AgentRunOutcome } from "../agent-run/agent-runner.ts";
 import { KitPrompt, type StepCallFacts } from "../agent-run/kit-prompt.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
-import type { FactoryEvent, StepName } from "../routing/factory-event.ts";
+import type { ThinFactoryEvent, StepName } from "../routing/thin-factory-event.ts";
 
 export interface StepRunContext {
-  readonly event: FactoryEvent;
+  readonly event: ThinFactoryEvent;
   readonly projectDirectory: string;
-  readonly factoryDirectory: string;
+  readonly thinFactoryDirectory: string;
   readonly environment: NodeJS.ProcessEnv;
   readonly config: ProjectConfig;
 }
@@ -27,7 +27,7 @@ export class StepRunner {
     const prompt = await KitPrompt.compose(
       step,
       {
-        factoryDirectory: context.factoryDirectory,
+        thinFactoryDirectory: context.thinFactoryDirectory,
         projectDirectory: context.projectDirectory,
         trackerProvider: StepRunner.TRACKER_PROVIDER,
         codeHostProvider: StepRunner.CODE_HOST_PROVIDER,

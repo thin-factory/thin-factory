@@ -1,4 +1,4 @@
-import type { FactoryEvent, FactoryEventKind, StepName } from "../routing/factory-event.ts";
+import type { ThinFactoryEvent, ThinFactoryEventKind, StepName } from "../routing/thin-factory-event.ts";
 
 export interface LocalEventOptions {
   readonly schedule?: string;
@@ -12,7 +12,7 @@ export interface LocalEventOptions {
 }
 
 export type LocalEventResult =
-  | { readonly built: true; readonly event: FactoryEvent }
+  | { readonly built: true; readonly event: ThinFactoryEvent }
   | { readonly built: false; readonly missingOptions: readonly string[] };
 
 type TextOptionName = Exclude<keyof LocalEventOptions, "step" | "pr">;
@@ -32,14 +32,14 @@ export class LocalEntry {
     this.options = options;
   }
 
-  static eventOf(kind: FactoryEventKind, options: LocalEventOptions): LocalEventResult {
+  static eventOf(kind: ThinFactoryEventKind, options: LocalEventOptions): LocalEventResult {
     const entry = new LocalEntry(options);
     const event = entry.eventOf(kind);
     if (entry.missingOptions.length > 0) return { built: false, missingOptions: entry.missingOptions };
     return { built: true, event };
   }
 
-  private eventOf(kind: FactoryEventKind): FactoryEvent {
+  private eventOf(kind: ThinFactoryEventKind): ThinFactoryEvent {
     switch (kind) {
       case "schedule":
         return { kind, schedule: this.required("schedule") };

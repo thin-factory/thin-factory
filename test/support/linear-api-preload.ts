@@ -3,7 +3,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 export type LinearAnswers = Readonly<Record<string, object>>;
 
 export class LinearApiPreload {
-  private static readonly ANSWERS_VARIABLE = "FACTORY_TEST_LINEAR_ANSWERS";
+  private static readonly ANSWERS_VARIABLE = "THIN_FACTORY_TEST_LINEAR_ANSWERS";
 
   private static readonly LINEAR_ENDPOINT = "https://api.linear.app/graphql";
 

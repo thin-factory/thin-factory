@@ -18,21 +18,21 @@
   when: { step: owner-decision }
 - on: checks.completed
   step: gate
-  when: { pr.branch: "factory/*" }
+  when: { pr.branch: "thin-factory/*" }
 - on: pr.opened
   step: gate
-  when: { pr.branch: "factory/*", ci: absent }
+  when: { pr.branch: "thin-factory/*", ci: absent }
 - on: main.moved
   step: gate
 - on: pr.review
   step: owner-decision
-  when: { pr.branch: "factory/*", actor: owner }
+  when: { pr.branch: "thin-factory/*", actor: owner }
 - on: pr.comment
   step: owner-decision
-  when: { pr.branch: "factory/*", actor: owner }
+  when: { pr.branch: "thin-factory/*", actor: owner }
 - on: pr.closed
   step: owner-decision
-  when: { pr.branch: "factory/*", actor: owner }
+  when: { pr.branch: "thin-factory/*", actor: owner }
 - on: pr.merged
   step: owner-decision
-  when: { pr.branch: "factory/*" }
+  when: { pr.branch: "thin-factory/*" }

@@ -7,7 +7,7 @@ import { KitPrompt, type KitPromptSources } from "../../src/agent-run/kit-prompt
 
 class KitFixture {
   static async directoryWith(relativeFilePaths: readonly string[]): Promise<string> {
-    const directory = await mkdtemp(path.join(tmpdir(), "factory-kit-prompt-"));
+    const directory = await mkdtemp(path.join(tmpdir(), "thin-factory-kit-prompt-"));
     for (const relativeFilePath of relativeFilePaths) {
       const filePath = path.join(directory, relativeFilePath);
       await mkdir(path.dirname(filePath), { recursive: true });
@@ -18,7 +18,7 @@ class KitFixture {
 
   static async triageSources(): Promise<KitPromptSources> {
     return {
-      factoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/triage/triage.md", "providers/linear/usage.md", "providers/github/usage.md"]),
+      thinFactoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/triage/triage.md", "providers/linear/usage.md", "providers/github/usage.md"]),
       projectDirectory: await KitFixture.directoryWith([]),
       trackerProvider: "linear",
       codeHostProvider: "github",
@@ -33,26 +33,26 @@ class KitFixture {
 const SCHEDULE_FACTS = { event: { kind: "schedule", schedule: "triage" }, statusLines: true } as const;
 
 describe("KitPrompt.compose run facts", () => {
-  it("states each field of the Factory Event", async () => {
+  it("states each field of the Thin Factory Event", async () => {
     const prompt = await KitPrompt.compose("triage", await KitFixture.triageSources(), {
       event: { kind: "schedule", schedule: "triage" },
       statusLines: true,
     });
 
-    assert.match(prompt, /^Factory Event:\n- kind: schedule\n- schedule: triage$/m);
+    assert.match(prompt, /^Thin Factory Event:\n- kind: schedule\n- schedule: triage$/m);
   });
 
   it("states each fact of the PR a PR event is about", async () => {
     const prompt = await KitPrompt.compose("triage", await KitFixture.triageSources(), {
-      event: { kind: "pr.opened", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" }, actor: "mohasarc" },
+      event: { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "thin-factory-builder" }, actor: "mohasarc" },
       statusLines: true,
     });
 
-    assert.match(prompt, /^Factory Event:\n- kind: pr\.opened\n- pullRequest\.number: 57\n- pullRequest\.branch: factory\/KUD-42\n- pullRequest\.author: factory-builder\n- actor: mohasarc$/m);
+    assert.match(prompt, /^Thin Factory Event:\n- kind: pr\.opened\n- pullRequest\.number: 57\n- pullRequest\.branch: thin-factory\/KUD-42\n- pullRequest\.author: thin-factory-builder\n- actor: mohasarc$/m);
   });
 
   it("names the Build call, and the claimed Issue for the build call", async () => {
-    const buildSources = { ...(await KitFixture.triageSources()), factoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/build/pick.md", "providers/linear/usage.md", "providers/github/usage.md"]) };
+    const buildSources = { ...(await KitFixture.triageSources()), thinFactoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/build/pick.md", "providers/linear/usage.md", "providers/github/usage.md"]) };
     const facts = { event: { kind: "schedule", schedule: "build" }, statusLines: true } as const;
 
     const pickPrompt = await KitPrompt.compose("build", buildSources, { ...facts, buildCall: { section: "pick" } });
@@ -64,8 +64,8 @@ describe("KitPrompt.compose run facts", () => {
     assert.doesNotMatch(triagePrompt, /Build call/);
   });
 
-  it("states the Gate round with its mode when the Factory counted one", async () => {
-    const gateSources = { ...(await KitFixture.triageSources()), factoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/gate/gate.md", "providers/linear/usage.md", "providers/github/usage.md"]) };
+  it("states the Gate round with its mode when the Thin Factory counted one", async () => {
+    const gateSources = { ...(await KitFixture.triageSources()), thinFactoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/gate/gate.md", "providers/linear/usage.md", "providers/github/usage.md"]) };
     const facts = { event: { kind: "dispatch", step: "gate" }, statusLines: true } as const;
 
     const roundPrompt = await KitPrompt.compose("gate", gateSources, { ...facts, gateRound: { round: 3, maxGateRounds: 3, mode: "final" }, checkedHead: "6dcbd2575d7d97bf08b14409965af613a8f808f8" });
@@ -97,7 +97,7 @@ describe("KitPrompt.compose run facts", () => {
 
 describe("KitPrompt.compose Kit files", () => {
   it("lists the Kit, Tracker and Code Host Provider, and Project files by absolute path in customisation order", async () => {
-    const factoryDirectory = await KitFixture.directoryWith([
+    const thinFactoryDirectory = await KitFixture.directoryWith([
       "kits/shared/step-agent.md",
       "kits/shared/reports.md",
       "kits/shared/notes.txt",
@@ -110,24 +110,24 @@ describe("KitPrompt.compose Kit files", () => {
     ]);
     const projectDirectory = await KitFixture.directoryWith([
       "AGENTS.md",
-      ".factory/project.md",
-      ".factory/steps/triage.md",
-      ".factory/steps/build.md",
+      ".thin-factory/project.md",
+      ".thin-factory/steps/triage.md",
+      ".thin-factory/steps/build.md",
     ]);
 
-    const prompt = await KitPrompt.compose("triage", { factoryDirectory, projectDirectory, trackerProvider: "linear", codeHostProvider: "github" }, SCHEDULE_FACTS);
+    const prompt = await KitPrompt.compose("triage", { thinFactoryDirectory, projectDirectory, trackerProvider: "linear", codeHostProvider: "github" }, SCHEDULE_FACTS);
 
     assert.deepEqual(KitFixture.listedFiles(prompt), [
-      path.join(factoryDirectory, "kits/shared/reports.md"),
-      path.join(factoryDirectory, "kits/shared/step-agent.md"),
-      path.join(factoryDirectory, "kits/triage/triage.md"),
-      path.join(factoryDirectory, "providers/linear/mapping.md"),
-      path.join(factoryDirectory, "providers/linear/usage.md"),
-      path.join(factoryDirectory, "providers/github/mapping.md"),
-      path.join(factoryDirectory, "providers/github/usage.md"),
+      path.join(thinFactoryDirectory, "kits/shared/reports.md"),
+      path.join(thinFactoryDirectory, "kits/shared/step-agent.md"),
+      path.join(thinFactoryDirectory, "kits/triage/triage.md"),
+      path.join(thinFactoryDirectory, "providers/linear/mapping.md"),
+      path.join(thinFactoryDirectory, "providers/linear/usage.md"),
+      path.join(thinFactoryDirectory, "providers/github/mapping.md"),
+      path.join(thinFactoryDirectory, "providers/github/usage.md"),
       path.join(projectDirectory, "AGENTS.md"),
-      path.join(projectDirectory, ".factory/project.md"),
-      path.join(projectDirectory, ".factory/steps/triage.md"),
+      path.join(projectDirectory, ".thin-factory/project.md"),
+      path.join(projectDirectory, ".thin-factory/steps/triage.md"),
     ]);
   });
 });
@@ -140,21 +140,21 @@ describe("KitPrompt.compose missing Project files", () => {
     const prompt = await KitPrompt.compose("triage", sources, SCHEDULE_FACTS);
 
     assert.deepEqual(KitFixture.listedFiles(prompt), [
-      path.join(sources.factoryDirectory, "kits/shared/step-agent.md"),
-      path.join(sources.factoryDirectory, "kits/triage/triage.md"),
-      path.join(sources.factoryDirectory, "providers/linear/usage.md"),
-      path.join(sources.factoryDirectory, "providers/github/usage.md"),
+      path.join(sources.thinFactoryDirectory, "kits/shared/step-agent.md"),
+      path.join(sources.thinFactoryDirectory, "kits/triage/triage.md"),
+      path.join(sources.thinFactoryDirectory, "providers/linear/usage.md"),
+      path.join(sources.thinFactoryDirectory, "providers/github/usage.md"),
       path.join(sources.projectDirectory, "AGENTS.md"),
     ]);
   });
 });
 
-describe("KitPrompt.compose Factory directory", () => {
-  it("says Kit paths such as kits/… and providers/… are relative to the Factory directory", async () => {
+describe("KitPrompt.compose Thin Factory directory", () => {
+  it("says Kit paths such as kits/… and providers/… are relative to the Thin Factory directory", async () => {
     const sources = await KitFixture.triageSources();
 
     const prompt = await KitPrompt.compose("triage", sources, SCHEDULE_FACTS);
 
-    assert.ok(prompt.includes(`relative to the Factory directory: ${sources.factoryDirectory}\n`), prompt);
+    assert.ok(prompt.includes(`relative to the Thin Factory directory: ${sources.thinFactoryDirectory}\n`), prompt);
   });
 });

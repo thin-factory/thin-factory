@@ -1,4 +1,4 @@
-import type { FactoryEvent, StepName } from "./factory-event.ts";
+import type { ThinFactoryEvent, StepName } from "./thin-factory-event.ts";
 import type { ActorRole, AuthorRole, ContinuousIntegrationPresence, Route, RouteTable } from "./route-table.ts";
 
 export class RoutingDecision {
@@ -8,10 +8,10 @@ export class RoutingDecision {
 
   private static readonly DETAIL_SEPARATOR = ", ";
 
-  readonly event: FactoryEvent;
+  readonly event: ThinFactoryEvent;
   readonly steps: readonly StepName[];
 
-  constructor(event: FactoryEvent, steps: readonly StepName[]) {
+  constructor(event: ThinFactoryEvent, steps: readonly StepName[]) {
     this.event = event;
     this.steps = steps;
   }
@@ -23,7 +23,7 @@ export class RoutingDecision {
     return `event ${eventText} → ${selectedSteps}`;
   }
 
-  private static detailsOf(event: FactoryEvent): readonly string[] {
+  private static detailsOf(event: ThinFactoryEvent): readonly string[] {
     switch (event.kind) {
       case "schedule":
         return [event.schedule];
@@ -64,13 +64,13 @@ export class Router {
     this.roles = roles;
   }
 
-  select(event: FactoryEvent): RoutingDecision {
+  select(event: ThinFactoryEvent): RoutingDecision {
     const matchingRoutes = this.routeTable.routes.filter((route) => this.matches(route, event));
     const distinctSteps = new Set(matchingRoutes.map((route) => route.step));
     return new RoutingDecision(event, [...distinctSteps]);
   }
 
-  private matches(route: Route, event: FactoryEvent): boolean {
+  private matches(route: Route, event: ThinFactoryEvent): boolean {
     const isSameKind = route.on === event.kind;
     const scheduleMatches = route.when.schedule === undefined || (event.kind === "schedule" && route.when.schedule === event.schedule);
     const stepMatches = route.when.step === undefined || (event.kind === "dispatch" && route.when.step === event.step);
@@ -81,7 +81,7 @@ export class Router {
     return isSameKind && scheduleMatches && stepMatches && branchMatches && authorMatches && actorMatches && continuousIntegrationMatches;
   }
 
-  private authorMatches(authorRole: AuthorRole, event: FactoryEvent): boolean {
+  private authorMatches(authorRole: AuthorRole, event: ThinFactoryEvent): boolean {
     if (authorRole === "any") return true;
     if (!("pullRequest" in event && "author" in event.pullRequest)) return false;
     const author = event.pullRequest.author;
@@ -89,7 +89,7 @@ export class Router {
     return this.isBuilder(author);
   }
 
-  private actorMatches(actorRole: ActorRole, event: FactoryEvent): boolean {
+  private actorMatches(actorRole: ActorRole, event: ThinFactoryEvent): boolean {
     if (actorRole === "any") return true;
     if (!("actor" in event)) return false;
     return this.isOwner(event.actor);
@@ -107,7 +107,7 @@ export class Router {
     return firstLogin.toLowerCase() === secondLogin.toLowerCase();
   }
 
-  private static branchMatches(branchPattern: string, event: FactoryEvent): boolean {
+  private static branchMatches(branchPattern: string, event: ThinFactoryEvent): boolean {
     if (!("pullRequest" in event)) return false;
     const branch = event.pullRequest.branch;
     if (!branchPattern.endsWith(Router.BRANCH_GLOB_WILDCARD)) return branch === branchPattern;

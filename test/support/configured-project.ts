@@ -7,12 +7,12 @@ import { ProjectConfigLoader } from "../../src/project-config/project-config-loa
 
 export class ConfiguredProject {
   static withoutConfig(): Promise<string> {
-    return mkdtemp(path.join(tmpdir(), "factory-project-"));
+    return mkdtemp(path.join(tmpdir(), "thin-factory-project-"));
   }
 
   static async withConfig(configText: string): Promise<string> {
     const projectDirectory = await ConfiguredProject.withoutConfig();
-    await mkdir(path.join(projectDirectory, ".factory"));
+    await mkdir(path.join(projectDirectory, ".thin-factory"));
     await writeFile(path.join(projectDirectory, ProjectConfigLoader.CONFIG_PATH), configText);
     return projectDirectory;
   }

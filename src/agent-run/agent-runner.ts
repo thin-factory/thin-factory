@@ -36,7 +36,7 @@ export class AgentRunner {
     "OPENAI_API_KEY",
     "LINEAR_API_KEY",
     "GH_TOKEN",
-    "FACTORY_PICK_FILE",
+    "THIN_FACTORY_PICK_FILE",
   ];
 
   private static readonly SUCCESS_EXIT_CODE = 0;

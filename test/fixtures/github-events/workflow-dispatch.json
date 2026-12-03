@@ -11,5 +11,5 @@
   "sender": {
     "login": "mohasarc"
   },
-  "workflow": ".github/workflows/factory.yml"
+  "workflow": ".github/workflows/thin-factory.yml"
 }

@@ -8,13 +8,13 @@ import { GithubGuardClient } from "../../src/guards/github-guard-client.ts";
 import { GithubPullRequestHeadReader, type GateHeadFacts } from "../../src/guards/github-pull-request-head-reader.ts";
 import { LinearGuardClient } from "../../src/guards/linear-guard-client.ts";
 import { LinearIssueStatusReader } from "../../src/guards/linear-issue-status-reader.ts";
-import type { FactoryEvent } from "../../src/routing/factory-event.ts";
+import type { ThinFactoryEvent } from "../../src/routing/thin-factory-event.ts";
 import { GateStepRunner } from "../../src/step-run/gate-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../../src/step-run/step-runner.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
 import { HarnessStub } from "../support/harness-stub.ts";
 
-const FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
+const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
 const UNREACHABLE_GITHUB_CLIENT = new GithubGuardClient({
   repository: "mohasarc/sandbox",
@@ -53,7 +53,7 @@ class StubPullRequestHeadReader extends GithubPullRequestHeadReader {
     super(UNREACHABLE_GITHUB_CLIENT);
     this.unfinished = head.unfinished ?? [];
     this.hasGateResultAfterChecks = head.hasGateResultAfterChecks ?? false;
-    this.branch = head.branch ?? "factory/KUD-42";
+    this.branch = head.branch ?? "thin-factory/KUD-42";
   }
 
   override read(pullRequestNumber: number, workflowNames: readonly string[]): Promise<GateHeadFacts> {
@@ -69,7 +69,7 @@ class StubIssueStatusReader extends LinearIssueStatusReader {
   private readonly status: string;
 
   constructor(status = "In Review") {
-    super(new LinearGuardClient({ apiKey: "unused", fetchImplementation: () => Promise.reject(new Error("the test reads Linear through stubs")), factoryDirectory: FACTORY_DIRECTORY }));
+    super(new LinearGuardClient({ apiKey: "unused", fetchImplementation: () => Promise.reject(new Error("the test reads Linear through stubs")), thinFactoryDirectory: THIN_FACTORY_DIRECTORY }));
     this.status = status;
   }
 
@@ -85,17 +85,17 @@ interface GateRunCollaborators {
   readonly issueStatusReader?: LinearIssueStatusReader;
 }
 
-const CHECKS_COMPLETED: FactoryEvent = { kind: "checks.completed", pullRequest: { number: 57, branch: "factory/KUD-42" }, conclusion: "success" };
+const CHECKS_COMPLETED: ThinFactoryEvent = { kind: "checks.completed", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, conclusion: "success" };
 
 const CONFIG_WITH_TWO_WORKFLOWS = "ci_workflows: [CI, E2E]\n";
 
 class GateRun {
-  static async context(harnessStub: HarnessStub, event: FactoryEvent, configText = ""): Promise<StepRunContext> {
+  static async context(harnessStub: HarnessStub, event: ThinFactoryEvent, configText = ""): Promise<StepRunContext> {
     const projectDirectory = await ConfiguredProject.withConfig(configText);
     return {
       event,
       projectDirectory,
-      factoryDirectory: FACTORY_DIRECTORY,
+      thinFactoryDirectory: THIN_FACTORY_DIRECTORY,
       environment: { PATH: harnessStub.searchPath() },
       config: await ConfiguredProject.validConfigOf(projectDirectory),
     };
@@ -115,7 +115,7 @@ describe("GateStepRunner.run", () => {
   it("counts the failed rounds of the PR a checks.completed event names and states its round in the prompt", async () => {
     const harnessStub = await HarnessStub.install(0);
     const gateRoundReader = new StubGateRoundReader(1);
-    const event: FactoryEvent = { kind: "checks.completed", pullRequest: { number: 57, branch: "factory/KUD-42" }, conclusion: "success" };
+    const event: ThinFactoryEvent = { kind: "checks.completed", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, conclusion: "success" };
 
     const outcome = await GateRun.runnerOf({ gateRoundReader }).run(await GateRun.context(harnessStub, event));
 
@@ -127,7 +127,7 @@ describe("GateStepRunner.run", () => {
 
   it("states the final round once max_gate_rounds - 1 rounds failed", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const event: FactoryEvent = { kind: "pr.opened", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" };
+    const event: ThinFactoryEvent = { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "thin-factory-builder" }, actor: "thin-factory-builder" };
 
     await GateRun.runnerOf({ gateRoundReader: new StubGateRoundReader(2) }).run(await GateRun.context(harnessStub, event));
 
@@ -200,7 +200,7 @@ describe("GateStepRunner.run", () => {
   it("judges a head again when the Owner dispatches the Gate for its PR", async () => {
     const harnessStub = await HarnessStub.install(0);
     const pullRequestHeadReader = new StubPullRequestHeadReader({ hasGateResultAfterChecks: true });
-    const event: FactoryEvent = { kind: "dispatch", step: "gate", pullRequestNumber: 57 };
+    const event: ThinFactoryEvent = { kind: "dispatch", step: "gate", pullRequestNumber: 57 };
 
     const outcome = await GateRun.runnerOf({ pullRequestHeadReader }).run(await GateRun.context(harnessStub, event));
 
@@ -221,15 +221,15 @@ describe("GateStepRunner.run", () => {
     await assert.rejects(harnessStub.recordedInput());
   });
 
-  it("skips a dispatched PR whose head isn't a Factory branch, without reading an Issue", async () => {
+  it("skips a dispatched PR whose head isn't a Thin Factory branch, without reading an Issue", async () => {
     const harnessStub = await HarnessStub.install(0);
     const issueStatusReader = new StubIssueStatusReader();
     const pullRequestHeadReader = new StubPullRequestHeadReader({ branch: "feature/x" });
-    const event: FactoryEvent = { kind: "dispatch", step: "gate", pullRequestNumber: 57 };
+    const event: ThinFactoryEvent = { kind: "dispatch", step: "gate", pullRequestNumber: 57 };
 
     const outcome = await GateRun.runnerOf({ pullRequestHeadReader, issueStatusReader }).run(await GateRun.context(harnessStub, event));
 
-    assert.deepEqual(outcome, { kind: "skipped", reason: "feature/x is not a Factory branch" });
+    assert.deepEqual(outcome, { kind: "skipped", reason: "feature/x is not a Thin Factory branch" });
     assert.deepEqual(issueStatusReader.readIdentifiers, []);
     await assert.rejects(harnessStub.recordedInput());
   });

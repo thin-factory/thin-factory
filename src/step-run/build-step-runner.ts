@@ -23,7 +23,7 @@ export type BuildRunOutcome =
   | { readonly kind: "pick-failed"; readonly agentOutcome: AgentRunOutcome };
 
 export class BuildStepRunner {
-  private static readonly PICK_FILE_VARIABLE = "FACTORY_PICK_FILE";
+  private static readonly PICK_FILE_VARIABLE = "THIN_FACTORY_PICK_FILE";
 
   private static readonly PICK_FILE_NAME = "pick";
 
@@ -38,7 +38,7 @@ export class BuildStepRunner {
   async run(context: StepRunContext): Promise<BuildRunOutcome> {
     const capsBeforePick = CapsGuard.beforePick(await this.collaborators.capsSnapshotReader.read(), context.config.caps);
     if (capsBeforePick.kind === "idle") return capsBeforePick;
-    const pickDirectory = await mkdtemp(path.join(tmpdir(), "factory-pick-"));
+    const pickDirectory = await mkdtemp(path.join(tmpdir(), "thin-factory-pick-"));
     try {
       return await this.runInPickDirectory(context, pickDirectory);
     } finally {

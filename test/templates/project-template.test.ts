@@ -5,7 +5,7 @@ import { ConfiguredProject } from "../support/configured-project.ts";
 
 const PROJECT_TEMPLATE_DIRECTORY = fileURLToPath(new URL("../../templates/project", import.meta.url));
 
-describe("templates/project/.factory/config.yml", () => {
+describe("templates/project/.thin-factory/config.yml", () => {
   it("is a valid config that spells out the core defaults", async () => {
     const templateConfig = await ConfiguredProject.validConfigOf(PROJECT_TEMPLATE_DIRECTORY);
     const defaultConfig = await ConfiguredProject.validConfigOf(await ConfiguredProject.withoutConfig());

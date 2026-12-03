@@ -1,14 +1,14 @@
-# Factory
+# Thin Factory
 
 ## What this is
 
-Factory is a reusable software factory for its Owner (Mo). It installs into other Projects and runs their loops: Triage of a Linear Backlog, a Build of one PR per Ready Issue, a Gate (CI plus a Reviewability Check), and the Owner Decision. Each Step is an agent with a Kit of skills, rules and tools; code exists only for the Router and guards (ADR 0003). Steps run headless in any Harness (Claude Code first, also Codex and Cursor), so nothing here may depend on one Harness.
+Thin Factory is a reusable software factory for its Owner (Mo): a thin layer that coordinates Harnesses and Providers, not one more agent runtime. Everything it coordinates is replaceable per Project: the tracker, the git host, rules, Kits and loops. It installs into other Projects and runs their loops: Triage of a Linear Backlog, a Build of one PR per Ready Issue, a Gate (CI plus a Reviewability Check), and the Owner Decision. Each Step is an agent with a Kit of skills, rules and tools; code exists only for the Router and guards (ADR 0003). Steps run headless in any Harness (Claude Code first, also Codex and Cursor), so nothing here may depend on one Harness.
 
 ## Where things are
 
 - `GLOSSARY.md`: the vocabulary. Use its terms and avoid the ones it lists under _Avoid_.
 - `docs/adr/`: the decisions and why they were made.
-- `docs/` holds lasting docs about how the Factory works. Plans, specs and todos belong in the tracker (locally, gitignored `plans/` until Linear is connected), never in git.
+- `docs/` holds lasting docs about how the Thin Factory works. Plans, specs and todos belong in the tracker (locally, gitignored `plans/` until Linear is connected), never in git.
 
 ## Commands
 
@@ -18,16 +18,16 @@ Verification, the same steps CI runs (Node 24, pnpm 12):
 pnpm install --frozen-lockfile && pnpm typecheck && pnpm lint && pnpm test
 ```
 
-- `node bin/factory route <event> [--schedule, --step, --pr, --branch, --author, --actor, --state, --conclusion]`: dry run, prints which Steps the event selects. Each event kind needs the options for its fields (`--help` lists them), e.g. `route pr.comment --pr 57 --branch factory/KUD-42 --actor mohasarc`.
-- `node <factory>/bin/factory run <triage|build|gate|owner-decision> [--issue KUD-42] [--pr 57]`, from a Project root: dispatches the Step, with the Issue and the PR as facts in the agent's prompt, and runs its agent on the Harness the config's `harness` selects: Claude Code (`claude` on `PATH`) by default, or Codex (`codex`). Exits with the agent's exit code. `build` also needs `LINEAR_API_KEY` and `tracker.team`: it checks the caps, runs the pick call, claims the first eligible Issue and runs the build call, or prints `build: idle, <reason>` (e.g. `max_in_review reached (3/3)`) and exits 0. `gate` needs a non-empty `GH_TOKEN` (the Reviewer's), `code_host.repository`, `LINEAR_API_KEY` and `tracker.team`: with `--pr` it first prints `gate: waiting, <reason>` and exits 0 while a `ci_workflows` run on the PR head hasn't finished, or `gate: skipped, <reason>` while the PR's Issue isn't In Review or, for a routed event, on a head already judged after its CI finished, then counts the PR's failed `factory/gate` rounds and states `Gate round: <n> of <max> (<mode>)` in the prompt; without it the agent re-checks every Factory PR In Review. `owner-decision --pr 57` acts on the Owners' word on that PR.
-- `node <factory>/bin/factory entry github`, inside a GitHub Actions run: converts the run's event (`GITHUB_EVENT_NAME`, `GITHUB_EVENT_PATH`; also needs `GITHUB_REPOSITORY` and `GH_TOKEN`), prints the decision and writes `steps=<JSON list>` to `GITHUB_OUTPUT`. With `--run <step>` it instead runs that Step's agent when the same event selects it, with that event as the prompt's facts.
-- `node <factory>/bin/factory workflow github`, from a Project root: prints the `.github/workflows/factory.yml` generated from the config (needs `factory_version`).
-- All of them read `.factory/config.yml` from the current directory. An invalid config exits 1, naming the bad key, and runs nothing.
+- `node bin/thin-factory route <event> [--schedule, --step, --pr, --branch, --author, --actor, --state, --conclusion]`: dry run, prints which Steps the event selects. Each event kind needs the options for its fields (`--help` lists them), e.g. `route pr.comment --pr 57 --branch thin-factory/KUD-42 --actor mohasarc`.
+- `node <thin-factory>/bin/thin-factory run <triage|build|gate|owner-decision> [--issue KUD-42] [--pr 57]`, from a Project root: dispatches the Step, with the Issue and the PR as facts in the agent's prompt, and runs its agent on the Harness the config's `harness` selects: Claude Code (`claude` on `PATH`) by default, or Codex (`codex`). Exits with the agent's exit code. `build` also needs `LINEAR_API_KEY` and `tracker.team`: it checks the caps, runs the pick call, claims the first eligible Issue and runs the build call, or prints `build: idle, <reason>` (e.g. `max_in_review reached (3/3)`) and exits 0. `gate` needs a non-empty `GH_TOKEN` (the Reviewer's), `code_host.repository`, `LINEAR_API_KEY` and `tracker.team`: with `--pr` it first prints `gate: waiting, <reason>` and exits 0 while a `ci_workflows` run on the PR head hasn't finished, or `gate: skipped, <reason>` while the PR's Issue isn't In Review or, for a routed event, on a head already judged after its CI finished, then counts the PR's failed `thin-factory/gate` rounds and states `Gate round: <n> of <max> (<mode>)` in the prompt; without it the agent re-checks every Thin Factory PR In Review. `owner-decision --pr 57` acts on the Owners' word on that PR.
+- `node <thin-factory>/bin/thin-factory entry github`, inside a GitHub Actions run: converts the run's event (`GITHUB_EVENT_NAME`, `GITHUB_EVENT_PATH`; also needs `GITHUB_REPOSITORY` and `GH_TOKEN`), prints the decision and writes `steps=<JSON list>` to `GITHUB_OUTPUT`. With `--run <step>` it instead runs that Step's agent when the same event selects it, with that event as the prompt's facts.
+- `node <thin-factory>/bin/thin-factory workflow github`, from a Project root: prints the `.github/workflows/thin-factory.yml` generated from the config (needs `thin_factory_version`).
+- All of them read `.thin-factory/config.yml` from the current directory. An invalid config exits 1, naming the bad key, and runs nothing.
 - `pnpm schema`: regenerates `schema/project-config.schema.json` after a config schema change. A test fails until it is regenerated.
 
 ## How we work
 
 - Rules live in `.agents/rules/` and skills in `.agents/skills/`.
 - Project-specific skills end in `+` (e.g. `.agents/skills/deploy+/`) and are committed. The others are copied from mo-skills and gitignored.
-- Work lands as reviewed PRs on GitHub (`mohasarc/factory`, private), integrating into `main`.
+- Work lands as reviewed PRs on GitHub (`mohasarc/thin-factory`, private), integrating into `main`.
 - Keep this file short. Add a fact here only when an agent would otherwise get it wrong.
