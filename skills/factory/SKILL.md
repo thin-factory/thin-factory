@@ -1,13 +1,13 @@
 ---
 name: factory
-description: The Factory in this Project. Use when the Owner asks to install the factory, run the factory doctor, upgrade the factory, or run a Factory Step (Triage, Build, Gate, Owner Decision) by hand.
+description: The Thin Factory in this Project. Use when the Owner asks to install the factory, run the factory doctor, upgrade the factory, or run a Thin Factory Step (Triage, Build, Gate, Owner Decision) by hand.
 ---
 
-# Factory
+# Thin Factory
 
-The Factory (`mohasarc/factory`) runs this Project's Main Loop from GitHub Actions: Triage, Build, Gate and the Owner Decision. This skill is how the Owner's own agent reaches it. It keeps a Factory checkout, runs the Owner-run Steps with the Owner, and runs a Main Loop Step by hand.
+The Thin Factory (`mohasarc/factory`) runs this Project's Main Loop from GitHub Actions: Triage, Build, Gate and the Owner Decision. This skill is how the Owner's own agent reaches it. It keeps a Thin Factory checkout, runs the Owner-run Steps with the Owner, and runs a Main Loop Step by hand.
 
-## The Factory checkout
+## The Thin Factory checkout
 
 `<factory>` is a checkout of `mohasarc/factory` at the version the Project pins. Every Kit and command below is in it.
 
@@ -20,7 +20,7 @@ The Factory (`mohasarc/factory`) runs this Project's Main Loop from GitHub Actio
 
 Upgrade needs a second checkout, `<target>`, of the version it moves to: the version the Owner names, or else the latest release's tag, or the default branch head's full SHA while there is no release, found as in 1. Make it exactly as in 2 and 3, at `${XDG_CACHE_HOME:-$HOME/.cache}/factory/<target version>`. When `<target>` has no `kits/upgrade/upgrade.md`, the target is older than Upgrade itself, and Upgrade can't move the Project to it: say so, read nothing else from `<target>`, and stop. Change nothing in the Project.
 
-Never change a file in `<factory>` or `<target>`. A change to the Factory is a PR to `mohasarc/factory`.
+Never change a file in `<factory>` or `<target>`. A change to the Thin Factory is a PR to `mohasarc/factory`.
 
 ## Owner-run Steps
 
@@ -34,7 +34,7 @@ Run them here, with the Owner, from the Project root. Read the Step's Kit in ful
 
 ## Main Loop Steps by hand
 
-The Main Loop runs from the Factory workflow in GitHub Actions. To see what an event would start, or to run one Step here, from the Project root:
+The Main Loop runs from the Thin Factory workflow in GitHub Actions. To see what an event would start, or to run one Step here, from the Project root:
 
 - `node <factory>/bin/factory route <event> …` prints the Steps the event selects and runs nothing. `--help` lists each event's options.
 - `node <factory>/bin/factory run <triage|build|gate|owner-decision> [--issue KUD-42] [--pr 57]` runs that Step's agent on the Harness the config selects, which must be installed and logged in here. The Step needs what it gets in GitHub, in your environment: `LINEAR_API_KEY`, and in `GH_TOKEN` the Reviewer's token for `gate` or the Builder's for every other Step. Never your own token: the Step acts as its identity.

@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=config.schema.json
-factory_version: <pinned Factory ref>
+factory_version: <pinned Thin Factory ref>
 tracker: { provider: linear, team: <Linear team key> }
 code_host: { provider: github, repository: <owner>/<repository> }
 owners: [<Owner GitHub login>]
