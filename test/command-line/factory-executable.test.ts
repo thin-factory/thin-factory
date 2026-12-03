@@ -11,7 +11,7 @@ import { GithubApiPreload } from "../support/github-api-preload.ts";
 import { LinearApiPreload } from "../support/linear-api-preload.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
 
-const FACTORY_EXECUTABLE = fileURLToPath(new URL("../../bin/factory", import.meta.url));
+const FACTORY_EXECUTABLE = fileURLToPath(new URL("../../bin/thin-factory", import.meta.url));
 
 const FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -62,7 +62,7 @@ class FactoryExecutable {
   }
 }
 
-describe("bin/factory", () => {
+describe("bin/thin-factory", () => {
   it("prints its usage on --help from any directory", async () => {
     const outcome = await FactoryExecutable.run(["--help"]);
 
@@ -71,7 +71,7 @@ describe("bin/factory", () => {
   });
 });
 
-describe("bin/factory route", () => {
+describe("bin/thin-factory route", () => {
   it("prints the Step a routed schedule selects", async () => {
     const outcome = await FactoryExecutable.run(["route", "schedule", "--schedule", "triage"]);
 
@@ -191,7 +191,7 @@ class GateProviders {
   }
 }
 
-describe("bin/factory entry github", () => {
+describe("bin/thin-factory entry github", () => {
   it("logs the decision for a schedule and writes the Steps it selects to GITHUB_OUTPUT", async () => {
     const projectDirectory = await ConfiguredProject.withoutConfig();
     const outputFile = await GithubActionsRun.outputFile();
@@ -370,7 +370,7 @@ describe("bin/factory entry github", () => {
   });
 });
 
-describe("bin/factory workflow github", () => {
+describe("bin/thin-factory workflow github", () => {
   it("prints the thin-factory.yml generated from the Project config", async () => {
     const projectDirectory = await ConfiguredProject.withConfig("thin_factory_version: v0.1.0\nschedules: { triage: '0 7 * * *' }\n");
     const config = await ConfiguredProject.validConfigOf(projectDirectory);
@@ -392,7 +392,7 @@ describe("bin/factory workflow github", () => {
   });
 });
 
-describe("bin/factory run", () => {
+describe("bin/thin-factory run", () => {
   it("runs the Triage agent with its Kit for a dispatch event and exits with the agent's exit code", async () => {
     const harnessStub = await HarnessStub.install(FAILING_EXIT_CODE);
     const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));

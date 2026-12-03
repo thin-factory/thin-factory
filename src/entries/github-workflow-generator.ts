@@ -40,7 +40,7 @@ export class GithubWorkflowGenerator {
 
   private static readonly THIN_FACTORY_DIRECTORY = "thin-factory-core";
 
-  private static readonly THIN_FACTORY_EXECUTABLE = `../${GithubWorkflowGenerator.THIN_FACTORY_DIRECTORY}/bin/factory`;
+  private static readonly THIN_FACTORY_EXECUTABLE = `../${GithubWorkflowGenerator.THIN_FACTORY_DIRECTORY}/bin/thin-factory`;
 
   private static readonly ROUTE_TOKEN = "${{ github.token }}";
 

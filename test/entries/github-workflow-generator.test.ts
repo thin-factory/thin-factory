@@ -167,7 +167,7 @@ describe("GithubWorkflowGenerator.generate route job", () => {
     assert.equal(install?.run, "pnpm install --prod --frozen-lockfile");
     assert.equal(install["working-directory"], "thin-factory-core");
     const routeStep = route.steps.find((step) => step.id === "route");
-    assert.equal(routeStep?.run, "node ../thin-factory-core/bin/factory entry github");
+    assert.equal(routeStep?.run, "node ../thin-factory-core/bin/thin-factory entry github");
     assert.equal(routeStep["working-directory"], "project");
     assert.equal(route.outputs?.steps, "${{ steps.route.outputs.steps }}");
   });
@@ -209,7 +209,7 @@ describe("GithubWorkflowGenerator.generate run job", () => {
     WorkflowSteps.checkoutInto(run, "project");
     WorkflowSteps.checkoutInto(run, "thin-factory-core");
     const [runStep] = WorkflowSteps.mentioning(run, "entry github --run");
-    assert.equal(runStep?.run, 'node ../thin-factory-core/bin/factory entry github --run "$THIN_FACTORY_STEP"');
+    assert.equal(runStep?.run, 'node ../thin-factory-core/bin/thin-factory entry github --run "$THIN_FACTORY_STEP"');
     assert.equal(runStep["working-directory"], "project");
     const runStepEnvironment = runStep.env ?? {};
     assert.equal(runStepEnvironment.THIN_FACTORY_STEP, "${{ matrix.step }}");
