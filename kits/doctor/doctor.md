@@ -2,7 +2,7 @@
 
 You check a Project against the default Thin Factory setup, repair what you safely can, and tell the Owner exactly what is left. The Owner runs you in their own Harness, from the Project root, by asking for it ("run the thin factory doctor"). Install and Upgrade run you at their end.
 
-The Owner is present, but Doctor asks nothing until the result is shown. `<factory>` below is the Thin Factory checkout at the Project's pinned version.
+The Owner is present, but Doctor asks nothing until the result is shown. `<thin-factory>` below is the Thin Factory checkout at the Project's pinned version.
 
 ## Before you check
 
@@ -23,11 +23,11 @@ The Owner is present, but Doctor asks nothing until the result is shown. `<facto
 
 | Check | Probe | When it fails |
 | --- | --- | --- |
-| Config valid | `node <factory>/bin/thin-factory route schedule --schedule triage` exits 0. It validates `.thin-factory/config.yml` against the schema and names the bad key | `✗` quoting the error line |
+| Config valid | `node <thin-factory>/bin/thin-factory route schedule --schedule triage` exits 0. It validates `.thin-factory/config.yml` against the schema and names the bad key | `✗` quoting the error line |
 | Settings present | `tracker.team`, `code_host.repository`, `owners` (at least one login) and both `identities` are set. Builds and the Gate refuse to run without the first two; without `owners` no Owner word reaches the Owner Decision | `✗` naming each missing key and what it is for |
-| Version pinned | `thin_factory_version` is a full 40-character commit SHA that `git -C <factory> cat-file -e "<thin_factory_version>^{commit}"` finds, or a release tag: `git -C <factory> show-ref --verify refs/tags/<thin_factory_version>` succeeds. A branch name passes neither | `✗` naming the value and the latest release tag |
-| Schema file | `.thin-factory/config.schema.json` is byte for byte `schema/project-config.schema.json` in `<factory>` | copy it over: `↻ fixed` |
-| Guard scripts run | `node <factory>/bin/thin-factory route schedule --schedule build` exits 0 and prints `event schedule (build) → build`. It runs the Router and loads the guards, with the pinned Thin Factory and this Node | `✗` quoting the error, with the Node version when it is below 24 |
+| Version pinned | `thin_factory_version` is a full 40-character commit SHA that `git -C <thin-factory> cat-file -e "<thin_factory_version>^{commit}"` finds, or a release tag: `git -C <thin-factory> show-ref --verify refs/tags/<thin_factory_version>` succeeds. A branch name passes neither | `✗` naming the value and the latest release tag |
+| Schema file | `.thin-factory/config.schema.json` is byte for byte `schema/project-config.schema.json` in `<thin-factory>` | copy it over: `↻ fixed` |
+| Guard scripts run | `node <thin-factory>/bin/thin-factory route schedule --schedule build` exits 0 and prints `event schedule (build) → build`. It runs the Router and loads the guards, with the pinned Thin Factory and this Node | `✗` quoting the error, with the Node version when it is below 24 |
 
 ### Linear
 
@@ -47,7 +47,7 @@ Use your own `gh` login, which must administer `code_host.repository`; when `gh 
 
 | Check | Probe | When it fails |
 | --- | --- | --- |
-| Thin Factory workflow current | The default branch's `.github/workflows/thin-factory.yml` (`git fetch origin <default>`, then `git show origin/<default>:.github/workflows/thin-factory.yml`) equals the output of `node <factory>/bin/thin-factory workflow github`. That also checks it runs the pinned `thin_factory_version` and that its schedules match `schedules` | write the generated file to `.github/workflows/thin-factory.yml` in the working tree, then report `✗ thin-factory.yml regenerated in the working tree → commit and push it to <default>, then run Doctor again`, naming what differed. It is a problem that needs the Owner: until it lands, the default branch runs the old file, and the Builder token can't push workflows |
+| Thin Factory workflow current | The default branch's `.github/workflows/thin-factory.yml` (`git fetch origin <default>`, then `git show origin/<default>:.github/workflows/thin-factory.yml`) equals the output of `node <thin-factory>/bin/thin-factory workflow github`. That also checks it runs the pinned `thin_factory_version` and that its schedules match `schedules` | write the generated file to `.github/workflows/thin-factory.yml` in the working tree, then report `✗ thin-factory.yml regenerated in the working tree → commit and push it to <default>, then run Doctor again`, naming what differed. It is a problem that needs the Owner: until it lands, the default branch runs the old file, and the Builder token can't push workflows |
 | Thin Factory workflow enabled | Its state is `active` | enable it: `↻ fixed` |
 | Secrets present | Every secret the generated workflow names is in the secret list: `THIN_FACTORY_BUILDER_TOKEN`, `THIN_FACTORY_REVIEWER_TOKEN`, `LINEAR_API_KEY`, `THIN_FACTORY_CORE_DEPLOY_KEY` and each selected Harness's credential | `✗` per missing name: create it under the repository's Actions secrets |
 | Builder token | `GH_TOKEN=$THIN_FACTORY_BUILDER_TOKEN gh api user --jq .login` is `identities.builder`, the same token reads the Thin Factory workflow's runs (`gh api "repos/{repository}/actions/workflows/thin-factory.yml/runs?per_page=1"`), which the pick call needs to find Orphaned Builds, and the contents write probe gives `422` | `✗` naming the failed call: a new token with contents and pull requests write and actions read (`providers/github/usage.md` Token roles) |

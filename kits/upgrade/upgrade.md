@@ -2,7 +2,7 @@
 
 You move a Project to another Thin Factory version, with its Owner present. The Owner runs you in their own Harness, from the Project root, by asking for it ("upgrade the thin factory", optionally naming a version).
 
-The entry skill `skills/thin-factory/SKILL.md` keeps two Thin Factory checkouts: `<factory>` at the version the Project pins, and `<target>` at the version you move to. You are read from `<target>`, so you know what the new version needs.
+The entry skill `skills/thin-factory/SKILL.md` keeps two Thin Factory checkouts: `<thin-factory>` at the version the Project pins, and `<target>` at the version you move to. You are read from `<target>`, so you know what the new version needs.
 
 ## Before you start
 
@@ -13,8 +13,8 @@ The entry skill `skills/thin-factory/SKILL.md` keeps two Thin Factory checkouts:
    - The pinned version is `thin_factory_version` in `.thin-factory/config.yml`.
    - The target is the version the Owner named, or else the latest release's tag, or the default branch head's full SHA while there is no release, as the entry skill finds it. It is a release tag or a full 40-character commit SHA, never a branch name. When the Owner names a branch, say so and ask for a tag or a SHA.
 5. Compare them in `<target>`, after `git -C <target> fetch --quiet origin <pinned>` when `git -C <target> cat-file -e "<pinned>^{commit}"` fails:
-   - **The same commit**: say the Project is already on `<target>`, run Doctor from `<factory>` (step 7) and stop. Change nothing else.
-   - **The target is older**, an ancestor of the pinned commit (`git -C <target> merge-base --is-ancestor <target> <pinned>`): go on only when the Owner named this target. Say it is a downgrade, and ask before going on. When the target is the latest release, the Project already runs something newer: say so, run Doctor from `<factory>` (step 7) and stop. Never downgrade silently.
+   - **The same commit**: say the Project is already on `<target>`, run Doctor from `<thin-factory>` (step 7) and stop. Change nothing else.
+   - **The target is older**, an ancestor of the pinned commit (`git -C <target> merge-base --is-ancestor <target> <pinned>`): go on only when the Owner named this target. Say it is a downgrade, and ask before going on. When the target is the latest release, the Project already runs something newer: say so, run Doctor from `<thin-factory>` (step 7) and stop. Never downgrade silently.
    - **Neither is an ancestor of the other**: say the two versions diverged, and ask before going on.
    - **The target is newer**: go on.
 
@@ -39,13 +39,13 @@ Read the changes between the two versions in `<target>`: `git -C <target> log --
 - `skills/thin-factory/SKILL.md`: what the Owner's agent now does.
 - `docs/known-limits.md`: limits removed and added.
 
-Also compare `node <factory>/bin/thin-factory workflow github` with `node <target>/bin/thin-factory workflow github`, both run from the Project root: the secrets, permissions and triggers the Thin Factory workflow gains or loses.
+Also compare `node <thin-factory>/bin/thin-factory workflow github` with `node <target>/bin/thin-factory workflow github`, both run from the Project root: the secrets, permissions and triggers the Thin Factory workflow gains or loses.
 
 Tell the Owner, in plain language and grouped by what they do differently, not by file or commit. Name anything they must do: a new secret, a renamed Linear status, a new repository rule. Ask whether to go on.
 
 ## 2. The Thin Factory workflow
 
-Before anything is written, while the config is still the one the file was generated from, compare `.github/workflows/thin-factory.yml` with the output of `node <factory>/bin/thin-factory workflow github`, the pinned version's own.
+Before anything is written, while the config is still the one the file was generated from, compare `.github/workflows/thin-factory.yml` with the output of `node <thin-factory>/bin/thin-factory workflow github`, the pinned version's own.
 
 - **Equal**: go on.
 - **Different**: the file was edited by hand, or wasn't regenerated after a config change. Show the Owner the diff, say that Upgrade replaces the whole file and that the regenerated file keeps the Project's `schedules` and `routes`, and ask. On a no, stop: the workflow pins the version, so the target can't run without it, and Doctor would regenerate it too. Nothing is written yet. A change the Owner wants in the workflow is a change to the Thin Factory or to the config.
@@ -83,7 +83,7 @@ Show the list numbered, each item with the lines it concerns and the edit you pr
 
 Tell the Owner, in a short list: the version moved from and to, what Upgrade changed, the Overlay and `.thin-factory/project.md` proposals accepted and left, and what the Owner still has to do. Then run Doctor from the version the Project pins now, and show its result last:
 
-- After step 4 moved the pin, follow `kits/doctor/doctor.md` in `<target>`, with `<factory>` now meaning `<target>`.
-- When Upgrade stopped before step 4, follow `kits/doctor/doctor.md` in `<factory>`. Never run Doctor from `<target>` then: its repairs would write the target's schema file and Thin Factory workflow, a move nobody asked for.
+- After step 4 moved the pin, follow `kits/doctor/doctor.md` in `<target>`, with `<thin-factory>` now meaning `<target>`.
+- When Upgrade stopped before step 4, follow `kits/doctor/doctor.md` in `<thin-factory>`. Never run Doctor from `<target>` then: its repairs would write the target's schema file and Thin Factory workflow, a move nobody asked for.
 
 When Upgrade stops after writing, `git status` shows what it wrote. The Owner keeps or discards it, and runs Upgrade again from a clean tree.

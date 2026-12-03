@@ -2,7 +2,7 @@
 
 You set the Thin Factory up in a Project, with its Owner present, so the Main Loop runs. The Owner runs you in their own Harness, from the Project root, by asking for it ("install the thin factory").
 
-`<factory>` below is the Thin Factory checkout at the version Install pins. The entry skill `skills/thin-factory/SKILL.md` keeps it.
+`<thin-factory>` below is the Thin Factory checkout at the version Install pins. The entry skill `skills/thin-factory/SKILL.md` keeps it.
 
 ## Before you start
 
@@ -57,7 +57,7 @@ Go through every key of `templates/project/.thin-factory/config.yml`, in its ord
 
 | Key | Value to offer | What it does |
 | --- | --- | --- |
-| `thin_factory_version` | the version `<factory>` is checked out at | the Thin Factory version the Project runs. Never a branch name |
+| `thin_factory_version` | the version `<thin-factory>` is checked out at | the Thin Factory version the Project runs. Never a branch name |
 | `tracker` | `linear` with the team from step 2 | where the Issues live |
 | `code_host` | `github` with the repository from step 1 | where the code and PRs live |
 | `owners` | the logins from step 2 | whose word decides |
@@ -84,7 +84,7 @@ Read `docs/known-limits.md`. Walk the Owner through each limit that applies to t
 3. Copy `schema/project-config.schema.json` to `.thin-factory/config.schema.json`. The first line of `.thin-factory/config.yml` points editors at it.
 4. Write the answers from step 2 into the sections of `.thin-factory/project.md`. Never repeat `AGENTS.md` there.
 5. Add the entry skill: copy `skills/thin-factory/SKILL.md`, as SKILL.md in a folder named thin-factory, into the skills folder of every Harness the Owners use and the config selects, unless the Owner's agent already added it there. One shared folder that the other Harnesses' folders link to does too. Ask the Owner which Harnesses they use when the Project doesn't show it.
-6. Run `node <factory>/bin/thin-factory route schedule --schedule triage` from the Project root. It exits 0 when the config is valid, and otherwise names the bad key: fix that value with the Owner, and run it again.
+6. Run `node <thin-factory>/bin/thin-factory route schedule --schedule triage` from the Project root. It exits 0 when the config is valid, and otherwise names the bad key: fix that value with the Owner, and run it again.
 
 ## 6. Set up Linear
 
@@ -106,7 +106,7 @@ With the commands in `providers/github/usage.md` under Repository setup:
 
    A classic token is no way out: its scope also writes commit statuses, and only the Reviewer may.
 4. **Token approval.** By default an organization makes an owner of it approve each fine-grained token. Until then the token reads public resources only: on a private repository every Step gets `404`, and on a public one every write fails. Ask the Owner to have an owner of the organization approve both tokens, or turn the requirement off (Token approval).
-5. **Secrets.** The Thin Factory workflow reads these Actions secrets of the Project repository: `THIN_FACTORY_CORE_DEPLOY_KEY`, `THIN_FACTORY_BUILDER_TOKEN`, `THIN_FACTORY_REVIEWER_TOKEN`, `LINEAR_API_KEY`, and the credential of each Harness the config selects. Every `secrets.<NAME>` in the output of `node <factory>/bin/thin-factory workflow github` is the full list.
+5. **Secrets.** The Thin Factory workflow reads these Actions secrets of the Project repository: `THIN_FACTORY_CORE_DEPLOY_KEY`, `THIN_FACTORY_BUILDER_TOKEN`, `THIN_FACTORY_REVIEWER_TOKEN`, `LINEAR_API_KEY`, and the credential of each Harness the config selects. Every `secrets.<NAME>` in the output of `node <thin-factory>/bin/thin-factory workflow github` is the full list.
    - `THIN_FACTORY_CORE_DEPLOY_KEY`: create a deploy key for the Thin Factory core and store it yourself.
    - `LINEAR_API_KEY`: store it yourself from your environment.
    - Every other secret: when your environment holds its value under the secret's own name, store it yourself the same way. Otherwise the Owner stores it in their own terminal, which asks for the value without showing it. A Harness credential is the long-lived token for headless runs that the Harness's own docs say how to create.
@@ -125,7 +125,7 @@ With the commands in `providers/github/usage.md` under Repository setup:
 
 ## 9. The Thin Factory workflow
 
-1. From the Project root, write the output of `node <factory>/bin/thin-factory workflow github` to `.github/workflows/thin-factory.yml`. It runs the pinned `thin_factory_version`, with schedules generated from `schedules`. Never edit it by hand: Doctor and Upgrade regenerate it.
+1. From the Project root, write the output of `node <thin-factory>/bin/thin-factory workflow github` to `.github/workflows/thin-factory.yml`. It runs the pinned `thin_factory_version`, with schedules generated from `schedules`. Never edit it by hand: Doctor and Upgrade regenerate it.
 2. Commit everything Install wrote, and nothing else, in one commit titled `Install the Thin Factory` on the default branch, checked out and up to date with `origin`: `.thin-factory/`, `.github/workflows/thin-factory.yml`, `.github/CODEOWNERS` and the entry skill.
 3. When every secret from step 7 is stored, ask the Owner, and on a yes push the commit to the default branch. The Owners bypass its rules as admins. The push makes the schedules and event triggers active: they fire only from the default branch. It is also a `main.moved`, so it starts one Gate run, which finds no Thin Factory PR and changes nothing.
 4. When a secret is still missing, don't push: every Thin Factory run would fail without it. Tell the Owner to push the commit once the missing secrets are stored. Until then the Main Loop stays idle, and Doctor shows the workflow as not current.
