@@ -6,7 +6,7 @@ import { FACTORY_EVENT_KINDS, type FactoryEvent, type FactoryEventKind } from ".
 const EVERY_OPTION: LocalEventOptions = {
   schedule: "triage",
   step: "gate",
-  branch: "factory/KUD-42",
+  branch: "thin-factory/KUD-42",
   author: "factory-builder",
   actor: "mohasarc",
   state: "approved",
@@ -17,12 +17,12 @@ const EVERY_OPTION: LocalEventOptions = {
 const EVENT_BUILT_FROM_EVERY_OPTION: Readonly<Record<FactoryEventKind, FactoryEvent>> = {
   schedule: { kind: "schedule", schedule: "triage" },
   dispatch: { kind: "dispatch", step: "gate" },
-  "pr.opened": { kind: "pr.opened", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" }, actor: "mohasarc" },
-  "pr.review": { kind: "pr.review", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "mohasarc", state: "approved" },
-  "pr.comment": { kind: "pr.comment", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "mohasarc" },
-  "pr.closed": { kind: "pr.closed", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "mohasarc" },
-  "pr.merged": { kind: "pr.merged", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" } },
-  "checks.completed": { kind: "checks.completed", pullRequest: { number: 57, branch: "factory/KUD-42" }, conclusion: "success" },
+  "pr.opened": { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "factory-builder" }, actor: "mohasarc" },
+  "pr.review": { kind: "pr.review", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "mohasarc", state: "approved" },
+  "pr.comment": { kind: "pr.comment", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "mohasarc" },
+  "pr.closed": { kind: "pr.closed", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "mohasarc" },
+  "pr.merged": { kind: "pr.merged", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "factory-builder" } },
+  "checks.completed": { kind: "checks.completed", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, conclusion: "success" },
   "main.moved": { kind: "main.moved" },
 };
 

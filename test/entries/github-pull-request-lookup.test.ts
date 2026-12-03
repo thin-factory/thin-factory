@@ -51,7 +51,7 @@ describe("GithubPullRequestLookup.find", () => {
 
     const pullRequestHead = await lookup.find(57);
 
-    assert.deepEqual(pullRequestHead, { branch: "factory/KUD-42", repository: "mohasarc/sandbox" });
+    assert.deepEqual(pullRequestHead, { branch: "thin-factory/KUD-42", repository: "mohasarc/sandbox" });
     assert.equal(githubApi.requests.length, 1);
     assert.equal(githubApi.requests[0]?.url, "https://api.github.com/repos/mohasarc/sandbox/pulls/57");
     assert.equal(githubApi.requests[0].headers.get("authorization"), "Bearer token-57");
@@ -63,7 +63,7 @@ describe("GithubPullRequestLookup.find", () => {
 
     const pullRequestHead = await lookup.find(57);
 
-    assert.deepEqual(pullRequestHead, { branch: "factory/KUD-42", repository: null });
+    assert.deepEqual(pullRequestHead, { branch: "thin-factory/KUD-42", repository: null });
   });
 
   it("fails naming the PR and the status when GitHub refuses", async () => {

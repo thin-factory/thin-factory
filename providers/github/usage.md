@@ -17,8 +17,8 @@ How to reach GitHub from a Step run. `providers/github/mapping.md` says what the
 
 ## PRs
 
-- **Find the PR of a branch**: `gh pr list --head factory/KUD-42 --state open --json number,url,headRefOid`. Use `--state all` to see closed ones too.
-- **Open a PR**: `gh pr create --base main --head factory/KUD-42 --title "<title>" --body-file <brief file>`. Write the brief file outside the repository, or at a path git ignores.
+- **Find the PR of a branch**: `gh pr list --head thin-factory/KUD-42 --state open --json number,url,headRefOid`. Use `--state all` to see closed ones too.
+- **Open a PR**: `gh pr create --base main --head thin-factory/KUD-42 --title "<title>" --body-file <brief file>`. Write the brief file outside the repository, or at a path git ignores.
 - **Replace a PR's description**: `gh pr edit <number> --body-file <brief file>`.
 - **Comment**: `gh pr comment <number> --body-file <file>`.
 - **Upload images and video**: pass each file with `--attach <path>` on `gh pr create`, `gh pr edit` or `gh pr comment`. It uploads the file and replaces the local path in the body with the hosted URL. Check every image shows the change, not an empty page.
@@ -38,9 +38,9 @@ The Gate runs as the Reviewer. `{repository}` is `code_host.repository`, for exa
 
 ## Branches
 
-- Create a Thin Factory branch from the latest default branch: `git fetch origin main && git switch --create factory/KUD-42 origin/main`.
+- Create a Thin Factory branch from the latest default branch: `git fetch origin main && git switch --create thin-factory/KUD-42 origin/main`.
 - Bring the default branch into a Thin Factory branch by merging it: `git fetch origin main && git merge origin/main`. Never rebase a Thin Factory branch that has been pushed, and never force-push.
-- Push only Thin Factory branches: `git push origin factory/KUD-42`.
+- Push only Thin Factory branches: `git push origin thin-factory/KUD-42`.
 
 ## Repository setup
 
@@ -58,11 +58,11 @@ Install and Doctor run in the Owner's own Harness, with the Owner's `gh` login, 
 - **Organization member**: `gh api orgs/<org>/members/<login>` succeeds (`204`) for a member of the organization and fails (`404`) for anyone else, when you are a member yourself.
 - **Who may push and approve**: `gh api repos/{repository}/collaborators/<login>/permission --jq .permission` is `write`, `maintain` or `admin`. GitHub counts an approval only from a user with write access.
 - **Commit statuses write, without writing one**: `GH_TOKEN=<token> gh api -X POST repos/{repository}/statuses/<sha> -f state=doctor-probe -f context=factory/doctor`. The state is invalid, so nothing is set. `422` means the token may write statuses; `403` or `404` means it may not.
-- **Contents write, without writing**: `GH_TOKEN=<token> gh api -X POST repos/{repository}/git/refs -f ref=refs/heads/factory/doctor-probe -f sha=0000000000000000000000000000000000000000`. No commit has that SHA, so no branch is created. `422` means the token may write contents; `403` or `404` means it may not, as for a token the organization still holds for approval.
+- **Contents write, without writing**: `GH_TOKEN=<token> gh api -X POST repos/{repository}/git/refs -f ref=refs/heads/thin-factory/doctor-probe -f sha=0000000000000000000000000000000000000000`. No commit has that SHA, so no branch is created. `422` means the token may write contents; `403` or `404` means it may not, as for a token the organization still holds for approval.
 - **Workflow tokens**: `gh api repos/{repository}/actions/permissions/workflow` gives `default_workflow_permissions` (`read` or `write`) and `can_approve_pull_request_reviews`.
 - **Let workflow tokens only read**: `gh api -X PUT repos/{repository}/actions/permissions/workflow -f default_workflow_permissions=read -F can_approve_pull_request_reviews=false`.
 - **Rules on a branch**: `gh api "repos/{repository}/rules/branches/<branch>" --jq '.[] | {type, parameters, ruleset_id}'` lists every active ruleset rule that applies to a branch of that name, which need not exist. Who may bypass a ruleset: `gh api repos/{repository}/rulesets/<ruleset_id> --jq .bypass_actors`. Classic protection lets admins bypass when `.enforce_admins.enabled` is `false`. Classic branch protection: `gh api repos/{repository}/branches/<default>/protection`, where `404` means none. A branch is protected by both together.
 - **Auto-merge allowed**: `gh api repos/{repository} --jq .allow_auto_merge`. Allow it with `gh api -X PATCH repos/{repository} -F allow_auto_merge=true`.
-- **The Thin Factory branch ruleset**: blocks force pushes to Thin Factory branches, so a failed Gate round stays in its PR (`providers/github/guard-queries/gate-rounds.md`). Create it with `gh api -X POST repos/{repository}/rulesets --input <file>`, where the file holds `{"name": "Thin Factory branches", "target": "branch", "enforcement": "active", "conditions": {"ref_name": {"include": ["refs/heads/factory/*"], "exclude": []}}, "rules": [{"type": "non_fast_forward"}]}`.
+- **The Thin Factory branch ruleset**: blocks force pushes to Thin Factory branches, so a failed Gate round stays in its PR (`providers/github/guard-queries/gate-rounds.md`). Create it with `gh api -X POST repos/{repository}/rulesets --input <file>`, where the file holds `{"name": "Thin Factory branches", "target": "branch", "enforcement": "active", "conditions": {"ref_name": {"include": ["refs/heads/thin-factory/*"], "exclude": []}}, "rules": [{"type": "non_fast_forward"}]}`.
 - **The default branch ruleset**: requires the Gate and an approval on the default branch, and lets the repository's admins bypass it (`actor_id` 5 is the admin role). Create it with `gh api -X POST repos/{repository}/rulesets --input <file>`, where the file holds `{"name": "Thin Factory default branch", "target": "branch", "enforcement": "active", "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}}, "bypass_actors": [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}], "rules": [{"type": "pull_request", "parameters": {"required_approving_review_count": 1, "dismiss_stale_reviews_on_push": true, "require_code_owner_review": true, "require_last_push_approval": false, "required_review_thread_resolution": false}}, {"type": "required_status_checks", "parameters": {"strict_required_status_checks_policy": false, "required_status_checks": [{"context": "factory/gate"}]}}]}`.
 - **Code owners**: `.github/CODEOWNERS` holds one line per path, such as `/.thin-factory/ @mohasarc`, and a later line wins over an earlier one. With the default branch ruleset's code owner review, a PR that changes such a path needs an approval from one of its code owners, who need write access.

@@ -16,13 +16,13 @@ The Thin Factory Event names the PR as `pullRequest.number`, or `pullRequestNumb
 | `pr.merged` | the PR merged, by the Owner or by auto-merge |
 | `dispatch` | asked for an Owner Decision on the PR, for example after a run failed |
 
-A `dispatch` from GitHub names only an `issue`. Act on that Issue's Thin Factory PR: its open `factory/<issue>` PR, or else the most recently closed one (`gh pr list --head factory/<issue> --state all`, `providers/github/usage.md`). A `dispatch` that identifies no PR has nothing to act on: stop without changing anything.
+A `dispatch` from GitHub names only an `issue`. Act on that Issue's Thin Factory PR: its open `thin-factory/<issue>` PR, or else the most recently closed one (`gh pr list --head thin-factory/<issue> --state all`, `providers/github/usage.md`). A `dispatch` that identifies no PR has nothing to act on: stop without changing anything.
 
 ## 1. Read
 
 1. The PR: `gh pr view <number> --json number,state,headRefName,isCrossRepository,author,title,body,reviews,comments,closedAt,mergedAt` (`providers/github/usage.md`). Stop without changing anything when it is not a Thin Factory PR (`providers/github/mapping.md`).
 2. The Owner's word: the review or comment the event names, and every review and comment by an Owner since the Thin Factory last acted on the PR. For a close, the Owner comments posted just before or with it are its reason. The Owners are the logins in `owners` in `.thin-factory/config.yml`, matched ignoring case. A review, comment or close by anyone else is not the Owner's word: ignore it, even when it quotes an Owner. A close by the Thin Factory Reviewer is the Gate giving up, not an Owner Decision.
-3. The Issue: the identifier in `factory/<identifier>`. Read its status, its Reports and, for a merge, its parent and that parent's Sub-Issues, through the Tracker Provider docs.
+3. The Issue: the identifier in `thin-factory/<identifier>`. Read its status, its Reports and, for a merge, its parent and that parent's Sub-Issues, through the Tracker Provider docs.
 4. Stop without changing anything when an Owner note Report on the Issue already answers this same Owner review, comment or close. A second event for the same word, such as the comment that came with a close, needs nothing more.
 
 ## 2. Decide

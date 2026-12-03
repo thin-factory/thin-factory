@@ -25,7 +25,7 @@ The round modes:
 
 1. The PR: `gh pr view <number> --json number,state,headRefName,headRefOid,isCrossRepository,mergeable,body,title,files` (`providers/github/usage.md`). When `headRefOid` is not the judged head, a push arrived after the Thin Factory checked: stop without changing anything. The new head gets its own Gate run.
 2. Stop without changing anything when it is not a Thin Factory PR (`providers/github/mapping.md`), or it is not open.
-3. The Issue: the identifier in `factory/<identifier>`. Read its title, description, acceptance criteria, labels and Reports through the Tracker Provider docs.
+3. The Issue: the identifier in `thin-factory/<identifier>`. Read its title, description, acceptance criteria, labels and Reports through the Tracker Provider docs.
 4. The Gate Overlay `.thin-factory/steps/gate.md`, for its auto-merge policy. With no Overlay, or one that says nothing about it, the policy is **never**.
 
 ### 2. Give up when the rounds are exhausted

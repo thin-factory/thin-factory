@@ -14,8 +14,8 @@ Builds run one at a time, and the Thin Factory claims this run's Issue only afte
 A Build moves its Issue to In Review just before it pushes or opens the PR (`kits/build/build.md`). An Issue is an orphaned Build when it is:
 
 1. **In Building.** Every Issue in Building now is one.
-2. **In Review with no PR to judge.** It has no open `factory/<id>` PR, and none of its `factory/<id>` PRs was closed or merged after the Issue last entered In Review. A fresh or reimplement Build moved it and ended before opening its PR.
-3. **In Review on a head pushed before it entered.** Its open `factory/<id>` PR's head was pushed before the Issue last entered In Review. Only a Build moves an Issue into In Review, and it pushes after the move, so an entry newer than the head means a fix Build moved the Issue back and ended before pushing. This holds whether or not the Gate judged that head.
+2. **In Review with no PR to judge.** It has no open `thin-factory/<id>` PR, and none of its `thin-factory/<id>` PRs was closed or merged after the Issue last entered In Review. A fresh or reimplement Build moved it and ended before opening its PR.
+3. **In Review on a head pushed before it entered.** Its open `thin-factory/<id>` PR's head was pushed before the Issue last entered In Review. Only a Build moves an Issue into In Review, and it pushes after the move, so an entry newer than the head means a fix Build moved the Issue back and ended before pushing. This holds whether or not the Gate judged that head.
 
 Leave every other In Review Issue alone: its PR waits for the Gate or the Owner. A PR closed or merged after the Issue entered In Review is the Owner Decision's to act on, and a head pushed after it is the Gate's.
 
@@ -23,7 +23,7 @@ To tell, read when the Issue last entered In Review (its history entries to `In 
 
 For each orphaned Build:
 
-1. Post an Orphaned Build Report on it (`kits/shared/reports.md`). Say which of the three it was, that a Build run ended without finishing, and name the open `factory/<id>` PR or branch if one exists.
+1. Post an Orphaned Build Report on it (`kits/shared/reports.md`). Say which of the three it was, that a Build run ended without finishing, and name the open `thin-factory/<id>` PR or branch if one exists.
 2. Move it to Backlog and add `needs-owner`.
 
 These are the only Issues you change in the pick call.
@@ -32,7 +32,7 @@ These are the only Issues you change in the pick call.
 
 List the candidates, best first:
 
-1. **Fixes of open PRs.** An Issue in Ready whose `factory/<id>` PR is still open needs a fix Build: the Gate failed it, or the Owner asked for changes. These come first, oldest Ready first.
+1. **Fixes of open PRs.** An Issue in Ready whose `thin-factory/<id>` PR is still open needs a fix Build: the Gate failed it, or the Owner asked for changes. These come first, oldest Ready first.
 2. **Ready Issues** by priority, then by order (`providers/linear/mapping.md`). Urgent before High before Medium before Low; no priority comes last.
 
 Leave out what the Thin Factory would reject anyway, so the list stays short:

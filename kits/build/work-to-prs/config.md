@@ -38,7 +38,7 @@ Reviewer budget per PR. The grouper cuts against it; the planner slices the step
 ## Conventions
 Repo facts. Discovered from repo docs when unset; the agent asks before writing them here.
 - Integration branch: the Project's default branch.
-- Branch naming: the single part branch is `factory/<issue identifier>`, for example `factory/KUD-42`. Keep that exact name when the part is cut: no slug rename.
+- Branch naming: the single part branch is `thin-factory/<issue identifier>`, for example `thin-factory/KUD-42`. Keep that exact name when the part is cut: no slug rename.
 - Verification commands: the Project's `check_commands` in `.thin-factory/config.yml`, run in order. When the list is empty, use the commands the Project's `AGENTS.md` names.
 
 ## Capabilities

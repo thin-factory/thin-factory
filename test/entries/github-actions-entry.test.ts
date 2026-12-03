@@ -29,7 +29,7 @@ class RecordingPullRequestLookup implements PullRequestLookup {
 
   find(pullRequestNumber: number): Promise<PullRequestHead> {
     this.lookedUpNumbers.push(pullRequestNumber);
-    return Promise.resolve({ branch: "factory/KUD-42", repository: this.headRepository });
+    return Promise.resolve({ branch: "thin-factory/KUD-42", repository: this.headRepository });
   }
 }
 
@@ -132,7 +132,7 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request", () => {
 
     const event = await entry.toFactoryEvent(await GithubEventFixture.read("pull_request", "pull-request.json"));
 
-    assert.deepEqual(event, { kind: "pr.opened", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" });
+    assert.deepEqual(event, { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" });
   });
 
   it("converts a reopened PR and a pushed PR to pr.opened, so the Gate runs again without CI", async () => {
@@ -141,8 +141,8 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request", () => {
     const reopened = await entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "reopened", sender: "mohasarc" }));
     const pushed = await entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "synchronize" }));
 
-    assert.deepEqual(reopened, { kind: "pr.opened", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" }, actor: "mohasarc" });
-    assert.deepEqual(pushed, { kind: "pr.opened", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" });
+    assert.deepEqual(reopened, { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "factory-builder" }, actor: "mohasarc" });
+    assert.deepEqual(pushed, { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" });
   });
 
   it("converts a merged PR to pr.merged with its number, branch and author", async () => {
@@ -150,7 +150,7 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request", () => {
 
     const event = await entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "closed", merged: true, sender: "mohasarc" }));
 
-    assert.deepEqual(event, { kind: "pr.merged", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" } });
+    assert.deepEqual(event, { kind: "pr.merged", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "factory-builder" } });
   });
 
   it("converts a PR closed without merging to pr.closed with its number and who closed it", async () => {
@@ -158,7 +158,7 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request", () => {
 
     const event = await entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "closed", sender: "mohasarc" }));
 
-    assert.deepEqual(event, { kind: "pr.closed", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "mohasarc" });
+    assert.deepEqual(event, { kind: "pr.closed", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "mohasarc" });
   });
 
   it("converts no event for a PR action the Router has no kind for", async () => {
@@ -169,7 +169,7 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request", () => {
     assert.equal(event, undefined);
   });
 
-  it("converts no event for a PR from a fork, even on a factory/* branch", async () => {
+  it("converts no event for a PR from a fork, even on a thin-factory/* branch", async () => {
     const entry = await DefaultEntry.create();
 
     const opened = await entry.toFactoryEvent(await PullRequestEventFixture.with({ action: "opened", headRepository: { full_name: "outsider/sandbox" } }));
@@ -194,7 +194,7 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request_review", () => {
 
     const event = await entry.toFactoryEvent(await GithubEventFixture.read("pull_request_review", "pull-request-review.json"));
 
-    assert.deepEqual(event, { kind: "pr.review", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "mohasarc", state: "changes_requested" });
+    assert.deepEqual(event, { kind: "pr.review", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "mohasarc", state: "changes_requested" });
   });
 
   it("converts no event for a dismissed review", async () => {
@@ -206,7 +206,7 @@ describe("GithubActionsEntry.toFactoryEvent for pull_request_review", () => {
     assert.equal(event, undefined);
   });
 
-  it("converts no event for a review on a PR from a fork, even on a factory/* branch", async () => {
+  it("converts no event for a review on a PR from a fork, even on a thin-factory/* branch", async () => {
     const entry = await DefaultEntry.create();
     const submitted = await GithubEventFixture.read("pull_request_review", "pull-request-review.json");
     const payload = submitted.payload as { readonly pull_request: { readonly head: object } };
@@ -235,7 +235,7 @@ describe("GithubActionsEntry.toFactoryEvent for issue_comment", () => {
 
     const event = await entry.toFactoryEvent(await GithubEventFixture.read("issue_comment", "issue-comment.json"));
 
-    assert.deepEqual(event, { kind: "pr.comment", pullRequest: { number: 57, branch: "factory/KUD-42" }, actor: "mohasarc" });
+    assert.deepEqual(event, { kind: "pr.comment", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "mohasarc" });
     assert.deepEqual(pullRequestLookup.lookedUpNumbers, [57]);
   });
 
@@ -249,7 +249,7 @@ describe("GithubActionsEntry.toFactoryEvent for issue_comment", () => {
     assert.deepEqual(pullRequestLookup.lookedUpNumbers, []);
   });
 
-  it("converts no event for a comment on a PR from a fork, even on a factory/* branch", async () => {
+  it("converts no event for a comment on a PR from a fork, even on a thin-factory/* branch", async () => {
     const forkEntry = new GithubActionsEntry(await ConfiguredProject.validConfigOf(await ConfiguredProject.withoutConfig()), new RecordingPullRequestLookup("outsider/sandbox"));
     const deletedForkEntry = new GithubActionsEntry(await ConfiguredProject.validConfigOf(await ConfiguredProject.withoutConfig()), new RecordingPullRequestLookup(null));
     const comment = await GithubEventFixture.read("issue_comment", "issue-comment.json");
@@ -301,8 +301,8 @@ describe("GithubActionsEntry.toFactoryEvent for workflow_run", () => {
     const succeeded = await entry.toFactoryEvent(await GithubEventFixture.read("workflow_run", "workflow-run.json"));
     const failed = await entry.toFactoryEvent(await WorkflowRunEventFixture.with({ conclusion: "failure" }));
 
-    assert.deepEqual(succeeded, { kind: "checks.completed", pullRequest: { number: 57, branch: "factory/KUD-42" }, conclusion: "success" });
-    assert.deepEqual(failed, { kind: "checks.completed", pullRequest: { number: 57, branch: "factory/KUD-42" }, conclusion: "failure" });
+    assert.deepEqual(succeeded, { kind: "checks.completed", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, conclusion: "success" });
+    assert.deepEqual(failed, { kind: "checks.completed", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, conclusion: "failure" });
   });
 
   it("converts no event for a cancelled CI run", async () => {
@@ -321,7 +321,7 @@ describe("GithubActionsEntry.toFactoryEvent for workflow_run", () => {
     assert.equal(event, undefined);
   });
 
-  it("converts no event for a CI run on a head from a fork, even one that lists a factory/* PR", async () => {
+  it("converts no event for a CI run on a head from a fork, even one that lists a thin-factory/* PR", async () => {
     const entry = await DefaultEntry.create();
 
     const event = await entry.toFactoryEvent(await WorkflowRunEventFixture.with({ headRepository: { full_name: "outsider/sandbox" } }));
@@ -351,7 +351,7 @@ describe("GithubActionsEntry.toFactoryEvent for push", () => {
     const entry = await DefaultEntry.create();
     const pushedToMain = await GithubEventFixture.read("push", "push.json");
 
-    const event = await entry.toFactoryEvent({ ...pushedToMain, payload: { ...(pushedToMain.payload as object), ref: "refs/heads/factory/KUD-42" } });
+    const event = await entry.toFactoryEvent({ ...pushedToMain, payload: { ...(pushedToMain.payload as object), ref: "refs/heads/thin-factory/KUD-42" } });
 
     assert.equal(event, undefined);
   });

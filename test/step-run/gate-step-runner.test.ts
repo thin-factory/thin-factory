@@ -53,7 +53,7 @@ class StubPullRequestHeadReader extends GithubPullRequestHeadReader {
     super(UNREACHABLE_GITHUB_CLIENT);
     this.unfinished = head.unfinished ?? [];
     this.hasGateResultAfterChecks = head.hasGateResultAfterChecks ?? false;
-    this.branch = head.branch ?? "factory/KUD-42";
+    this.branch = head.branch ?? "thin-factory/KUD-42";
   }
 
   override read(pullRequestNumber: number, workflowNames: readonly string[]): Promise<GateHeadFacts> {
@@ -85,7 +85,7 @@ interface GateRunCollaborators {
   readonly issueStatusReader?: LinearIssueStatusReader;
 }
 
-const CHECKS_COMPLETED: FactoryEvent = { kind: "checks.completed", pullRequest: { number: 57, branch: "factory/KUD-42" }, conclusion: "success" };
+const CHECKS_COMPLETED: FactoryEvent = { kind: "checks.completed", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, conclusion: "success" };
 
 const CONFIG_WITH_TWO_WORKFLOWS = "ci_workflows: [CI, E2E]\n";
 
@@ -115,7 +115,7 @@ describe("GateStepRunner.run", () => {
   it("counts the failed rounds of the PR a checks.completed event names and states its round in the prompt", async () => {
     const harnessStub = await HarnessStub.install(0);
     const gateRoundReader = new StubGateRoundReader(1);
-    const event: FactoryEvent = { kind: "checks.completed", pullRequest: { number: 57, branch: "factory/KUD-42" }, conclusion: "success" };
+    const event: FactoryEvent = { kind: "checks.completed", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, conclusion: "success" };
 
     const outcome = await GateRun.runnerOf({ gateRoundReader }).run(await GateRun.context(harnessStub, event));
 
@@ -127,7 +127,7 @@ describe("GateStepRunner.run", () => {
 
   it("states the final round once max_gate_rounds - 1 rounds failed", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const event: FactoryEvent = { kind: "pr.opened", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" };
+    const event: FactoryEvent = { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" };
 
     await GateRun.runnerOf({ gateRoundReader: new StubGateRoundReader(2) }).run(await GateRun.context(harnessStub, event));
 

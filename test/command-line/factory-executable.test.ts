@@ -38,7 +38,7 @@ const CONFIG_FOR_GATE = `${CONFIG_WITH_CODE_HOST}${CONFIG_WITH_TRACKER}`;
 const PULL_REQUEST_HEAD_SHA = "6dcbd2575d7d97bf08b14409965af613a8f808f8";
 
 const ONE_FAILED_GATE_ROUND = {
-  "/repos/mohasarc/sandbox/pulls/57": { head: { sha: PULL_REQUEST_HEAD_SHA, ref: "factory/KUD-42" } },
+  "/repos/mohasarc/sandbox/pulls/57": { head: { sha: PULL_REQUEST_HEAD_SHA, ref: "thin-factory/KUD-42" } },
   [`/repos/mohasarc/sandbox/commits/${PULL_REQUEST_HEAD_SHA}/statuses?per_page=100`]: [],
   "/repos/mohasarc/sandbox/pulls/57/commits?per_page=100&page=1": [{ sha: "1111111111111111111111111111111111111111" }],
   "/repos/mohasarc/sandbox/commits/1111111111111111111111111111111111111111/statuses?per_page=100": [{ context: "factory/gate", state: "failure" }],
@@ -89,13 +89,13 @@ describe("bin/factory route", () => {
   it("prints the Owner Decision for an Owner's comment on a Thin Factory PR", async () => {
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_OWNER);
 
-    const outcome = await FactoryExecutable.run(["route", "pr.comment", "--pr", "57", "--branch", "factory/KUD-42", "--actor", "mohasarc"], {
+    const outcome = await FactoryExecutable.run(["route", "pr.comment", "--pr", "57", "--branch", "thin-factory/KUD-42", "--actor", "mohasarc"], {
       workingDirectory: projectDirectory,
       environment: process.env,
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.equal(outcome.stdout, "event pr.comment (pr factory/KUD-42, actor mohasarc) → owner-decision\n");
+    assert.equal(outcome.stdout, "event pr.comment (pr thin-factory/KUD-42, actor mohasarc) → owner-decision\n");
   });
 
   it("prints no route for an Owner's comment on another PR", async () => {
@@ -113,7 +113,7 @@ describe("bin/factory route", () => {
   it("routes an opened Thin Factory PR to the Gate only when the Project lists no CI workflows", async () => {
     const withoutContinuousIntegration = await ConfiguredProject.withConfig("ci_workflows: []\n");
     const withContinuousIntegration = await ConfiguredProject.withConfig("ci_workflows: [CI]\n");
-    const openedArgs = ["route", "pr.opened", "--pr", "57", "--branch", "factory/KUD-42", "--author", "factory-builder", "--actor", "factory-builder"];
+    const openedArgs = ["route", "pr.opened", "--pr", "57", "--branch", "thin-factory/KUD-42", "--author", "factory-builder", "--actor", "factory-builder"];
 
     const withoutOutcome = await FactoryExecutable.run(openedArgs, { workingDirectory: withoutContinuousIntegration, environment: process.env });
     const withOutcome = await FactoryExecutable.run(openedArgs, { workingDirectory: withContinuousIntegration, environment: process.env });
@@ -123,7 +123,7 @@ describe("bin/factory route", () => {
   });
 
   it("rejects a PR event missing a fact, naming its option", async () => {
-    const outcome = await FactoryExecutable.run(["route", "pr.comment", "--branch", "factory/KUD-42"]);
+    const outcome = await FactoryExecutable.run(["route", "pr.comment", "--branch", "thin-factory/KUD-42"]);
 
     assert.notEqual(outcome.exitCode, 0);
     assert.match(outcome.stderr, /--actor/);
@@ -131,7 +131,7 @@ describe("bin/factory route", () => {
   });
 
   it("rejects a --pr that is not a PR number", async () => {
-    const outcome = await FactoryExecutable.run(["route", "checks.completed", "--pr", "KUD-42", "--branch", "factory/KUD-42", "--conclusion", "success"]);
+    const outcome = await FactoryExecutable.run(["route", "checks.completed", "--pr", "KUD-42", "--branch", "thin-factory/KUD-42", "--conclusion", "success"]);
 
     assert.notEqual(outcome.exitCode, 0);
     assert.match(outcome.stderr, /--pr/);
@@ -252,7 +252,7 @@ describe("bin/factory entry github", () => {
 
   it("states the facts of the PR event it routes in the agent's prompt", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const projectDirectory = await ConfiguredProject.withConfig("routes:\n  - on: pr.opened\n    step: triage\n    when: { pr.branch: 'factory/*' }\n");
+    const projectDirectory = await ConfiguredProject.withConfig("routes:\n  - on: pr.opened\n    step: triage\n    when: { pr.branch: 'thin-factory/*' }\n");
     const pullRequestEventPath = fileURLToPath(new URL("../fixtures/github-events/pull-request.json", import.meta.url));
 
     const outcome = await FactoryExecutable.run(["entry", "github", "--run", "triage"], {
@@ -261,8 +261,8 @@ describe("bin/factory entry github", () => {
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.equal(outcome.stdout, "event pr.opened (pr factory/KUD-42, author factory-builder, actor factory-builder) → triage\n");
-    assert.match(await harnessStub.recordedInput(), /^- pullRequest\.branch: factory\/KUD-42$/m);
+    assert.equal(outcome.stdout, "event pr.opened (pr thin-factory/KUD-42, author factory-builder, actor factory-builder) → triage\n");
+    assert.match(await harnessStub.recordedInput(), /^- pullRequest\.branch: thin-factory\/KUD-42$/m);
   });
 
   it("skips the Gate for a CI completion on a head the Gate already judged after its CI finished", async () => {
@@ -290,7 +290,7 @@ describe("bin/factory entry github", () => {
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.equal(outcome.stdout, "event checks.completed (pr factory/KUD-42, conclusion success) → gate\ngate: skipped, 6dcbd25 already judged\n");
+    assert.equal(outcome.stdout, "event checks.completed (pr thin-factory/KUD-42, conclusion success) → gate\ngate: skipped, 6dcbd25 already judged\n");
     await assert.rejects(harnessStub.recordedInput());
   });
 
@@ -298,7 +298,7 @@ describe("bin/factory entry github", () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_OWNER);
     const issueCommentEventPath = fileURLToPath(new URL("../fixtures/github-events/issue-comment.json", import.meta.url));
-    const githubAnswers = { "/repos/mohasarc/sandbox/pulls/57": { head: { ref: "factory/KUD-42", repo: { full_name: "mohasarc/sandbox" } } } };
+    const githubAnswers = { "/repos/mohasarc/sandbox/pulls/57": { head: { ref: "thin-factory/KUD-42", repo: { full_name: "mohasarc/sandbox" } } } };
 
     const outcome = await FactoryExecutable.run(["entry", "github", "--run", "owner-decision"], {
       workingDirectory: projectDirectory,
@@ -313,7 +313,7 @@ describe("bin/factory entry github", () => {
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.equal(outcome.stdout, "event pr.comment (pr factory/KUD-42, actor mohasarc) → owner-decision\n");
+    assert.equal(outcome.stdout, "event pr.comment (pr thin-factory/KUD-42, actor mohasarc) → owner-decision\n");
     assert.match(await harnessStub.recordedInput(), /^- pullRequest\.number: 57$/m);
   });
 

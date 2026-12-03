@@ -20,7 +20,7 @@ export type GateRunOutcome = AgentRunOutcome | GateHold;
 export class GateStepRunner {
   private static readonly SHORT_SHA_LENGTH = 7;
 
-  private static readonly FACTORY_BRANCH_PREFIX = "factory/";
+  private static readonly FACTORY_BRANCH_PREFIX = "thin-factory/";
 
   private static readonly IN_REVIEW_STATUS = "In Review";
 

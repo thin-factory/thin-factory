@@ -11,13 +11,13 @@ describe("RouteTable.default", () => {
       { on: "dispatch", step: "build", when: { step: "build" } },
       { on: "dispatch", step: "gate", when: { step: "gate" } },
       { on: "dispatch", step: "owner-decision", when: { step: "owner-decision" } },
-      { on: "checks.completed", step: "gate", when: { pullRequestBranch: "factory/*" } },
-      { on: "pr.opened", step: "gate", when: { pullRequestBranch: "factory/*", continuousIntegration: "absent" } },
+      { on: "checks.completed", step: "gate", when: { pullRequestBranch: "thin-factory/*" } },
+      { on: "pr.opened", step: "gate", when: { pullRequestBranch: "thin-factory/*", continuousIntegration: "absent" } },
       { on: "main.moved", step: "gate", when: {} },
-      { on: "pr.review", step: "owner-decision", when: { pullRequestBranch: "factory/*", actor: "owner" } },
-      { on: "pr.comment", step: "owner-decision", when: { pullRequestBranch: "factory/*", actor: "owner" } },
-      { on: "pr.closed", step: "owner-decision", when: { pullRequestBranch: "factory/*", actor: "owner" } },
-      { on: "pr.merged", step: "owner-decision", when: { pullRequestBranch: "factory/*" } },
+      { on: "pr.review", step: "owner-decision", when: { pullRequestBranch: "thin-factory/*", actor: "owner" } },
+      { on: "pr.comment", step: "owner-decision", when: { pullRequestBranch: "thin-factory/*", actor: "owner" } },
+      { on: "pr.closed", step: "owner-decision", when: { pullRequestBranch: "thin-factory/*", actor: "owner" } },
+      { on: "pr.merged", step: "owner-decision", when: { pullRequestBranch: "thin-factory/*" } },
     ]);
   });
 });
@@ -42,9 +42,9 @@ describe("RouteTable.parse", () => {
   });
 
   it("reads the pr.branch filter", () => {
-    const branchFilteredRoute = "- on: checks.completed\n  step: gate\n  when: { pr.branch: 'factory/*' }\n";
+    const branchFilteredRoute = "- on: checks.completed\n  step: gate\n  when: { pr.branch: 'thin-factory/*' }\n";
 
-    assert.deepEqual(RouteTable.parse(branchFilteredRoute).routes, [{ on: "checks.completed", step: "gate", when: { pullRequestBranch: "factory/*" } }]);
+    assert.deepEqual(RouteTable.parse(branchFilteredRoute).routes, [{ on: "checks.completed", step: "gate", when: { pullRequestBranch: "thin-factory/*" } }]);
   });
 
   it("reads the actor filter", () => {

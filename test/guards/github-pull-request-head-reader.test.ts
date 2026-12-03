@@ -70,7 +70,7 @@ describe("GithubPullRequestHeadReader.read", () => {
 
     const head = await reader.read(57, ["CI", "E2E"]);
 
-    assert.deepEqual(head, { sha: HEAD_SHA, branch: "factory/KUD-42", unfinishedWorkflows: ["E2E"], hasGateResultAfterChecks: false });
+    assert.deepEqual(head, { sha: HEAD_SHA, branch: "thin-factory/KUD-42", unfinishedWorkflows: ["E2E"], hasGateResultAfterChecks: false });
     assert.deepEqual(
       githubApi.requests.map((request) => request.url),
       [`${GithubApiStub.API_URL}${PULL_REQUEST_PATH}`, `${GithubApiStub.API_URL}${RUNS_PATH}`],
@@ -80,7 +80,7 @@ describe("GithubPullRequestHeadReader.read", () => {
   it("reads no workflow runs when the Project lists none", async () => {
     const { reader, githubApi } = await HeadAnswers.readerAnswering({ [STATUSES_PATH]: [] });
 
-    assert.deepEqual(await reader.read(57, []), { sha: HEAD_SHA, branch: "factory/KUD-42", unfinishedWorkflows: [], hasGateResultAfterChecks: false });
+    assert.deepEqual(await reader.read(57, []), { sha: HEAD_SHA, branch: "thin-factory/KUD-42", unfinishedWorkflows: [], hasGateResultAfterChecks: false });
     assert.deepEqual(
       githubApi.requests.map((request) => request.url),
       [`${GithubApiStub.API_URL}${PULL_REQUEST_PATH}`, `${GithubApiStub.API_URL}${STATUSES_PATH}`],

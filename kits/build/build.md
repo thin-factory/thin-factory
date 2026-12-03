@@ -7,27 +7,27 @@ Every run ends with the Issue In Review with its PR opened or its fix pushed, or
 ## 1. Read
 
 1. The claimed Issue: title, description, labels, comments and history. Its Reports matter most: an Owner note or a Gate failed Report says what this Build must address.
-2. Its PRs: every PR on `factory/<identifier>`, open or closed (`providers/github/usage.md`).
+2. Its PRs: every PR on `thin-factory/<identifier>`, open or closed (`providers/github/usage.md`).
 3. `.thin-factory/project.md`, the Overlay `.thin-factory/steps/build.md`, and the Project's `AGENTS.md`.
 
 Then write one Status Line, `Thin Factory · Build started` (`kits/shared/status-line.md`).
 
 ## 2. Choose the kind of Build
 
-| The Issue's `factory/<identifier>` PR | Build | Branch |
+| The Issue's `thin-factory/<identifier>` PR | Build | Branch |
 | --- | --- | --- |
 | none | **fresh** | a new branch from the latest default branch |
 | open | **fix**: the Gate failed it, or the Owner asked for changes | the existing branch, checked out from GitHub |
 | none open, one or more closed without merging | **reimplement**: the Owner asked for a redo, or moved the Issue back to Ready after the Gate gave up or after a reject. Address every Owner note on the Issue | a new branch from the latest default branch, never the old PR's commits |
 
-For a fresh or reimplement Build, when `factory/<identifier>` still exists on GitHub and no open PR uses it, delete it first with `git push origin --delete factory/<identifier>`. Never force-push over it.
+For a fresh or reimplement Build, when `thin-factory/<identifier>` still exists on GitHub and no open PR uses it, delete it first with `git push origin --delete thin-factory/<identifier>`. Never force-push over it.
 
 ## 3. Implement with work-to-prs
 
 Set up `git` and `gh` as `providers/github/usage.md` says. Then run the vendored work-to-prs skill: read `kits/build/work-to-prs/SKILL.md` and follow it, with `kits/build/work-to-prs/config.md` as its config. Its paths are relative to its own folder.
 
 - **Work description**: the Issue as you read it, with its acceptance criteria, and every point of the Owner note or Gate failed Report for a fix or reimplement.
-- **One part** on `factory/<identifier>`, kept under that exact name.
+- **One part** on `thin-factory/<identifier>`, kept under that exact name.
 - **Verification**: the Project's `check_commands` in `.thin-factory/config.yml`. They must pass on the final head.
 - **Fix Build**: the part continues on the existing branch, based on its current head. Add commits on top of it and rewrite only commits this run added. When the PR conflicts with the default branch, merge the default branch in (`providers/github/usage.md`) and resolve the conflicts in that merge commit. Never rebase it.
 
@@ -64,7 +64,7 @@ When you can't reach the Tracker at all, stop and exit with a non-zero exit code
 
 ## Never
 
-- Open a second PR for the Issue, or push to any branch but `factory/<identifier>`.
+- Open a second PR for the Issue, or push to any branch but `thin-factory/<identifier>`.
 - Rebase or force-push a pushed Thin Factory branch.
 - Merge, approve, or set `factory/gate`.
 - Commit the Decision Brief file, or any secret or `.env` file.
