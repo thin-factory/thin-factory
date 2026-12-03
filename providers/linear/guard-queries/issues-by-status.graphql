@@ -1,0 +1,11 @@
+query IssuesByStatus($team: String!, $status: String!, $first: Int!, $after: String) {
+  issues(filter: { team: { key: { eq: $team } }, state: { name: { eq: $status } } }, first: $first, after: $after) {
+    nodes {
+      id
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}

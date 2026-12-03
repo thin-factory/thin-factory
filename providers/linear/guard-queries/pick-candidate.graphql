@@ -1,0 +1,32 @@
+query PickCandidates($team: String!, $numbers: [Float!]!) {
+  issues(filter: { team: { key: { eq: $team } }, number: { in: $numbers } }, first: 250) {
+    nodes {
+      id
+      identifier
+      state {
+        name
+      }
+      labels {
+        nodes {
+          name
+        }
+      }
+      inverseRelations {
+        nodes {
+          type
+          issue {
+            identifier
+            state {
+              type
+            }
+          }
+        }
+      }
+      children {
+        nodes {
+          id
+        }
+      }
+    }
+  }
+}

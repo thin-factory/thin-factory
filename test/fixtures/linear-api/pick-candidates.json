@@ -1,0 +1,31 @@
+{
+  "data": {
+    "issues": {
+      "nodes": [
+        {
+          "id": "8b1f2c3d-0000-4000-8000-000000000003",
+          "identifier": "KUD-3",
+          "state": { "name": "Ready" },
+          "labels": { "nodes": [{ "name": "type:feature" }, { "name": "owner-held" }] },
+          "inverseRelations": { "nodes": [] },
+          "children": { "nodes": [] }
+        },
+        {
+          "id": "8b1f2c3d-0000-4000-8000-000000000004",
+          "identifier": "KUD-4",
+          "state": { "name": "Ready" },
+          "labels": { "nodes": [{ "name": "type:bug" }] },
+          "inverseRelations": {
+            "nodes": [
+              { "type": "blocks", "issue": { "identifier": "KUD-1", "state": { "type": "completed" } } },
+              { "type": "blocks", "issue": { "identifier": "KUD-2", "state": { "type": "started" } } },
+              { "type": "related", "issue": { "identifier": "KUD-8", "state": { "type": "unstarted" } } },
+              { "type": "blocks", "issue": { "identifier": "KUD-9", "state": { "type": "canceled" } } }
+            ]
+          },
+          "children": { "nodes": [{ "id": "8b1f2c3d-0000-4000-8000-000000000010" }, { "id": "8b1f2c3d-0000-4000-8000-000000000011" }] }
+        }
+      ]
+    }
+  }
+}

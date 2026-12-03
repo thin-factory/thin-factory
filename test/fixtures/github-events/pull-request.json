@@ -1,0 +1,32 @@
+{
+  "action": "opened",
+  "number": 57,
+  "pull_request": {
+    "number": 57,
+    "state": "open",
+    "merged": false,
+    "head": {
+      "ref": "factory/KUD-42",
+      "sha": "6dcbd2575d7d97bf08b14409965af613a8f808f8",
+      "repo": {
+        "full_name": "mohasarc/sandbox"
+      }
+    },
+    "base": {
+      "ref": "main",
+      "repo": {
+        "full_name": "mohasarc/sandbox"
+      }
+    },
+    "user": {
+      "login": "factory-builder"
+    }
+  },
+  "repository": {
+    "full_name": "mohasarc/sandbox",
+    "default_branch": "main"
+  },
+  "sender": {
+    "login": "factory-builder"
+  }
+}

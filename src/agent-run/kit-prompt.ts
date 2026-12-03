@@ -1,0 +1,126 @@
+import { access, readdir } from "node:fs/promises";
+import path from "node:path";
+import type { GateRoundAssessment } from "../guards/gate-round-guard.ts";
+import type { FactoryEvent, StepName } from "../routing/factory-event.ts";
+
+export interface KitPromptSources {
+  readonly factoryDirectory: string;
+  readonly projectDirectory: string;
+  readonly trackerProvider: string;
+  readonly codeHostProvider: string;
+}
+
+export type BuildCall = { readonly section: "pick" } | { readonly section: "build"; readonly issue: string };
+
+export interface StepCallFacts {
+  readonly buildCall?: BuildCall;
+  readonly gateRound?: GateRoundAssessment;
+  readonly checkedHead?: string;
+}
+
+export interface KitPromptFacts extends StepCallFacts {
+  readonly event: FactoryEvent;
+  readonly statusLines: boolean;
+}
+
+export class KitPrompt {
+  private static readonly SECTION_SEPARATOR = "\n\n";
+
+  private static readonly KIT_FILE_EXTENSION = ".md";
+
+  private static readonly SHARED_KIT_DIRECTORY = "kits/shared";
+
+  static async compose(step: StepName, sources: KitPromptSources, facts: KitPromptFacts): Promise<string> {
+    const kitFiles = await KitPrompt.kitFiles(step, sources);
+    const sections = [
+      KitPrompt.readingSection(step, kitFiles),
+      KitPrompt.factoryDirectorySection(sources.factoryDirectory),
+      KitPrompt.eventSection(facts.event),
+      ...KitPrompt.buildCallSections(facts.buildCall),
+      ...KitPrompt.gateRoundSections(facts.gateRound),
+      ...KitPrompt.checkedHeadSections(facts.checkedHead),
+      KitPrompt.statusLinesSection(facts.statusLines),
+    ];
+    return `${sections.join(KitPrompt.SECTION_SEPARATOR)}\n`;
+  }
+
+  private static async kitFiles(step: StepName, sources: KitPromptSources): Promise<string[]> {
+    const factoryFiles = await Promise.all(
+      [KitPrompt.SHARED_KIT_DIRECTORY, `kits/${step}`, `providers/${sources.trackerProvider}`, `providers/${sources.codeHostProvider}`].map((kitDirectory) =>
+        KitPrompt.markdownFilesIn(path.join(sources.factoryDirectory, kitDirectory)),
+      ),
+    );
+    const projectFiles = ["AGENTS.md", ".factory/project.md", `.factory/steps/${step}.md`].map((projectFile) =>
+      path.join(sources.projectDirectory, projectFile),
+    );
+    const existingProjectFiles = await KitPrompt.existingFiles(projectFiles);
+    return [...factoryFiles.flat(), ...existingProjectFiles];
+  }
+
+  private static async existingFiles(filePaths: readonly string[]): Promise<string[]> {
+    const fileExists = await Promise.all(filePaths.map((filePath) => KitPrompt.exists(filePath)));
+    return filePaths.filter((_filePath, index) => fileExists[index]);
+  }
+
+  private static async exists(filePath: string): Promise<boolean> {
+    try {
+      await access(filePath);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private static async markdownFilesIn(directory: string): Promise<string[]> {
+    const fileNames = await readdir(directory);
+    return fileNames
+      .filter((fileName) => fileName.endsWith(KitPrompt.KIT_FILE_EXTENSION))
+      .sort()
+      .map((fileName) => path.join(directory, fileName));
+  }
+
+  private static readingSection(step: StepName, kitFiles: readonly string[]): string {
+    const fileLines = kitFiles.map((kitFile, index) => `${String(index + 1)}. ${kitFile}`);
+    return [
+      `You are the Factory's ${step} Step agent. Read these files in order before you act. A later file wins over an earlier one on conflict:`,
+      "",
+      ...fileLines,
+    ].join("\n");
+  }
+
+  private static factoryDirectorySection(factoryDirectory: string): string {
+    return `Kit paths such as kits/… and providers/… are relative to the Factory directory: ${factoryDirectory}`;
+  }
+
+  private static eventSection(event: FactoryEvent): string {
+    const fieldLines = Object.entries(event).flatMap(([fieldName, fieldValue]: [string, unknown]) => KitPrompt.factLinesOf(fieldName, fieldValue));
+    return ["Factory Event:", ...fieldLines].join("\n");
+  }
+
+  private static factLinesOf(factName: string, factValue: unknown): string[] {
+    if (typeof factValue === "object" && factValue !== null) {
+      return Object.entries(factValue).flatMap(([nestedName, nestedValue]: [string, unknown]) => KitPrompt.factLinesOf(`${factName}.${nestedName}`, nestedValue));
+    }
+    return [`- ${factName}: ${String(factValue)}`];
+  }
+
+  private static buildCallSections(buildCall: BuildCall | undefined): string[] {
+    if (buildCall === undefined) return [];
+    if (buildCall.section === "pick") return ["Build call: pick"];
+    return [`Build call: build\n- claimed Issue: ${buildCall.issue}`];
+  }
+
+  private static gateRoundSections(gateRound: GateRoundAssessment | undefined): string[] {
+    if (gateRound === undefined) return [];
+    return [`Gate round: ${String(gateRound.round)} of ${String(gateRound.maxGateRounds)} (${gateRound.mode})`];
+  }
+
+  private static checkedHeadSections(checkedHead: string | undefined): string[] {
+    if (checkedHead === undefined) return [];
+    return [`Checked head: ${checkedHead}`];
+  }
+
+  private static statusLinesSection(statusLines: boolean): string {
+    return `Status Lines: ${statusLines ? "on" : "off"}`;
+  }
+}

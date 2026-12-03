@@ -1,0 +1,14 @@
+[
+  {
+    "sha": "1111111111111111111111111111111111111111",
+    "commit": { "message": "Add the export button" }
+  },
+  {
+    "sha": "2222222222222222222222222222222222222222",
+    "commit": { "message": "Show the export button only to signed-in users" }
+  },
+  {
+    "sha": "3333333333333333333333333333333333333333",
+    "commit": { "message": "Merge branch 'main' into factory/KUD-42" }
+  }
+]

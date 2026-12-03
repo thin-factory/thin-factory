@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, it } from "node:test";
+import { AgentRunner, type AgentRequest, type AgentRunOutcome } from "../../src/agent-run/agent-runner.ts";
+import { KitPrompt } from "../../src/agent-run/kit-prompt.ts";
+import { ProcessRunner } from "../../src/agent-run/process-runner.ts";
+import { StepRunner } from "../../src/step-run/step-runner.ts";
+import { HarnessStub } from "../support/harness-stub.ts";
+import { ConfiguredProject } from "../support/configured-project.ts";
+
+const FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
+
+class RecordingAgentRunner extends AgentRunner {
+  readonly requests: AgentRequest[] = [];
+
+  constructor() {
+    super(new ProcessRunner());
+  }
+
+  override run(request: AgentRequest): Promise<AgentRunOutcome> {
+    this.requests.push(request);
+    return Promise.resolve({ kind: "succeeded" });
+  }
+}
+
+describe("StepRunner.run", () => {
+  it("runs the Step's agent with the Kit prompt for its Step, Linear, GitHub and the default Status Lines", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));
+    await writeFile(path.join(projectDirectory, "AGENTS.md"), "# Project\n");
+    const event = { kind: "dispatch", step: "triage" } as const;
+
+    const outcome = await new StepRunner(new AgentRunner(new ProcessRunner())).run("triage", {
+      event,
+      projectDirectory,
+      factoryDirectory: FACTORY_DIRECTORY,
+      environment: { PATH: harnessStub.searchPath() },
+      config: await ConfiguredProject.validConfigOf(projectDirectory),
+    });
+
+    const expectedPrompt = await KitPrompt.compose(
+      "triage",
+      { factoryDirectory: FACTORY_DIRECTORY, projectDirectory, trackerProvider: "linear", codeHostProvider: "github" },
+      { event, statusLines: true },
+    );
+    assert.deepEqual(outcome, { kind: "succeeded" });
+    assert.equal(await harnessStub.recordedInput(), expectedPrompt);
+  });
+
+  it("runs the agent with the Harness, timeout and Status Lines the Project config sets", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig(
+      "harness: { triage: { provider: claude-code, model: claude-haiku } }\nagent_timeout_minutes: 5\nstatus_lines: false\n",
+    );
+    const agentRunner = new RecordingAgentRunner();
+    const event = { kind: "dispatch", step: "triage" } as const;
+
+    await new StepRunner(agentRunner).run("triage", {
+      event,
+      projectDirectory,
+      factoryDirectory: FACTORY_DIRECTORY,
+      environment: {},
+      config: await ConfiguredProject.validConfigOf(projectDirectory),
+    });
+
+    const request = agentRunner.requests[0];
+    assert.ok(request, "the agent ran");
+    assert.deepEqual(request.selection, { harness: "claude-code", model: "claude-haiku" });
+    assert.equal(request.timeoutMinutes, 5);
+    assert.match(request.prompt, /^Status Lines: off$/m);
+  });
+});

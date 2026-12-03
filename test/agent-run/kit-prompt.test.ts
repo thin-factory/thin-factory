@@ -1,0 +1,160 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { KitPrompt, type KitPromptSources } from "../../src/agent-run/kit-prompt.ts";
+
+class KitFixture {
+  static async directoryWith(relativeFilePaths: readonly string[]): Promise<string> {
+    const directory = await mkdtemp(path.join(tmpdir(), "factory-kit-prompt-"));
+    for (const relativeFilePath of relativeFilePaths) {
+      const filePath = path.join(directory, relativeFilePath);
+      await mkdir(path.dirname(filePath), { recursive: true });
+      await writeFile(filePath, `# ${relativeFilePath}\n`);
+    }
+    return directory;
+  }
+
+  static async triageSources(): Promise<KitPromptSources> {
+    return {
+      factoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/triage/triage.md", "providers/linear/usage.md", "providers/github/usage.md"]),
+      projectDirectory: await KitFixture.directoryWith([]),
+      trackerProvider: "linear",
+      codeHostProvider: "github",
+    };
+  }
+
+  static listedFiles(prompt: string): string[] {
+    return [...prompt.matchAll(/^\d+\. (.+)$/gm)].map((match) => match[1] ?? "");
+  }
+}
+
+const SCHEDULE_FACTS = { event: { kind: "schedule", schedule: "triage" }, statusLines: true } as const;
+
+describe("KitPrompt.compose run facts", () => {
+  it("states each field of the Factory Event", async () => {
+    const prompt = await KitPrompt.compose("triage", await KitFixture.triageSources(), {
+      event: { kind: "schedule", schedule: "triage" },
+      statusLines: true,
+    });
+
+    assert.match(prompt, /^Factory Event:\n- kind: schedule\n- schedule: triage$/m);
+  });
+
+  it("states each fact of the PR a PR event is about", async () => {
+    const prompt = await KitPrompt.compose("triage", await KitFixture.triageSources(), {
+      event: { kind: "pr.opened", pullRequest: { number: 57, branch: "factory/KUD-42", author: "factory-builder" }, actor: "mohasarc" },
+      statusLines: true,
+    });
+
+    assert.match(prompt, /^Factory Event:\n- kind: pr\.opened\n- pullRequest\.number: 57\n- pullRequest\.branch: factory\/KUD-42\n- pullRequest\.author: factory-builder\n- actor: mohasarc$/m);
+  });
+
+  it("names the Build call, and the claimed Issue for the build call", async () => {
+    const buildSources = { ...(await KitFixture.triageSources()), factoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/build/pick.md", "providers/linear/usage.md", "providers/github/usage.md"]) };
+    const facts = { event: { kind: "schedule", schedule: "build" }, statusLines: true } as const;
+
+    const pickPrompt = await KitPrompt.compose("build", buildSources, { ...facts, buildCall: { section: "pick" } });
+    const buildPrompt = await KitPrompt.compose("build", buildSources, { ...facts, buildCall: { section: "build", issue: "KUD-5" } });
+    const triagePrompt = await KitPrompt.compose("triage", await KitFixture.triageSources(), facts);
+
+    assert.match(pickPrompt, /^Build call: pick$/m);
+    assert.match(buildPrompt, /^Build call: build\n- claimed Issue: KUD-5$/m);
+    assert.doesNotMatch(triagePrompt, /Build call/);
+  });
+
+  it("states the Gate round with its mode when the Factory counted one", async () => {
+    const gateSources = { ...(await KitFixture.triageSources()), factoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/gate/gate.md", "providers/linear/usage.md", "providers/github/usage.md"]) };
+    const facts = { event: { kind: "dispatch", step: "gate" }, statusLines: true } as const;
+
+    const roundPrompt = await KitPrompt.compose("gate", gateSources, { ...facts, gateRound: { round: 3, maxGateRounds: 3, mode: "final" }, checkedHead: "6dcbd2575d7d97bf08b14409965af613a8f808f8" });
+    const sweepPrompt = await KitPrompt.compose("gate", gateSources, facts);
+
+    assert.match(roundPrompt, /^Gate round: 3 of 3 \(final\)$/m);
+    assert.match(roundPrompt, /^Checked head: 6dcbd2575d7d97bf08b14409965af613a8f808f8$/m);
+    assert.doesNotMatch(sweepPrompt, /Gate round|Checked head/);
+  });
+
+  it("says Status Lines are on when the Project keeps them", async () => {
+    const prompt = await KitPrompt.compose("triage", await KitFixture.triageSources(), {
+      event: { kind: "schedule", schedule: "triage" },
+      statusLines: true,
+    });
+
+    assert.match(prompt, /^Status Lines: on$/m);
+  });
+
+  it("says Status Lines are off when the Project switched them off", async () => {
+    const prompt = await KitPrompt.compose("triage", await KitFixture.triageSources(), {
+      event: { kind: "schedule", schedule: "triage" },
+      statusLines: false,
+    });
+
+    assert.match(prompt, /^Status Lines: off$/m);
+  });
+});
+
+describe("KitPrompt.compose Kit files", () => {
+  it("lists the Kit, Tracker and Code Host Provider, and Project files by absolute path in customisation order", async () => {
+    const factoryDirectory = await KitFixture.directoryWith([
+      "kits/shared/step-agent.md",
+      "kits/shared/reports.md",
+      "kits/shared/notes.txt",
+      "kits/triage/triage.md",
+      "kits/build/build.md",
+      "providers/linear/usage.md",
+      "providers/linear/mapping.md",
+      "providers/github/usage.md",
+      "providers/github/mapping.md",
+    ]);
+    const projectDirectory = await KitFixture.directoryWith([
+      "AGENTS.md",
+      ".factory/project.md",
+      ".factory/steps/triage.md",
+      ".factory/steps/build.md",
+    ]);
+
+    const prompt = await KitPrompt.compose("triage", { factoryDirectory, projectDirectory, trackerProvider: "linear", codeHostProvider: "github" }, SCHEDULE_FACTS);
+
+    assert.deepEqual(KitFixture.listedFiles(prompt), [
+      path.join(factoryDirectory, "kits/shared/reports.md"),
+      path.join(factoryDirectory, "kits/shared/step-agent.md"),
+      path.join(factoryDirectory, "kits/triage/triage.md"),
+      path.join(factoryDirectory, "providers/linear/mapping.md"),
+      path.join(factoryDirectory, "providers/linear/usage.md"),
+      path.join(factoryDirectory, "providers/github/mapping.md"),
+      path.join(factoryDirectory, "providers/github/usage.md"),
+      path.join(projectDirectory, "AGENTS.md"),
+      path.join(projectDirectory, ".factory/project.md"),
+      path.join(projectDirectory, ".factory/steps/triage.md"),
+    ]);
+  });
+});
+
+describe("KitPrompt.compose missing Project files", () => {
+  it("leaves out the Project files that don't exist", async () => {
+    const sources = await KitFixture.triageSources();
+    await writeFile(path.join(sources.projectDirectory, "AGENTS.md"), "# AGENTS.md\n");
+
+    const prompt = await KitPrompt.compose("triage", sources, SCHEDULE_FACTS);
+
+    assert.deepEqual(KitFixture.listedFiles(prompt), [
+      path.join(sources.factoryDirectory, "kits/shared/step-agent.md"),
+      path.join(sources.factoryDirectory, "kits/triage/triage.md"),
+      path.join(sources.factoryDirectory, "providers/linear/usage.md"),
+      path.join(sources.factoryDirectory, "providers/github/usage.md"),
+      path.join(sources.projectDirectory, "AGENTS.md"),
+    ]);
+  });
+});
+
+describe("KitPrompt.compose Factory directory", () => {
+  it("says Kit paths such as kits/… and providers/… are relative to the Factory directory", async () => {
+    const sources = await KitFixture.triageSources();
+
+    const prompt = await KitPrompt.compose("triage", sources, SCHEDULE_FACTS);
+
+    assert.ok(prompt.includes(`relative to the Factory directory: ${sources.factoryDirectory}\n`), prompt);
+  });
+});

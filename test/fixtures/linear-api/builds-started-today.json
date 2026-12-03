@@ -1,0 +1,32 @@
+{
+  "data": {
+    "issues": {
+      "nodes": [
+        {
+          "history": {
+            "nodes": [
+              { "createdAt": "2026-12-02T09:10:00.000Z", "toState": { "name": "In Review" } },
+              { "createdAt": "2026-12-02T08:05:00.000Z", "toState": { "name": "Building" } },
+              { "createdAt": "2026-12-02T08:04:00.000Z", "toState": null },
+              { "createdAt": "2026-12-01T23:59:59.000Z", "toState": { "name": "Building" } }
+            ]
+          }
+        },
+        {
+          "history": {
+            "nodes": [
+              { "createdAt": "2026-12-02T07:30:00.000Z", "toState": { "name": "Backlog" } },
+              { "createdAt": "2026-12-02T00:00:00.000Z", "toState": { "name": "Building" } }
+            ]
+          }
+        },
+        {
+          "history": {
+            "nodes": [{ "createdAt": "2026-12-02T06:00:00.000Z", "toState": { "name": "Ready" } }]
+          }
+        }
+      ],
+      "pageInfo": { "hasNextPage": false, "endCursor": "cursor-3" }
+    }
+  }
+}

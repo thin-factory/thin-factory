@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, it } from "node:test";
+
+interface KitReference {
+  readonly markdownFile: string;
+  readonly referencedPath: string;
+  readonly resolvedPath: string;
+}
+
+class KitReferences {
+  private static readonly FACTORY_DIRECTORY = fileURLToPath(new URL("..", import.meta.url));
+
+  private static readonly SCANNED_DIRECTORIES = ["kits", "providers", "templates", "skills"];
+
+  private static readonly SCANNED_FILES = ["README.md"];
+
+  private static readonly PROJECT_PATHS = [/^AGENTS\.md$/, /^\.factory\//, /^\.github\//];
+
+  private static readonly VENDORED_DIRECTORIES = ["kits/build/work-to-prs/"];
+
+  private static readonly FENCED_BLOCK = /^```[\s\S]*?^```/gm;
+
+  private static readonly CODE_SPAN = /`([^`\n]+)`/g;
+
+  private static readonly LINK_TARGET = /\]\(([^)\s]+)\)/g;
+
+  private static readonly PATH_LIKE = /^[\w./<>-]+(\.(md|ya?ml|json|graphql|ts)|\/)$/;
+
+  private static readonly EXTERNAL_LINK = /^([a-z]+:|#)/;
+
+  static async markdownFiles(): Promise<string[]> {
+    const scannedDirectories = KitReferences.SCANNED_DIRECTORIES.map((directory) => path.join(KitReferences.FACTORY_DIRECTORY, directory)).filter(
+      (directory) => existsSync(directory),
+    );
+    const filesPerDirectory = await Promise.all(scannedDirectories.map((directory) => readdir(directory, { recursive: true })));
+    const directoryFiles = scannedDirectories.flatMap((directory, index) =>
+      (filesPerDirectory[index] ?? []).filter((file) => file.endsWith(".md")).map((file) => path.join(directory, file)),
+    );
+    const scannedFiles = KitReferences.SCANNED_FILES.map((file) => path.join(KitReferences.FACTORY_DIRECTORY, file)).filter((file) => existsSync(file));
+    return [...directoryFiles, ...scannedFiles];
+  }
+
+  static async unresolved(markdownFiles: readonly string[]): Promise<KitReference[]> {
+    const factoryOwnedFiles = markdownFiles.filter((markdownFile) => !KitReferences.isVendored(markdownFile));
+    const referencesPerFile = await Promise.all(factoryOwnedFiles.map((markdownFile) => KitReferences.referencesIn(markdownFile)));
+    return referencesPerFile.flat().filter((reference) => !existsSync(reference.resolvedPath));
+  }
+
+  static describe(reference: KitReference): string {
+    return `${KitReferences.relativePath(reference.markdownFile)}: ${reference.referencedPath}`;
+  }
+
+  static relativePath(markdownFile: string): string {
+    return path.relative(KitReferences.FACTORY_DIRECTORY, markdownFile);
+  }
+
+  private static async referencesIn(markdownFile: string): Promise<KitReference[]> {
+    const text = (await readFile(markdownFile, "utf8")).replace(KitReferences.FENCED_BLOCK, "");
+    const factoryPaths = [...text.matchAll(KitReferences.CODE_SPAN)]
+      .map((match) => match[1] ?? "")
+      .filter((codeSpan) => KitReferences.PATH_LIKE.test(codeSpan) && !KitReferences.isProjectPath(codeSpan))
+      .map((referencedPath) => ({ markdownFile, referencedPath, resolvedPath: path.join(KitReferences.FACTORY_DIRECTORY, referencedPath) }));
+    const linkedPaths = [...text.matchAll(KitReferences.LINK_TARGET)]
+      .map((match) => match[1] ?? "")
+      .filter((linkTarget) => !KitReferences.EXTERNAL_LINK.test(linkTarget))
+      .map((referencedPath) => ({ markdownFile, referencedPath, resolvedPath: path.join(path.dirname(markdownFile), referencedPath) }));
+    return [...factoryPaths, ...linkedPaths];
+  }
+
+  private static isVendored(markdownFile: string): boolean {
+    return KitReferences.VENDORED_DIRECTORIES.some((vendoredDirectory) => KitReferences.relativePath(markdownFile).startsWith(vendoredDirectory));
+  }
+
+  private static isProjectPath(referencedPath: string): boolean {
+    return KitReferences.PROJECT_PATHS.some((projectPath) => projectPath.test(referencedPath));
+  }
+}
+
+class HarnessNeutrality {
+  private static readonly AGENT_READ_DIRECTORIES = ["kits", "providers", "skills"].map((directory) => `${directory}${path.sep}`);
+
+  private static readonly HARNESS_SPECIFIC_NAME = /\b(?:claude|codex)\b/gi;
+
+  static agentReadFiles(markdownFiles: readonly string[]): string[] {
+    return markdownFiles.filter((markdownFile) =>
+      HarnessNeutrality.AGENT_READ_DIRECTORIES.some((directory) => KitReferences.relativePath(markdownFile).startsWith(directory)),
+    );
+  }
+
+  static async harnessSpecificNames(markdownFiles: readonly string[]): Promise<string[]> {
+    const namesPerFile = await Promise.all(markdownFiles.map((markdownFile) => HarnessNeutrality.harnessSpecificNamesIn(markdownFile)));
+    return namesPerFile.flat();
+  }
+
+  private static async harnessSpecificNamesIn(markdownFile: string): Promise<string[]> {
+    const lines = (await readFile(markdownFile, "utf8")).split("\n");
+    return lines.flatMap((line, index) =>
+      [...line.matchAll(HarnessNeutrality.HARNESS_SPECIFIC_NAME)].map((match) => `${KitReferences.relativePath(markdownFile)}:${String(index + 1)}: ${match[0]}`),
+    );
+  }
+}
+
+describe("Kit references", () => {
+  it("resolve every Factory path a Kit, Provider doc, template, skill or the README names", async () => {
+    const markdownFiles = await KitReferences.markdownFiles();
+
+    const unresolved = await KitReferences.unresolved(markdownFiles);
+
+    assert.notEqual(markdownFiles.length, 0);
+    assert.deepEqual(unresolved.map((reference) => KitReferences.describe(reference)), []);
+  });
+});
+
+describe("Harness neutrality", () => {
+  it("no Kit, Provider doc or skill names a Harness", async () => {
+    const agentReadFiles = HarnessNeutrality.agentReadFiles(await KitReferences.markdownFiles());
+
+    const harnessSpecificNames = await HarnessNeutrality.harnessSpecificNames(agentReadFiles);
+
+    assert.notEqual(agentReadFiles.length, 0);
+    assert.deepEqual(harnessSpecificNames, []);
+  });
+});
