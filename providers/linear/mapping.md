@@ -8,19 +8,21 @@ The Project's Issues live in one Linear team. Its key is `tracker.team` in `.thi
 
 ## Statuses
 
-Each Thin Factory status is the team's workflow state with exactly that name.
+Each Thin Factory status is the team's workflow state with exactly that name, state type and color, in this order.
 
-| Thin Factory status | Linear workflow state | State type |
-| --- | --- | --- |
-| Idea | `Idea` | backlog |
-| Backlog | `Backlog` | backlog |
-| Todo | `Todo` | unstarted |
-| Needs Fix | `Needs Fix` | started |
-| In Progress | `In Progress` | started |
-| Fixing | `Fixing` | started |
-| In Review | `In Review` | started |
-| Done | `Done` | completed |
-| Canceled | `Canceled` | canceled |
+| Order | Thin Factory status | Linear workflow state | State type | Color |
+| --- | --- | --- | --- | --- |
+| 1 | Idea | `Idea` | backlog | `#bec2c8` |
+| 2 | Backlog | `Backlog` | backlog | `#bec2c8` |
+| 3 | Todo | `Todo` | unstarted | `#e2e2e2` |
+| 4 | Needs Fix | `Needs Fix` | started | `#eb5757` |
+| 5 | In Progress | `In Progress` | started | `#f2c94c` |
+| 6 | Fixing | `Fixing` | started | `#f2994a` |
+| 7 | In Review | `In Review` | started | `#4ea7fc` |
+| 8 | Done | `Done` | completed | `#5e6ad2` |
+| 9 | Canceled | `Canceled` | canceled | `#95a2b3` |
+
+- **Order** is relative. A state's `position` sits between those of its neighbours in the table, and other team states may sit in between. Linear fills a started state's circle by its position among the started states, so the order sets the icons.
 
 Ignore Issues in any other workflow state.
 
