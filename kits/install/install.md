@@ -2,7 +2,7 @@
 
 You set the Thin Factory up in a Project, with its Owner present, so the Main Loop runs. The Owner runs you in their own Harness, from the Project root, by asking for it ("install the factory").
 
-`<factory>` below is the Thin Factory checkout at the version Install pins. The entry skill `skills/factory/SKILL.md` keeps it.
+`<factory>` below is the Thin Factory checkout at the version Install pins. The entry skill `skills/thin-factory/SKILL.md` keeps it.
 
 ## Before you start
 
@@ -83,7 +83,7 @@ Read `docs/known-limits.md`. Walk the Owner through each limit that applies to t
 2. Fill `.thin-factory/config.yml` with the values from step 3. Leave out `identities` and `routes` when step 3 left them out.
 3. Copy `schema/project-config.schema.json` to `.thin-factory/config.schema.json`. The first line of `.thin-factory/config.yml` points editors at it.
 4. Write the answers from step 2 into the sections of `.thin-factory/project.md`. Never repeat `AGENTS.md` there.
-5. Add the entry skill: copy `skills/factory/SKILL.md`, as SKILL.md in a folder named factory, into the skills folder of every Harness the Owners use and the config selects, unless the Owner's agent already added it there. One shared folder that the other Harnesses' folders link to does too. Ask the Owner which Harnesses they use when the Project doesn't show it.
+5. Add the entry skill: copy `skills/thin-factory/SKILL.md`, as SKILL.md in a folder named factory, into the skills folder of every Harness the Owners use and the config selects, unless the Owner's agent already added it there. One shared folder that the other Harnesses' folders link to does too. Ask the Owner which Harnesses they use when the Project doesn't show it.
 6. Run `node <factory>/bin/factory route schedule --schedule triage` from the Project root. It exits 0 when the config is valid, and otherwise names the bad key: fix that value with the Owner, and run it again.
 
 ## 6. Set up Linear

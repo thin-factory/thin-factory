@@ -43,4 +43,4 @@ Run `build` only while no scheduled Build is running. Builds assume they run one
 
 ## This file
 
-It is a copy of `skills/factory/SKILL.md` in `<factory>`. Change it there, not here.
+It is a copy of `skills/thin-factory/SKILL.md` in `<factory>`. Change it there, not here.
