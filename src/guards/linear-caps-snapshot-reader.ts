@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { CapsSnapshot } from "./caps-guard.ts";
 import type { LinearGuardClient } from "./linear-guard-client.ts";
-import { LinearIssueClaim } from "./linear-issue-claim.ts";
+import { PickGuard } from "./pick-guard.ts";
 
 export interface LinearCapsSnapshotReaderOptions {
   readonly client: LinearGuardClient;
@@ -35,7 +35,7 @@ export class LinearCapsSnapshotReader {
   }
 
   async read(): Promise<CapsSnapshot> {
-    const buildingCount = await this.countIssuesIn(LinearIssueClaim.IN_PROGRESS_STATUS);
+    const buildingCount = await this.countIssuesIn(PickGuard.IN_PROGRESS_STATUS);
     const inReviewCount = await this.countIssuesIn(LinearCapsSnapshotReader.IN_REVIEW_STATUS);
     const buildsStartedToday = await this.countBuildsStartedToday();
     return { buildingCount, inReviewCount, buildsStartedToday };
@@ -73,7 +73,7 @@ export class LinearCapsSnapshotReader {
   }
 
   private static isBuildStartedSince(entry: z.infer<typeof LinearCapsSnapshotReader.HISTORY_ENTRY_SCHEMA>, since: Date): boolean {
-    const isMoveToInProgress = entry.toState?.name === LinearIssueClaim.IN_PROGRESS_STATUS;
+    const isMoveToInProgress = entry.toState?.name === PickGuard.IN_PROGRESS_STATUS;
     return isMoveToInProgress && new Date(entry.createdAt) >= since;
   }
 
