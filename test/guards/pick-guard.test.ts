@@ -44,13 +44,26 @@ describe("PickGuard.firstEligible", () => {
     assert.deepEqual(result, { kind: "idle", rejections: [] });
   });
 
-  it("rejects an Issue not in Todo, naming its status, and picks the next", () => {
+  it("rejects an Issue in neither Todo nor Needs Fix, naming its status, and picks the next", () => {
     const inProgress = PickCandidates.todo("KUD-3", { statusName: "In Progress" });
     const todo = PickCandidates.todo("KUD-5");
 
     const result = PickGuard.firstEligible([inProgress, todo]);
 
-    assert.deepEqual(result, { kind: "picked", candidate: todo, claimStatus: "In Progress", rejections: [{ identifier: "KUD-3", reason: "not in Todo (In Progress)" }] });
+    assert.deepEqual(result, {
+      kind: "picked",
+      candidate: todo,
+      claimStatus: "In Progress",
+      rejections: [{ identifier: "KUD-3", reason: "not in Todo or Needs Fix (In Progress)" }],
+    });
+  });
+
+  it("rejects an Issue a fix Build already claimed into Fixing", () => {
+    const fixing = PickCandidates.todo("KUD-7", { statusName: "Fixing" });
+
+    const result = PickGuard.firstEligible([fixing]);
+
+    assert.deepEqual(result, { kind: "idle", rejections: [{ identifier: "KUD-7", reason: "not in Todo or Needs Fix (Fixing)" }] });
   });
 
   it("rejects a Held Issue and picks the next", () => {
