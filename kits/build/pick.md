@@ -45,7 +45,7 @@ When your prompt's Thin Factory Event is a `dispatch` with an `issue`, the Owner
 
 ## 3. Write the pick file
 
-Write the ranked identifiers to the file named by the `FACTORY_PICK_FILE` environment variable, one per line, best first, for example:
+Write the ranked identifiers to the file named by the `THIN_FACTORY_PICK_FILE` environment variable, one per line, best first, for example:
 
 ```text
 KUD-42

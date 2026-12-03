@@ -23,7 +23,7 @@ export type BuildRunOutcome =
   | { readonly kind: "pick-failed"; readonly agentOutcome: AgentRunOutcome };
 
 export class BuildStepRunner {
-  private static readonly PICK_FILE_VARIABLE = "FACTORY_PICK_FILE";
+  private static readonly PICK_FILE_VARIABLE = "THIN_FACTORY_PICK_FILE";
 
   private static readonly PICK_FILE_NAME = "pick";
 

@@ -34,9 +34,9 @@ export class HarnessStub {
     const pickedLines = options.picked.map((identifier) => `${identifier}\\n`).join("");
     const script = [
       "#!/bin/sh",
-      'if [ -n "$FACTORY_PICK_FILE" ]; then',
+      'if [ -n "$THIN_FACTORY_PICK_FILE" ]; then',
       `  cat > '${directory}/pick-input'`,
-      `  printf '${pickedLines}' > "$FACTORY_PICK_FILE"`,
+      `  printf '${pickedLines}' > "$THIN_FACTORY_PICK_FILE"`,
       `  exit ${String(options.pickExitCode ?? 0)}`,
       "fi",
       `cat > '${directory}/build-input'`,

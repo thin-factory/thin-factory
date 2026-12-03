@@ -80,12 +80,12 @@ describe("AgentRunner.run environment", () => {
 describe("AgentRunner.run Build variables", () => {
   it("passes the agent the GitHub token and the pick file", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const environment = { GH_TOKEN: "builder-token", FACTORY_PICK_FILE: "/tmp/factory-pick/pick" };
+    const environment = { GH_TOKEN: "builder-token", THIN_FACTORY_PICK_FILE: "/tmp/factory-pick/pick" };
 
     await new AgentRunner(new ProcessRunner()).run(AgentRequests.triage(harnessStub, environment));
 
     const variableNames = await harnessStub.recordedVariableNames();
-    assert.ok(["GH_TOKEN", "FACTORY_PICK_FILE"].every((name) => variableNames.includes(name)), variableNames.join(", "));
+    assert.ok(["GH_TOKEN", "THIN_FACTORY_PICK_FILE"].every((name) => variableNames.includes(name)), variableNames.join(", "));
   });
 });
 
