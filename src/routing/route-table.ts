@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
-import { FACTORY_EVENT_KINDS, STEP_NAMES, type FactoryEventKind, type StepName } from "./thin-factory-event.ts";
+import { THIN_FACTORY_EVENT_KINDS, STEP_NAMES, type ThinFactoryEventKind, type StepName } from "./thin-factory-event.ts";
 
 const AUTHOR_ROLES = ["builder", "owner", "any"] as const;
 
@@ -25,7 +25,7 @@ export interface RouteFilters {
 }
 
 export interface Route {
-  readonly on: FactoryEventKind;
+  readonly on: ThinFactoryEventKind;
   readonly step: StepName;
   readonly when: RouteFilters;
 }
@@ -44,7 +44,7 @@ export class RouteTable {
 
   static readonly SCHEMA: z.ZodType<RouteTable> = z.array(
     z.strictObject({
-      on: z.enum(FACTORY_EVENT_KINDS),
+      on: z.enum(THIN_FACTORY_EVENT_KINDS),
       step: z.enum(STEP_NAMES),
       when: RouteTable.FILTER_KEYS_SCHEMA.prefault({}).transform((when) => RouteTable.filtersOf(when)),
     }),

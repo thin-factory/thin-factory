@@ -1,7 +1,7 @@
 import { access, readdir } from "node:fs/promises";
 import path from "node:path";
 import type { GateRoundAssessment } from "../guards/gate-round-guard.ts";
-import type { FactoryEvent, StepName } from "../routing/thin-factory-event.ts";
+import type { ThinFactoryEvent, StepName } from "../routing/thin-factory-event.ts";
 
 export interface KitPromptSources {
   readonly factoryDirectory: string;
@@ -19,7 +19,7 @@ export interface StepCallFacts {
 }
 
 export interface KitPromptFacts extends StepCallFacts {
-  readonly event: FactoryEvent;
+  readonly event: ThinFactoryEvent;
   readonly statusLines: boolean;
 }
 
@@ -92,7 +92,7 @@ export class KitPrompt {
     return `Kit paths such as kits/… and providers/… are relative to the Thin Factory directory: ${factoryDirectory}`;
   }
 
-  private static eventSection(event: FactoryEvent): string {
+  private static eventSection(event: ThinFactoryEvent): string {
     const fieldLines = Object.entries(event).flatMap(([fieldName, fieldValue]: [string, unknown]) => KitPrompt.factLinesOf(fieldName, fieldValue));
     return ["Thin Factory Event:", ...fieldLines].join("\n");
   }

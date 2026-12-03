@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { LocalEntry, type LocalEventOptions } from "../../src/entries/local-entry.ts";
-import { FACTORY_EVENT_KINDS, type FactoryEvent, type FactoryEventKind } from "../../src/routing/thin-factory-event.ts";
+import { THIN_FACTORY_EVENT_KINDS, type ThinFactoryEvent, type ThinFactoryEventKind } from "../../src/routing/thin-factory-event.ts";
 
 const EVERY_OPTION: LocalEventOptions = {
   schedule: "triage",
@@ -14,7 +14,7 @@ const EVERY_OPTION: LocalEventOptions = {
   pr: 57,
 };
 
-const EVENT_BUILT_FROM_EVERY_OPTION: Readonly<Record<FactoryEventKind, FactoryEvent>> = {
+const EVENT_BUILT_FROM_EVERY_OPTION: Readonly<Record<ThinFactoryEventKind, ThinFactoryEvent>> = {
   schedule: { kind: "schedule", schedule: "triage" },
   dispatch: { kind: "dispatch", step: "gate" },
   "pr.opened": { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "factory-builder" }, actor: "mohasarc" },
@@ -26,7 +26,7 @@ const EVENT_BUILT_FROM_EVERY_OPTION: Readonly<Record<FactoryEventKind, FactoryEv
   "main.moved": { kind: "main.moved" },
 };
 
-const OPTIONS_NAMED_FOR: Readonly<Record<FactoryEventKind, readonly string[]>> = {
+const OPTIONS_NAMED_FOR: Readonly<Record<ThinFactoryEventKind, readonly string[]>> = {
   schedule: ["--schedule"],
   dispatch: ["--step"],
   "pr.opened": ["--pr", "--branch", "--author", "--actor"],
@@ -39,13 +39,13 @@ const OPTIONS_NAMED_FOR: Readonly<Record<FactoryEventKind, readonly string[]>> =
 };
 
 describe("LocalEntry.eventOf", () => {
-  for (const kind of FACTORY_EVENT_KINDS) {
+  for (const kind of THIN_FACTORY_EVENT_KINDS) {
     it(`builds a ${kind} event from the options its fields need, ignoring the rest`, () => {
       assert.deepEqual(LocalEntry.eventOf(kind, EVERY_OPTION), { built: true, event: EVENT_BUILT_FROM_EVERY_OPTION[kind] });
     });
   }
 
-  for (const kind of FACTORY_EVENT_KINDS) {
+  for (const kind of THIN_FACTORY_EVENT_KINDS) {
     const missingOptions = OPTIONS_NAMED_FOR[kind];
     if (missingOptions.length === 0) continue;
 

@@ -16,7 +16,7 @@ import { LinearIssueStatusReader } from "../guards/linear-issue-status-reader.ts
 import { LinearPickSnapshotReader } from "../guards/linear-pick-snapshot-reader.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
 import { ProjectConfigLoader } from "../project-config/project-config-loader.ts";
-import { FACTORY_EVENT_KINDS, STEP_NAMES, type DispatchEvent, type FactoryEvent, type FactoryEventKind, type StepName } from "../routing/thin-factory-event.ts";
+import { THIN_FACTORY_EVENT_KINDS, STEP_NAMES, type DispatchEvent, type ThinFactoryEvent, type ThinFactoryEventKind, type StepName } from "../routing/thin-factory-event.ts";
 import { Router, type RoleDirectory, type RoutingDecision } from "../routing/router.ts";
 import { BuildStepRunner, type BuildRunOutcome } from "../step-run/build-step-runner.ts";
 import { GateStepRunner, type GateRunOutcome } from "../step-run/gate-step-runner.ts";
@@ -73,7 +73,7 @@ export class FactoryCommandLine {
     program
       .command("route")
       .description("print which Steps an event selects, without running them")
-      .addArgument(new Argument("<event>", "Thin Factory Event kind").choices(FACTORY_EVENT_KINDS))
+      .addArgument(new Argument("<event>", "Thin Factory Event kind").choices(THIN_FACTORY_EVENT_KINDS))
       .option("--schedule <name>", "the schedule that fired (schedule)")
       .addOption(new Option("--step <step>", "the Step asked for (dispatch)").choices(STEP_NAMES))
       .option("--pr <number>", "the PR number (pr.*, checks.completed)", (value) => FactoryCommandLine.pullRequestNumberOf(value))
@@ -82,7 +82,7 @@ export class FactoryCommandLine {
       .option("--actor <login>", "who acted (pr.opened, pr.review, pr.comment, pr.closed)")
       .option("--state <state>", "the review state (pr.review)")
       .option("--conclusion <conclusion>", "the checks conclusion (checks.completed)")
-      .action(async (eventKind: FactoryEventKind, options: LocalEventOptions, command: Command) => {
+      .action(async (eventKind: ThinFactoryEventKind, options: LocalEventOptions, command: Command) => {
         const event = FactoryCommandLine.localEventOf(eventKind, options, command);
         this.printRoute(event, await FactoryCommandLine.projectConfig(command));
       });
@@ -147,7 +147,7 @@ export class FactoryCommandLine {
     return decision;
   }
 
-  private static async factoryEventOf(entry: GithubActionsEntry, nativeEvent: GithubNativeEvent, command: Command): Promise<FactoryEvent | undefined> {
+  private static async factoryEventOf(entry: GithubActionsEntry, nativeEvent: GithubNativeEvent, command: Command): Promise<ThinFactoryEvent | undefined> {
     try {
       return await entry.toFactoryEvent(nativeEvent);
     } catch (error) {
@@ -155,7 +155,7 @@ export class FactoryCommandLine {
     }
   }
 
-  private printRoute(event: FactoryEvent, config: ProjectConfig): void {
+  private printRoute(event: ThinFactoryEvent, config: ProjectConfig): void {
     const decision = FactoryCommandLine.routerOf(config).select(event);
     this.output.write(`${decision.describe()}\n`);
   }
@@ -166,7 +166,7 @@ export class FactoryCommandLine {
     await this.runSteps(decision.steps, event, config, command);
   }
 
-  private async runSteps(steps: readonly StepName[], event: FactoryEvent, config: ProjectConfig, command: Command): Promise<void> {
+  private async runSteps(steps: readonly StepName[], event: ThinFactoryEvent, config: ProjectConfig, command: Command): Promise<void> {
     const stepRunner = new StepRunner(new AgentRunner(new ProcessRunner()));
     const context = { event, config, projectDirectory: process.cwd(), factoryDirectory: FactoryCommandLine.FACTORY_DIRECTORY, environment: process.env };
     const exitCodes: number[] = [];
@@ -276,7 +276,7 @@ export class FactoryCommandLine {
     return { kind: "dispatch", step, ...issueFact, ...pullRequestFact };
   }
 
-  private static localEventOf(eventKind: FactoryEventKind, options: LocalEventOptions, command: Command): FactoryEvent {
+  private static localEventOf(eventKind: ThinFactoryEventKind, options: LocalEventOptions, command: Command): ThinFactoryEvent {
     const result = LocalEntry.eventOf(eventKind, options);
     if (result.built) return result.event;
     command.error(`error: ${eventKind} needs ${result.missingOptions.join(", ")}`, { code: "thinFactory.missingEventOption" });

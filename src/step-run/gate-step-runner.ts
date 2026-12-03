@@ -3,7 +3,7 @@ import type { GithubGateRoundReader } from "../guards/github-gate-round-reader.t
 import type { GithubPullRequestHeadReader, GateHeadFacts } from "../guards/github-pull-request-head-reader.ts";
 import type { LinearIssueStatusReader } from "../guards/linear-issue-status-reader.ts";
 import { GateRoundGuard } from "../guards/gate-round-guard.ts";
-import type { FactoryEvent } from "../routing/thin-factory-event.ts";
+import type { ThinFactoryEvent } from "../routing/thin-factory-event.ts";
 import type { StepRunContext, StepRunner } from "./step-runner.ts";
 
 export interface GateStepRunnerCollaborators {
@@ -41,7 +41,7 @@ export class GateStepRunner {
     return this.collaborators.stepRunner.run("gate", context, { gateRound, checkedHead: head.sha });
   }
 
-  private async holdOf(head: GateHeadFacts, event: FactoryEvent): Promise<GateHold | undefined> {
+  private async holdOf(head: GateHeadFacts, event: ThinFactoryEvent): Promise<GateHold | undefined> {
     const shortSha = head.sha.slice(0, GateStepRunner.SHORT_SHA_LENGTH);
     if (head.unfinishedWorkflows.length > 0) return { kind: "waiting", reason: `CI not finished on ${shortSha} (${head.unfinishedWorkflows.join(", ")})` };
     const isOwnerDispatch = event.kind === "dispatch";
@@ -59,7 +59,7 @@ export class GateStepRunner {
     return branch.slice(GateStepRunner.FACTORY_BRANCH_PREFIX.length);
   }
 
-  private static pullRequestNumberOf(event: FactoryEvent): number | undefined {
+  private static pullRequestNumberOf(event: ThinFactoryEvent): number | undefined {
     switch (event.kind) {
       case "pr.opened":
       case "checks.completed":

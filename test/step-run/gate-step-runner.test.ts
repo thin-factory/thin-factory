@@ -8,7 +8,7 @@ import { GithubGuardClient } from "../../src/guards/github-guard-client.ts";
 import { GithubPullRequestHeadReader, type GateHeadFacts } from "../../src/guards/github-pull-request-head-reader.ts";
 import { LinearGuardClient } from "../../src/guards/linear-guard-client.ts";
 import { LinearIssueStatusReader } from "../../src/guards/linear-issue-status-reader.ts";
-import type { FactoryEvent } from "../../src/routing/thin-factory-event.ts";
+import type { ThinFactoryEvent } from "../../src/routing/thin-factory-event.ts";
 import { GateStepRunner } from "../../src/step-run/gate-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../../src/step-run/step-runner.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
@@ -85,12 +85,12 @@ interface GateRunCollaborators {
   readonly issueStatusReader?: LinearIssueStatusReader;
 }
 
-const CHECKS_COMPLETED: FactoryEvent = { kind: "checks.completed", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, conclusion: "success" };
+const CHECKS_COMPLETED: ThinFactoryEvent = { kind: "checks.completed", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, conclusion: "success" };
 
 const CONFIG_WITH_TWO_WORKFLOWS = "ci_workflows: [CI, E2E]\n";
 
 class GateRun {
-  static async context(harnessStub: HarnessStub, event: FactoryEvent, configText = ""): Promise<StepRunContext> {
+  static async context(harnessStub: HarnessStub, event: ThinFactoryEvent, configText = ""): Promise<StepRunContext> {
     const projectDirectory = await ConfiguredProject.withConfig(configText);
     return {
       event,
@@ -115,7 +115,7 @@ describe("GateStepRunner.run", () => {
   it("counts the failed rounds of the PR a checks.completed event names and states its round in the prompt", async () => {
     const harnessStub = await HarnessStub.install(0);
     const gateRoundReader = new StubGateRoundReader(1);
-    const event: FactoryEvent = { kind: "checks.completed", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, conclusion: "success" };
+    const event: ThinFactoryEvent = { kind: "checks.completed", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, conclusion: "success" };
 
     const outcome = await GateRun.runnerOf({ gateRoundReader }).run(await GateRun.context(harnessStub, event));
 
@@ -127,7 +127,7 @@ describe("GateStepRunner.run", () => {
 
   it("states the final round once max_gate_rounds - 1 rounds failed", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const event: FactoryEvent = { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" };
+    const event: ThinFactoryEvent = { kind: "pr.opened", pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "factory-builder" }, actor: "factory-builder" };
 
     await GateRun.runnerOf({ gateRoundReader: new StubGateRoundReader(2) }).run(await GateRun.context(harnessStub, event));
 
@@ -200,7 +200,7 @@ describe("GateStepRunner.run", () => {
   it("judges a head again when the Owner dispatches the Gate for its PR", async () => {
     const harnessStub = await HarnessStub.install(0);
     const pullRequestHeadReader = new StubPullRequestHeadReader({ hasGateResultAfterChecks: true });
-    const event: FactoryEvent = { kind: "dispatch", step: "gate", pullRequestNumber: 57 };
+    const event: ThinFactoryEvent = { kind: "dispatch", step: "gate", pullRequestNumber: 57 };
 
     const outcome = await GateRun.runnerOf({ pullRequestHeadReader }).run(await GateRun.context(harnessStub, event));
 
@@ -225,7 +225,7 @@ describe("GateStepRunner.run", () => {
     const harnessStub = await HarnessStub.install(0);
     const issueStatusReader = new StubIssueStatusReader();
     const pullRequestHeadReader = new StubPullRequestHeadReader({ branch: "feature/x" });
-    const event: FactoryEvent = { kind: "dispatch", step: "gate", pullRequestNumber: 57 };
+    const event: ThinFactoryEvent = { kind: "dispatch", step: "gate", pullRequestNumber: 57 };
 
     const outcome = await GateRun.runnerOf({ pullRequestHeadReader, issueStatusReader }).run(await GateRun.context(harnessStub, event));
 
