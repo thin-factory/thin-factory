@@ -48,7 +48,7 @@ export class ThinFactoryCommandLine {
 
   private static readonly GITHUB_TOKEN_VARIABLE = "GH_TOKEN";
 
-  private static readonly FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
+  private static readonly THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
   private readonly output: CommandLineOutput;
 
@@ -168,7 +168,7 @@ export class ThinFactoryCommandLine {
 
   private async runSteps(steps: readonly StepName[], event: ThinFactoryEvent, config: ProjectConfig, command: Command): Promise<void> {
     const stepRunner = new StepRunner(new AgentRunner(new ProcessRunner()));
-    const context = { event, config, projectDirectory: process.cwd(), factoryDirectory: ThinFactoryCommandLine.FACTORY_DIRECTORY, environment: process.env };
+    const context = { event, config, projectDirectory: process.cwd(), factoryDirectory: ThinFactoryCommandLine.THIN_FACTORY_DIRECTORY, environment: process.env };
     const exitCodes: number[] = [];
     for (const selectedStep of steps) {
       exitCodes.push(await this.runStep(selectedStep, stepRunner, context, command));
