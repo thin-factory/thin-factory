@@ -11,7 +11,7 @@ export type ProjectConfigResult =
   | { readonly valid: false; readonly problems: readonly string[] };
 
 export class ProjectConfigLoader {
-  static readonly CONFIG_PATH = ".factory/config.yml";
+  static readonly CONFIG_PATH = ".thin-factory/config.yml";
 
   private static readonly CRON_FIELD_SEPARATOR = /\s+/;
 

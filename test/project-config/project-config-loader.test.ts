@@ -82,7 +82,7 @@ describe("ProjectConfigLoader.load", () => {
 
     assert.ok(!result.valid, "the config is invalid");
     assert.equal(result.problems.length, 1);
-    assert.match(result.problems[0] ?? "", /^\.factory\/config\.yml: \S/);
+    assert.match(result.problems[0] ?? "", /^\.thin-factory\/config\.yml: \S/);
   });
 
   it("reports a file that is not a mapping of keys by the config path", async () => {
@@ -90,7 +90,7 @@ describe("ProjectConfigLoader.load", () => {
 
     const result = await ProjectConfigLoader.load(projectDirectory);
 
-    assert.deepEqual(result, { valid: false, problems: [".factory/config.yml: Invalid input: expected object, received array"] });
+    assert.deepEqual(result, { valid: false, problems: [".thin-factory/config.yml: Invalid input: expected object, received array"] });
   });
 
   it("returns the core defaults for an empty config file", async () => {

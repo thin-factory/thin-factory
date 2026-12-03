@@ -70,7 +70,7 @@ Read each Overlay in `.factory/steps/` that isn't empty, and `.factory/project.m
 - instructions that name something the target no longer has: a status, a label, a config key, a file, a Step behavior
 - instructions that conflict with the target's Kits. The Overlay still wins; say what it now overrides
 
-Show the list numbered, each item with the lines it concerns and the edit you propose. Apply none of them on your own: make exactly the edits the Owner says yes to, and leave the rest. "None" is a fine list. A file the template now has and the Project lacks, such as a new empty Overlay in `templates/project/.factory/steps/`, is a proposal too.
+Show the list numbered, each item with the lines it concerns and the edit you propose. Apply none of them on your own: make exactly the edits the Owner says yes to, and leave the rest. "None" is a fine list. A file the template now has and the Project lacks, such as a new empty Overlay in `templates/project/.thin-factory/steps/`, is a proposal too.
 
 ## 6. Commit and push
 

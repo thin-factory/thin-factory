@@ -53,7 +53,7 @@ Ask, one at a time, only what step 1 didn't settle:
 
 ## 3. Walk the config
 
-Go through every key of `templates/project/.factory/config.yml`, in its order, one at a time. Show the value you will write, and say in one line what the key does. "ok" accepts the value, and "ok to the rest" accepts every remaining one.
+Go through every key of `templates/project/.thin-factory/config.yml`, in its order, one at a time. Show the value you will write, and say in one line what the key does. "ok" accepts the value, and "ok to the rest" accepts every remaining one.
 
 | Key | Value to offer | What it does |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ Read `docs/known-limits.md`. Walk the Owner through each limit that applies to t
 
 ## 5. Write the Project Config
 
-1. Copy `templates/project/.factory/` into the Project: `.factory/config.yml`, `.factory/project.md` and every Overlay in `.factory/steps/`, left empty.
+1. Copy `templates/project/.thin-factory/` into the Project: `.factory/config.yml`, `.factory/project.md` and every Overlay in `.factory/steps/`, left empty.
 2. Fill `.factory/config.yml` with the values from step 3. Leave out `identities` and `routes` when step 3 left them out.
 3. Copy `schema/project-config.schema.json` to `.factory/config.schema.json`. The first line of `.factory/config.yml` points editors at it.
 4. Write the answers from step 2 into the sections of `.factory/project.md`. Never repeat `AGENTS.md` there.

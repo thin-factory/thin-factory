@@ -12,7 +12,7 @@ export class ConfiguredProject {
 
   static async withConfig(configText: string): Promise<string> {
     const projectDirectory = await ConfiguredProject.withoutConfig();
-    await mkdir(path.join(projectDirectory, ".factory"));
+    await mkdir(path.join(projectDirectory, ".thin-factory"));
     await writeFile(path.join(projectDirectory, ProjectConfigLoader.CONFIG_PATH), configText);
     return projectDirectory;
   }
