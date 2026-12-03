@@ -130,27 +130,27 @@ describe("Router.select with the default route table for the Gate", () => {
     assert.deepEqual(router.select({ kind: "main.moved" }).steps, ["gate"]);
   });
 
-  const factoryPullRequestOpened: PullRequestOpenedEvent = {
+  const thinFactoryPullRequestOpened: PullRequestOpenedEvent = {
     kind: "pr.opened",
     pullRequest: { number: 57, branch: "thin-factory/KUD-42", author: "factory-builder" },
     actor: "factory-builder",
   };
 
   it("selects the Gate when a Thin Factory PR opens in a Project without CI", () => {
-    const decision = new Router(RouteTable.default(), { ...NO_ROLES, continuousIntegration: "absent" }).select(factoryPullRequestOpened);
+    const decision = new Router(RouteTable.default(), { ...NO_ROLES, continuousIntegration: "absent" }).select(thinFactoryPullRequestOpened);
 
     assert.deepEqual(decision.steps, ["gate"]);
   });
 
   it("selects no Step when a Thin Factory PR opens in a Project with CI", () => {
-    const decision = new Router(RouteTable.default(), { ...NO_ROLES, continuousIntegration: "present" }).select(factoryPullRequestOpened);
+    const decision = new Router(RouteTable.default(), { ...NO_ROLES, continuousIntegration: "present" }).select(thinFactoryPullRequestOpened);
 
     assert.deepEqual(decision.steps, []);
   });
 
   it("selects no Step when another PR opens in a Project without CI", () => {
     const decision = new Router(RouteTable.default(), { ...NO_ROLES, continuousIntegration: "absent" }).select({
-      ...factoryPullRequestOpened,
+      ...thinFactoryPullRequestOpened,
       pullRequest: { number: 58, branch: "feature/x", author: "mohasarc" },
     });
 
