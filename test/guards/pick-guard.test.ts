@@ -9,12 +9,12 @@ class PickCandidates {
 }
 
 describe("PickGuard.firstEligible", () => {
-  it("picks a Todo Issue that isn't held, blocked or a parent", () => {
+  it("picks a Todo Issue that isn't held, blocked or a parent, claiming it into In Progress", () => {
     const candidate = PickCandidates.todo("KUD-5");
 
     const result = PickGuard.firstEligible([candidate]);
 
-    assert.deepEqual(result, { kind: "picked", candidate, rejections: [] });
+    assert.deepEqual(result, { kind: "picked", candidate, claimStatus: "In Progress", rejections: [] });
   });
 
   it("picks the first eligible Issue in the agent's order", () => {
@@ -23,7 +23,7 @@ describe("PickGuard.firstEligible", () => {
 
     const result = PickGuard.firstEligible([first, second]);
 
-    assert.deepEqual(result, { kind: "picked", candidate: first, rejections: [] });
+    assert.deepEqual(result, { kind: "picked", candidate: first, claimStatus: "In Progress", rejections: [] });
   });
 
   it("idles when the agent picks nothing", () => {
@@ -38,7 +38,7 @@ describe("PickGuard.firstEligible", () => {
 
     const result = PickGuard.firstEligible([inProgress, todo]);
 
-    assert.deepEqual(result, { kind: "picked", candidate: todo, rejections: [{ identifier: "KUD-3", reason: "not in Todo (In Progress)" }] });
+    assert.deepEqual(result, { kind: "picked", candidate: todo, claimStatus: "In Progress", rejections: [{ identifier: "KUD-3", reason: "not in Todo (In Progress)" }] });
   });
 
   it("rejects a Held Issue and picks the next", () => {
@@ -47,7 +47,7 @@ describe("PickGuard.firstEligible", () => {
 
     const result = PickGuard.firstEligible([held, todo]);
 
-    assert.deepEqual(result, { kind: "picked", candidate: todo, rejections: [{ identifier: "KUD-3", reason: "held" }] });
+    assert.deepEqual(result, { kind: "picked", candidate: todo, claimStatus: "In Progress", rejections: [{ identifier: "KUD-3", reason: "held" }] });
   });
 
   it("rejects an Issue with an open Blocker, naming the Blocker", () => {
@@ -63,7 +63,7 @@ describe("PickGuard.firstEligible", () => {
 
     const result = PickGuard.firstEligible([unblocked]);
 
-    assert.deepEqual(result, { kind: "picked", candidate: unblocked, rejections: [] });
+    assert.deepEqual(result, { kind: "picked", candidate: unblocked, claimStatus: "In Progress", rejections: [] });
   });
 
   it("rejects a parent of Sub-Issues", () => {
