@@ -63,7 +63,7 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 
 - Upgrade replaces the whole `thin-factory.yml`. It shows the diff of a hand edit and asks first, but a yes drops the edit.
 - A Project whose config has `routes` keeps its own route table, so it doesn't get the target's route changes. Upgrade names them.
-- Upgrade changes no Linear status or label and no repository rule itself. Doctor, at its end, creates missing statuses and labels and the Thin Factory branch ruleset, and shows the rest.
+- Upgrade changes no Linear status or label and no repository rule itself. Doctor, at its end, creates missing statuses and labels, sets each listed status's color and order from `providers/linear/mapping.md`, creates the Thin Factory branch ruleset, and shows the rest.
 - A run already going when Upgrade pushes finishes on the pinned version. An open Thin Factory PR that the pinned version built is judged by the target's Gate from then on.
 
 ### Credentials (spec §7.7)
