@@ -20,6 +20,8 @@ export class LinearCapsSnapshotReader {
 
   private static readonly IN_REVIEW_STATUS = "In Review";
 
+  private static readonly RUNNING_BUILD_STATUSES: readonly string[] = [PickGuard.IN_PROGRESS_STATUS, PickGuard.FIXING_STATUS];
+
   private static readonly ISSUES_BY_STATUS_QUERY_FILE = "issues-by-status.graphql";
 
   private static readonly BUILDS_STARTED_TODAY_QUERY_FILE = "builds-started-today.graphql";
@@ -75,8 +77,8 @@ export class LinearCapsSnapshotReader {
   }
 
   private static isBuildStartedSince(entry: z.infer<typeof LinearCapsSnapshotReader.HISTORY_ENTRY_SCHEMA>, since: Date): boolean {
-    const isMoveToInProgress = entry.toState?.name === PickGuard.IN_PROGRESS_STATUS;
-    return isMoveToInProgress && new Date(entry.createdAt) >= since;
+    const isClaimMove = LinearCapsSnapshotReader.RUNNING_BUILD_STATUSES.some((status) => entry.toState?.name === status);
+    return isClaimMove && new Date(entry.createdAt) >= since;
   }
 
   private static utcMidnightOf(moment: Date): Date {
