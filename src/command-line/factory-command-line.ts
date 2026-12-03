@@ -285,13 +285,13 @@ export class FactoryCommandLine {
   private static pinnedConfigOf(config: ProjectConfig, command: Command): PinnedProjectConfig {
     const { thinFactoryVersion } = config;
     if (thinFactoryVersion !== undefined) return { ...config, thinFactoryVersion };
-    command.error(`error: factory workflow github needs thin_factory_version in ${ProjectConfigLoader.CONFIG_PATH}`, { code: "thinFactory.unpinnedThinFactoryVersion" });
+    command.error(`error: thin-factory workflow github needs thin_factory_version in ${ProjectConfigLoader.CONFIG_PATH}`, { code: "thinFactory.unpinnedThinFactoryVersion" });
   }
 
   private static githubActionsRun(command: Command): GithubActionsRun {
     const result = GithubActionsEntry.runOf(process.env);
     if (result.found) return result.run;
-    command.error(`error: factory entry github needs ${result.missingVariables.join(", ")}`, { code: "thinFactory.missingGithubVariable" });
+    command.error(`error: thin-factory entry github needs ${result.missingVariables.join(", ")}`, { code: "thinFactory.missingGithubVariable" });
   }
 
   private static async projectConfig(command: Command): Promise<ProjectConfig> {

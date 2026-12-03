@@ -363,7 +363,7 @@ describe("bin/thin-factory entry github", () => {
     });
 
     assert.notEqual(outcome.exitCode, 0);
-    assert.match(outcome.stderr, /GITHUB_OUTPUT/);
+    assert.match(outcome.stderr, /thin-factory entry github needs .*GITHUB_OUTPUT/);
     assert.match(outcome.stderr, /GITHUB_REPOSITORY/);
     assert.match(outcome.stderr, /GH_TOKEN/);
     assert.equal(outcome.stdout, "");
@@ -387,7 +387,7 @@ describe("bin/thin-factory workflow github", () => {
     const outcome = await FactoryExecutable.run(["workflow", "github"], { workingDirectory: projectDirectory, environment: process.env });
 
     assert.notEqual(outcome.exitCode, 0);
-    assert.match(outcome.stderr, /thin_factory_version/);
+    assert.match(outcome.stderr, /thin-factory workflow github needs thin_factory_version in \.thin-factory\/config\.yml/);
     assert.equal(outcome.stdout, "");
   });
 });
