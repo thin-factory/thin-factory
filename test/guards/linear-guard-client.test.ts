@@ -13,7 +13,7 @@ const VIEWER_SCHEMA = z.object({ viewer: z.object({ id: z.string() }) });
 
 class ThinFactoryWithGuardQuery {
   static async create(): Promise<string> {
-    const thinFactoryDirectory = await mkdtemp(path.join(tmpdir(), "factory-core-"));
+    const thinFactoryDirectory = await mkdtemp(path.join(tmpdir(), "thin-factory-core-"));
     const guardQueryDirectory = path.join(thinFactoryDirectory, "providers/linear/guard-queries");
     await mkdir(guardQueryDirectory, { recursive: true });
     await writeFile(path.join(guardQueryDirectory, "viewer.graphql"), VIEWER_QUERY);

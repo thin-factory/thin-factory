@@ -171,7 +171,7 @@ class GithubActionsRun {
   static readonly REPOSITORY_AND_TOKEN = { GITHUB_REPOSITORY: "mohasarc/sandbox", GH_TOKEN: "github-token" };
 
   static async outputFile(): Promise<string> {
-    const outputFile = path.join(await mkdtemp(path.join(tmpdir(), "factory-github-output-")), "output");
+    const outputFile = path.join(await mkdtemp(path.join(tmpdir(), "thin-factory-github-output-")), "output");
     await writeFile(outputFile, "");
     return outputFile;
   }
@@ -395,7 +395,7 @@ describe("bin/thin-factory workflow github", () => {
 describe("bin/thin-factory run", () => {
   it("runs the Triage agent with its Kit for a dispatch event and exits with the agent's exit code", async () => {
     const harnessStub = await HarnessStub.install(FAILING_EXIT_CODE);
-    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));
+    const projectDirectory = await mkdtemp(path.join(tmpdir(), "thin-factory-project-"));
 
     const outcome = await ThinFactoryExecutable.run(["run", "triage"], {
       workingDirectory: projectDirectory,
@@ -455,7 +455,7 @@ describe("bin/thin-factory run", () => {
 
   it("exits with 0 when the agent succeeds", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));
+    const projectDirectory = await mkdtemp(path.join(tmpdir(), "thin-factory-project-"));
 
     const outcome = await ThinFactoryExecutable.run(["run", "triage"], {
       workingDirectory: projectDirectory,
@@ -616,7 +616,7 @@ describe("bin/thin-factory run", () => {
 
   it("shows the agent's output, so a failed run names its cause", async () => {
     const harnessStub = await HarnessStub.installFailing(FAILING_EXIT_CODE, "Invalid API key");
-    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));
+    const projectDirectory = await mkdtemp(path.join(tmpdir(), "thin-factory-project-"));
 
     const outcome = await ThinFactoryExecutable.run(["run", "triage"], {
       workingDirectory: projectDirectory,
@@ -628,7 +628,7 @@ describe("bin/thin-factory run", () => {
   });
 
   it("names a Harness executable missing from PATH in one line", async () => {
-    const emptyDirectory = await mkdtemp(path.join(tmpdir(), "factory-empty-path-"));
+    const emptyDirectory = await mkdtemp(path.join(tmpdir(), "thin-factory-empty-path-"));
     const projectDirectory = await ConfiguredProject.withoutConfig();
 
     const outcome = await ThinFactoryExecutable.run(["run", "triage"], { workingDirectory: projectDirectory, environment: { PATH: emptyDirectory } });

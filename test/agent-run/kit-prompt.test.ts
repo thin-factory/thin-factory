@@ -7,7 +7,7 @@ import { KitPrompt, type KitPromptSources } from "../../src/agent-run/kit-prompt
 
 class KitFixture {
   static async directoryWith(relativeFilePaths: readonly string[]): Promise<string> {
-    const directory = await mkdtemp(path.join(tmpdir(), "factory-kit-prompt-"));
+    const directory = await mkdtemp(path.join(tmpdir(), "thin-factory-kit-prompt-"));
     for (const relativeFilePath of relativeFilePaths) {
       const filePath = path.join(directory, relativeFilePath);
       await mkdir(path.dirname(filePath), { recursive: true });

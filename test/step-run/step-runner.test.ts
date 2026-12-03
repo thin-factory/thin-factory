@@ -29,7 +29,7 @@ class RecordingAgentRunner extends AgentRunner {
 describe("StepRunner.run", () => {
   it("runs the Step's agent with the Kit prompt for its Step, Linear, GitHub and the default Status Lines", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const projectDirectory = await mkdtemp(path.join(tmpdir(), "factory-project-"));
+    const projectDirectory = await mkdtemp(path.join(tmpdir(), "thin-factory-project-"));
     await writeFile(path.join(projectDirectory, "AGENTS.md"), "# Project\n");
     const event = { kind: "dispatch", step: "triage" } as const;
 

@@ -46,7 +46,7 @@ describe("AgentRunner.run outcome", () => {
   });
 
   it("reports a Harness executable missing from PATH by its command", async () => {
-    const emptyDirectory = await mkdtemp(path.join(tmpdir(), "factory-empty-path-"));
+    const emptyDirectory = await mkdtemp(path.join(tmpdir(), "thin-factory-empty-path-"));
 
     const outcome = await new AgentRunner(new ProcessRunner()).run({ ...AgentRequests.triage(await HarnessStub.install(0)), environment: { PATH: emptyDirectory } });
 

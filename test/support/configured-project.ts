@@ -7,7 +7,7 @@ import { ProjectConfigLoader } from "../../src/project-config/project-config-loa
 
 export class ConfiguredProject {
   static withoutConfig(): Promise<string> {
-    return mkdtemp(path.join(tmpdir(), "factory-project-"));
+    return mkdtemp(path.join(tmpdir(), "thin-factory-project-"));
   }
 
   static async withConfig(configText: string): Promise<string> {
