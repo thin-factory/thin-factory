@@ -20,7 +20,7 @@ export type GateRunOutcome = AgentRunOutcome | GateHold;
 export class GateStepRunner {
   private static readonly SHORT_SHA_LENGTH = 7;
 
-  private static readonly FACTORY_BRANCH_PREFIX = "thin-factory/";
+  private static readonly THIN_FACTORY_BRANCH_PREFIX = "thin-factory/";
 
   private static readonly IN_REVIEW_STATUS = "In Review";
 
@@ -54,9 +54,9 @@ export class GateStepRunner {
   }
 
   private static issueIdentifierOf(branch: string): string | undefined {
-    const isFactoryBranch = branch.startsWith(GateStepRunner.FACTORY_BRANCH_PREFIX) && branch.length > GateStepRunner.FACTORY_BRANCH_PREFIX.length;
+    const isFactoryBranch = branch.startsWith(GateStepRunner.THIN_FACTORY_BRANCH_PREFIX) && branch.length > GateStepRunner.THIN_FACTORY_BRANCH_PREFIX.length;
     if (!isFactoryBranch) return undefined;
-    return branch.slice(GateStepRunner.FACTORY_BRANCH_PREFIX.length);
+    return branch.slice(GateStepRunner.THIN_FACTORY_BRANCH_PREFIX.length);
   }
 
   private static pullRequestNumberOf(event: ThinFactoryEvent): number | undefined {
