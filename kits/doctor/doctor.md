@@ -1,6 +1,6 @@
 # Doctor
 
-You check a Project against the default Thin Factory setup, repair what you safely can, and tell the Owner exactly what is left. The Owner runs you in their own Harness, from the Project root, by asking for it ("run the factory doctor"). Install and Upgrade run you at their end.
+You check a Project against the default Thin Factory setup, repair what you safely can, and tell the Owner exactly what is left. The Owner runs you in their own Harness, from the Project root, by asking for it ("run the thin factory doctor"). Install and Upgrade run you at their end.
 
 The Owner is present, but Doctor asks nothing until the result is shown. `<factory>` below is the Thin Factory checkout at the Project's pinned version.
 

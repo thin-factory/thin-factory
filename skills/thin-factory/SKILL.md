@@ -1,6 +1,6 @@
 ---
 name: thin-factory
-description: The Thin Factory in this Project. Use when the Owner asks to install the factory, run the factory doctor, upgrade the factory, or run a Thin Factory Step (Triage, Build, Gate, Owner Decision) by hand.
+description: The Thin Factory in this Project. Use when the Owner asks to install the thin factory, run the thin factory doctor, upgrade the thin factory, or run a Thin Factory Step (Triage, Build, Gate, Owner Decision) by hand.
 ---
 
 # Thin Factory
@@ -28,9 +28,9 @@ Run them here, with the Owner, from the Project root. Read the Step's Kit in ful
 
 | The Owner asks | Step | Kit, in `<factory>` unless it says otherwise |
 | --- | --- | --- |
-| "install the factory" | Install | `kits/install/install.md` |
-| "run the factory doctor" | Doctor | `kits/doctor/doctor.md` |
-| "upgrade the factory", optionally naming a version | Upgrade | `kits/upgrade/upgrade.md`, read from `<target>` |
+| "install the thin factory" | Install | `kits/install/install.md` |
+| "run the thin factory doctor" | Doctor | `kits/doctor/doctor.md` |
+| "upgrade the thin factory", optionally naming a version | Upgrade | `kits/upgrade/upgrade.md`, read from `<target>` |
 
 ## Main Loop Steps by hand
 

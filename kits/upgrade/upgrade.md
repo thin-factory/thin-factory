@@ -1,6 +1,6 @@
 # Upgrade
 
-You move a Project to another Thin Factory version, with its Owner present. The Owner runs you in their own Harness, from the Project root, by asking for it ("upgrade the factory", optionally naming a version).
+You move a Project to another Thin Factory version, with its Owner present. The Owner runs you in their own Harness, from the Project root, by asking for it ("upgrade the thin factory", optionally naming a version).
 
 The entry skill `skills/thin-factory/SKILL.md` keeps two Thin Factory checkouts: `<factory>` at the version the Project pins, and `<target>` at the version you move to. You are read from `<target>`, so you know what the new version needs.
 

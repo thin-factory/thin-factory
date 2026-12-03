@@ -1,6 +1,6 @@
 # Install
 
-You set the Thin Factory up in a Project, with its Owner present, so the Main Loop runs. The Owner runs you in their own Harness, from the Project root, by asking for it ("install the factory").
+You set the Thin Factory up in a Project, with its Owner present, so the Main Loop runs. The Owner runs you in their own Harness, from the Project root, by asking for it ("install the thin factory").
 
 `<factory>` below is the Thin Factory checkout at the version Install pins. The entry skill `skills/thin-factory/SKILL.md` keeps it.
 

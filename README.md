@@ -44,7 +44,7 @@ Read `docs/known-limits.md` first. Install walks the Owner through the limits th
 
 ## Use
 
-In the Project, ask the agent to "run the factory doctor" to check the setup and repair what it can. Ask it to "upgrade the factory", optionally naming a version, to move the Project to the latest release or that version: it shows what changed, regenerates the Thin Factory workflow, proposes changes to the Overlays and `.thin-factory/project.md`, and ends with Doctor. The Main Loop runs on its own from the Thin Factory workflow. The skill also runs one Step by hand.
+In the Project, ask the agent to "run the thin factory doctor" to check the setup and repair what it can. Ask it to "upgrade the thin factory", optionally naming a version, to move the Project to the latest release or that version: it shows what changed, regenerates the Thin Factory workflow, proposes changes to the Overlays and `.thin-factory/project.md`, and ends with Doctor. The Main Loop runs on its own from the Thin Factory workflow. The skill also runs one Step by hand.
 
 ## Develop
 
