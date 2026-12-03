@@ -29,5 +29,5 @@ pnpm install --frozen-lockfile && pnpm typecheck && pnpm lint && pnpm test
 
 - Rules live in `.agents/rules/` and skills in `.agents/skills/`.
 - Project-specific skills end in `+` (e.g. `.agents/skills/deploy+/`) and are committed. The others are copied from mo-skills and gitignored.
-- Work lands as reviewed PRs on GitHub (`mohasarc/factory`, private), integrating into `main`.
+- Work lands as reviewed PRs on GitHub (`mohasarc/thin-factory`, private), integrating into `main`.
 - Keep this file short. Add a fact here only when an agent would otherwise get it wrong.

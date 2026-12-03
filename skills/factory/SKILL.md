@@ -5,22 +5,22 @@ description: The Thin Factory in this Project. Use when the Owner asks to instal
 
 # Thin Factory
 
-The Thin Factory (`mohasarc/factory`) runs this Project's Main Loop from GitHub Actions: Triage, Build, Gate and the Owner Decision. This skill is how the Owner's own agent reaches it. It keeps a Thin Factory checkout, runs the Owner-run Steps with the Owner, and runs a Main Loop Step by hand.
+The Thin Factory (`mohasarc/thin-factory`) runs this Project's Main Loop from GitHub Actions: Triage, Build, Gate and the Owner Decision. This skill is how the Owner's own agent reaches it. It keeps a Thin Factory checkout, runs the Owner-run Steps with the Owner, and runs a Main Loop Step by hand.
 
 ## The Thin Factory checkout
 
-`<factory>` is a checkout of `mohasarc/factory` at the version the Project pins. Every Kit and command below is in it.
+`<factory>` is a checkout of `mohasarc/thin-factory` at the version the Project pins. Every Kit and command below is in it.
 
-1. **The version** is `thin_factory_version` in `.thin-factory/config.yml`. Before Install, when the Project has no `.thin-factory/`, it is the tag of the latest release, `gh release view --repo mohasarc/factory --json tagName --jq .tagName`, or the full SHA of the default branch's head when there is no release, `gh api repos/mohasarc/factory/commits/HEAD --jq .sha`. Install pins that version.
+1. **The version** is `thin_factory_version` in `.thin-factory/config.yml`. Before Install, when the Project has no `.thin-factory/`, it is the tag of the latest release, `gh release view --repo mohasarc/thin-factory --json tagName --jq .tagName`, or the full SHA of the default branch's head when there is no release, `gh api repos/mohasarc/thin-factory/commits/HEAD --jq .sha`. Install pins that version.
 2. **It needs** Node 24 or later and pnpm. Check both first. When one is missing, name it and stop.
 3. **The checkout** lives in the user cache folder, at `${XDG_CACHE_HOME:-$HOME/.cache}/factory/<version>`.
-   - When it is missing, clone it with your own `gh` login, which must be able to read `mohasarc/factory`: run `gh repo clone mohasarc/factory <factory> -- --quiet`, then `git -C <factory> checkout --quiet --detach <version>`.
+   - When it is missing, clone it with your own `gh` login, which must be able to read `mohasarc/thin-factory`: run `gh repo clone mohasarc/thin-factory <factory> -- --quiet`, then `git -C <factory> checkout --quiet --detach <version>`.
    - When it exists, `git -C <factory> rev-parse HEAD` must equal `git -C <factory> rev-parse "<version>^{commit}"`. Otherwise delete it and clone it again.
    - Then, every time, run `pnpm install --prod --frozen-lockfile` inside `<factory>`. It finishes at once when nothing is missing, and repairs an install that stopped halfway.
 
 Upgrade needs a second checkout, `<target>`, of the version it moves to: the version the Owner names, or else the latest release's tag, or the default branch head's full SHA while there is no release, found as in 1. Make it exactly as in 2 and 3, at `${XDG_CACHE_HOME:-$HOME/.cache}/factory/<target version>`. When `<target>` has no `kits/upgrade/upgrade.md`, the target is older than Upgrade itself, and Upgrade can't move the Project to it: say so, read nothing else from `<target>`, and stop. Change nothing in the Project.
 
-Never change a file in `<factory>` or `<target>`. A change to the Thin Factory is a PR to `mohasarc/factory`.
+Never change a file in `<factory>` or `<target>`. A change to the Thin Factory is a PR to `mohasarc/thin-factory`.
 
 ## Owner-run Steps
 

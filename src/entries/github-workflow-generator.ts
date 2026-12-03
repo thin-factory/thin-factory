@@ -13,7 +13,7 @@ interface HarnessSetup {
 }
 
 export class GithubWorkflowGenerator {
-  private static readonly FACTORY_REPOSITORY = "mohasarc/factory";
+  private static readonly FACTORY_REPOSITORY = "mohasarc/thin-factory";
 
   private static readonly WORKFLOW_NAME = "Thin Factory";
 
