@@ -41,7 +41,7 @@ const ONE_FAILED_GATE_ROUND = {
   "/repos/mohasarc/sandbox/pulls/57": { head: { sha: PULL_REQUEST_HEAD_SHA, ref: "thin-factory/KUD-42" } },
   [`/repos/mohasarc/sandbox/commits/${PULL_REQUEST_HEAD_SHA}/statuses?per_page=100`]: [],
   "/repos/mohasarc/sandbox/pulls/57/commits?per_page=100&page=1": [{ sha: "1111111111111111111111111111111111111111" }],
-  "/repos/mohasarc/sandbox/commits/1111111111111111111111111111111111111111/statuses?per_page=100": [{ context: "factory/gate", state: "failure" }],
+  "/repos/mohasarc/sandbox/commits/1111111111111111111111111111111111111111/statuses?per_page=100": [{ context: "thin-factory/gate", state: "failure" }],
 };
 
 const NO_ISSUES = { data: { issues: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } };
@@ -274,7 +274,7 @@ describe("bin/factory entry github", () => {
       [`/repos/mohasarc/sandbox/actions/runs?head_sha=${PULL_REQUEST_HEAD_SHA}&per_page=100&page=1`]: {
         workflow_runs: [{ id: 1, name: "CI", status: "completed", conclusion: "success", created_at: "2026-12-02T09:00:00Z", updated_at: "2026-12-02T09:05:00Z" }],
       },
-      [`/repos/mohasarc/sandbox/commits/${PULL_REQUEST_HEAD_SHA}/statuses?per_page=100`]: [{ context: "factory/gate", state: "success", created_at: "2026-12-02T09:06:00Z" }],
+      [`/repos/mohasarc/sandbox/commits/${PULL_REQUEST_HEAD_SHA}/statuses?per_page=100`]: [{ context: "thin-factory/gate", state: "success", created_at: "2026-12-02T09:06:00Z" }],
     };
 
     const outcome = await FactoryExecutable.run(["entry", "github", "--run", "gate"], {

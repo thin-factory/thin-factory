@@ -66,7 +66,7 @@ When you can't reach the Tracker at all, stop and exit with a non-zero exit code
 
 - Open a second PR for the Issue, or push to any branch but `thin-factory/<identifier>`.
 - Rebase or force-push a pushed Thin Factory branch.
-- Merge, approve, or set `factory/gate`.
+- Merge, approve, or set `thin-factory/gate`.
 - Commit the Decision Brief file, or any secret or `.env` file.
 - Change another Issue, or move this one anywhere but In Review or Backlog.
 - Ask the Owner anything. Record each choice you made where the Issue was silent in the Decision Brief's "Decisions made without you".

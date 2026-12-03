@@ -43,12 +43,12 @@ class GateRoundReaders {
 }
 
 describe("GithubGateRoundReader.countFailedRounds", () => {
-  it("counts the PR's commits whose factory/gate status is failure, reading GitHub with the token", async () => {
+  it("counts the PR's commits whose thin-factory/gate status is failure, reading GitHub with the token", async () => {
     const githubApi = GithubApiStub.answering(
       await GateRoundAnswers.withStatuses([
-        [{ context: "factory/gate", state: "failure" }],
-        [{ context: "factory/gate", state: "success" }],
-        [{ context: "factory/gate", state: "failure" }],
+        [{ context: "thin-factory/gate", state: "failure" }],
+        [{ context: "thin-factory/gate", state: "success" }],
+        [{ context: "thin-factory/gate", state: "failure" }],
       ]),
     );
 
@@ -62,8 +62,8 @@ describe("GithubGateRoundReader.countFailedRounds", () => {
   it("doesn't count a conflict's error, a pending Gate or a failure of another context", async () => {
     const githubApi = GithubApiStub.answering(
       await GateRoundAnswers.withStatuses([
-        [{ context: "factory/gate", state: "error" }],
-        [{ context: "factory/gate", state: "pending" }],
+        [{ context: "thin-factory/gate", state: "error" }],
+        [{ context: "thin-factory/gate", state: "pending" }],
         [{ context: "ci/build", state: "failure" }],
       ]),
     );
@@ -71,14 +71,14 @@ describe("GithubGateRoundReader.countFailedRounds", () => {
     assert.equal(await GateRoundReaders.of(githubApi).countFailedRounds(57), 0);
   });
 
-  it("still counts a commit whose factory/gate failed after a later status replaced the failure", async () => {
+  it("still counts a commit whose thin-factory/gate failed after a later status replaced the failure", async () => {
     const githubApi = GithubApiStub.answering(
       await GateRoundAnswers.withStatuses([
         [
-          { context: "factory/gate", state: "success" },
-          { context: "factory/gate", state: "failure" },
+          { context: "thin-factory/gate", state: "success" },
+          { context: "thin-factory/gate", state: "failure" },
         ],
-        [{ context: "factory/gate", state: "error" }],
+        [{ context: "thin-factory/gate", state: "error" }],
         [],
       ]),
     );
@@ -93,8 +93,8 @@ describe("GithubGateRoundReader.countFailedRounds", () => {
       [COMMITS_PATH]: fullPage,
       "/repos/mohasarc/sandbox/pulls/57/commits?per_page=100&page=2": [{ sha: "last-page-0" }],
       ...Object.fromEntries(fullPage.map((commit) => [GateRoundAnswers.statusPathOf(commit.sha), GateRoundAnswers.statusList([])])),
-      [failedOnFullPage]: GateRoundAnswers.statusList([{ context: "factory/gate", state: "failure" }]),
-      [GateRoundAnswers.statusPathOf("last-page-0")]: GateRoundAnswers.statusList([{ context: "factory/gate", state: "failure" }]),
+      [failedOnFullPage]: GateRoundAnswers.statusList([{ context: "thin-factory/gate", state: "failure" }]),
+      [GateRoundAnswers.statusPathOf("last-page-0")]: GateRoundAnswers.statusList([{ context: "thin-factory/gate", state: "failure" }]),
     });
 
     assert.equal(await GateRoundReaders.of(githubApi).countFailedRounds(57), 2);

@@ -18,7 +18,7 @@ interface WorkflowRun {
 }
 
 export class GithubPullRequestHeadReader {
-  private static readonly GATE_STATUS_CONTEXT = "factory/gate";
+  private static readonly GATE_STATUS_CONTEXT = "thin-factory/gate";
 
   private static readonly GATE_RESULT_STATES: readonly string[] = ["success", "failure"];
 

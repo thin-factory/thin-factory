@@ -2,7 +2,7 @@
 
 The Thin Factory counts a PR's Gate rounds in code, before the Gate agent runs. The Gate agent never counts them itself: its prompt gives the round.
 
-A failed Gate round is a commit of the PR that ever had a `factory/gate` status of `failure`. Each commit counts once, however often the Gate ran on it, and a later `success` or `error` on it doesn't take the round back. A conflict sets `error`, which never counts, and a pass sets `success`.
+A failed Gate round is a commit of the PR that ever had a `thin-factory/gate` status of `failure`. Each commit counts once, however often the Gate ran on it, and a later `success` or `error` on it doesn't take the round back. A conflict sets `error`, which never counts, and a pass sets `success`.
 
 The Thin Factory reads it with the Reviewer's token through the GitHub REST API:
 
@@ -27,4 +27,4 @@ A listed workflow that never runs on a Thin Factory PR (for example one filtered
 
 ## Already judged
 
-Each CI workflow, a CI re-run and queued Gate runs can all bring the same head back. The Thin Factory skips the Gate when the head already has a `factory/gate` `success` or `failure` created at or after the time every listed workflow's runs on it last finished (`updated_at`), or any such status when no workflows are listed. An Owner's `dispatch` for the PR judges it again. It reads `GET /repos/{repository}/commits/{sha}/statuses?per_page=100` for the head.
+Each CI workflow, a CI re-run and queued Gate runs can all bring the same head back. The Thin Factory skips the Gate when the head already has a `thin-factory/gate` `success` or `failure` created at or after the time every listed workflow's runs on it last finished (`updated_at`), or any such status when no workflows are listed. An Owner's `dispatch` for the PR judges it again. It reads `GET /repos/{repository}/commits/{sha}/statuses?per_page=100` for the head.
