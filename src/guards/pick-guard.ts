@@ -42,7 +42,7 @@ export class PickGuard {
     for (const candidate of candidates) {
       const claimStatus = PickGuard.CLAIM_STATUS_BY_PICK_STATUS.get(candidate.statusName);
       if (claimStatus === undefined) {
-        rejections.push({ identifier: candidate.identifier, reason: `not in Todo (${candidate.statusName})` });
+        rejections.push({ identifier: candidate.identifier, reason: `not in ${PickGuard.pickStatusesInWords()} (${candidate.statusName})` });
         continue;
       }
       const reason = PickGuard.rejectionReasonOf(candidate);
@@ -50,6 +50,10 @@ export class PickGuard {
       rejections.push({ identifier: candidate.identifier, reason });
     }
     return { kind: "idle", rejections };
+  }
+
+  private static pickStatusesInWords(): string {
+    return [...PickGuard.CLAIM_STATUS_BY_PICK_STATUS.keys()].join(" or ");
   }
 
   private static rejectionReasonOf(candidate: PickCandidate): string | undefined {
