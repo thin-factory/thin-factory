@@ -50,7 +50,7 @@ export class KitPrompt {
         KitPrompt.markdownFilesIn(path.join(sources.factoryDirectory, kitDirectory)),
       ),
     );
-    const projectFiles = ["AGENTS.md", ".factory/project.md", `.factory/steps/${step}.md`].map((projectFile) =>
+    const projectFiles = ["AGENTS.md", ".thin-factory/project.md", `.thin-factory/steps/${step}.md`].map((projectFile) =>
       path.join(sources.projectDirectory, projectFile),
     );
     const existingProjectFiles = await KitPrompt.existingFiles(projectFiles);

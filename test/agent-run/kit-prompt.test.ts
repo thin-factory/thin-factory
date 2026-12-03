@@ -110,9 +110,9 @@ describe("KitPrompt.compose Kit files", () => {
     ]);
     const projectDirectory = await KitFixture.directoryWith([
       "AGENTS.md",
-      ".factory/project.md",
-      ".factory/steps/triage.md",
-      ".factory/steps/build.md",
+      ".thin-factory/project.md",
+      ".thin-factory/steps/triage.md",
+      ".thin-factory/steps/build.md",
     ]);
 
     const prompt = await KitPrompt.compose("triage", { factoryDirectory, projectDirectory, trackerProvider: "linear", codeHostProvider: "github" }, SCHEDULE_FACTS);
@@ -126,8 +126,8 @@ describe("KitPrompt.compose Kit files", () => {
       path.join(factoryDirectory, "providers/github/mapping.md"),
       path.join(factoryDirectory, "providers/github/usage.md"),
       path.join(projectDirectory, "AGENTS.md"),
-      path.join(projectDirectory, ".factory/project.md"),
-      path.join(projectDirectory, ".factory/steps/triage.md"),
+      path.join(projectDirectory, ".thin-factory/project.md"),
+      path.join(projectDirectory, ".thin-factory/steps/triage.md"),
     ]);
   });
 });
