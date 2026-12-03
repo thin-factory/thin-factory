@@ -32,7 +32,7 @@ These are the only Issues you change in the pick call.
 
 List the candidates, best first:
 
-1. **Fixes of open PRs.** An Issue in Ready whose `thin-factory/<id>` PR is still open needs a fix Build: the Gate failed it, or the Owner asked for changes. These come first, oldest Ready first.
+1. **Fixes of open PRs.** An Issue in Todo whose `thin-factory/<id>` PR is still open needs a fix Build: the Gate failed it, or the Owner asked for changes. These come first, oldest Todo first.
 2. **Ready Issues** by priority, then by order (`providers/linear/mapping.md`). Urgent before High before Medium before Low; no priority comes last.
 
 Leave out what the Thin Factory would reject anyway, so the list stays short:
@@ -41,7 +41,7 @@ Leave out what the Thin Factory would reject anyway, so the list stays short:
 - Issues with an open Blocker: one not Done or Canceled.
 - Parents of Sub-Issues. Their Sub-Issues are built instead.
 
-When your prompt's Thin Factory Event is a `dispatch` with an `issue`, the Owner asked for that Issue. Put it first when it is in Ready. When it isn't Ready, rank as usual and don't change it.
+When your prompt's Thin Factory Event is a `dispatch` with an `issue`, the Owner asked for that Issue. Put it first when it is in Todo. When it isn't in Todo, rank as usual and don't change it.
 
 ## 3. Write the pick file
 

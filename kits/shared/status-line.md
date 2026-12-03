@@ -11,7 +11,7 @@ Examples:
 ```text
 Thin Factory · Build started · run 1234
 Thin Factory · Gate passed · run 1240
-Thin Factory · Triage: moved to Ready · run 1201
+Thin Factory · Triage: moved to Todo · run 1201
 ```
 
 A Status Line never carries anything the Owner or a later run needs. That belongs in a Report (`kits/shared/reports.md`).

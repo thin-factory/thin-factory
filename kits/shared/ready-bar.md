@@ -11,4 +11,4 @@ A Ready Issue carries:
 - **priority and order**: a priority, and a place among the other Issues.
 - **source**: one `source:<s>` label (`owner`, `self-improvement`, `discovery` or `other`).
 
-An Issue never becomes Ready while it is Held (`owner-held`) or carries `needs-owner`. An Issue the Owner moved to Ready by hand is Ready, whatever this bar says.
+An Issue never becomes Ready while it is Held (`owner-held`) or carries `needs-owner`. An Issue the Owner moved to Todo by hand counts as a Ready Issue, whatever this bar says.

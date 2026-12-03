@@ -1,6 +1,6 @@
 # Build: build
 
-You turn one claimed Issue into one PR. Your prompt says `Build call: build` and names the `claimed Issue`. The Thin Factory has checked that it is Ready, not Held, has no open Blocker and no Sub-Issues, and has moved it to Building. Nobody answers questions during the run.
+You turn one claimed Issue into one PR. Your prompt says `Build call: build` and names the `claimed Issue`. The Thin Factory has checked that it is in Todo, not Held, has no open Blocker and no Sub-Issues, and has moved it to Building. Nobody answers questions during the run.
 
 Every run ends with the Issue In Review with its PR opened or its fix pushed, or back in Backlog with a Report. An Issue you leave in Building, or In Review without that PR or push, is returned by the next Build as an Orphaned Build (`kits/build/pick.md`).
 
@@ -18,7 +18,7 @@ Then write one Status Line, `Thin Factory · Build started` (`kits/shared/status
 | --- | --- | --- |
 | none | **fresh** | a new branch from the latest default branch |
 | open | **fix**: the Gate failed it, or the Owner asked for changes | the existing branch, checked out from GitHub |
-| none open, one or more closed without merging | **reimplement**: the Owner asked for a redo, or moved the Issue back to Ready after the Gate gave up or after a reject. Address every Owner note on the Issue | a new branch from the latest default branch, never the old PR's commits |
+| none open, one or more closed without merging | **reimplement**: the Owner asked for a redo, or moved the Issue back to Todo after the Gate gave up or after a reject. Address every Owner note on the Issue | a new branch from the latest default branch, never the old PR's commits |
 
 For a fresh or reimplement Build, when `thin-factory/<identifier>` still exists on GitHub and no open PR uses it, delete it first with `git push origin --delete thin-factory/<identifier>`. Never force-push over it.
 
