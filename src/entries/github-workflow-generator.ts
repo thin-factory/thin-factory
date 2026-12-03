@@ -15,7 +15,7 @@ interface HarnessSetup {
 export class GithubWorkflowGenerator {
   private static readonly FACTORY_REPOSITORY = "mohasarc/factory";
 
-  private static readonly WORKFLOW_NAME = "Factory";
+  private static readonly WORKFLOW_NAME = "Thin Factory";
 
   private static readonly HARNESS_SETUPS: Readonly<Record<HarnessName, HarnessSetup>> = {
     "claude-code": { pinnedPackage: "@anthropic-ai/claude-code@2.1.329", credentialVariable: "CLAUDE_CODE_OAUTH_TOKEN" },
@@ -149,7 +149,7 @@ export class GithubWorkflowGenerator {
         },
       },
       {
-        name: "Check out the Factory at the pinned version (actions/checkout v4.4.0)",
+        name: "Check out the Thin Factory at the pinned version (actions/checkout v4.4.0)",
         uses: GithubWorkflowGenerator.CHECKOUT_ACTION,
         with: {
           repository: GithubWorkflowGenerator.FACTORY_REPOSITORY,
@@ -170,7 +170,7 @@ export class GithubWorkflowGenerator {
         with: { "node-version": GithubWorkflowGenerator.NODE_VERSION },
       },
       {
-        name: "Install the Factory",
+        name: "Install the Thin Factory",
         run: "pnpm install --prod --frozen-lockfile",
         "working-directory": GithubWorkflowGenerator.FACTORY_DIRECTORY,
       },
