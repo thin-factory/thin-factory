@@ -22,7 +22,7 @@ export type PickResult =
   | { readonly kind: "idle"; readonly rejections: readonly PickRejection[] };
 
 export class PickGuard {
-  static readonly READY_STATUS = "Ready";
+  static readonly TODO_STATUS = "Todo";
 
   static readonly HELD_LABEL = "owner-held";
 
@@ -37,7 +37,7 @@ export class PickGuard {
   }
 
   private static rejectionReasonOf(candidate: PickCandidate): string | undefined {
-    if (candidate.statusName !== PickGuard.READY_STATUS) return `not ready (${candidate.statusName})`;
+    if (candidate.statusName !== PickGuard.TODO_STATUS) return `not in Todo (${candidate.statusName})`;
     if (candidate.labelNames.includes(PickGuard.HELD_LABEL)) return "held";
     const openBlockers = candidate.blockers.filter((blocker) => !blocker.finished);
     if (openBlockers.length > 0) return `blocked by ${openBlockers.map((blocker) => blocker.identifier).join(", ")}`;
