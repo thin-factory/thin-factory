@@ -5,7 +5,7 @@ A Build runs as two calls. Your prompt says which one this is:
 - `Build call: pick`: follow this file. You choose which Issue to build next. You build nothing.
 - `Build call: build`: follow `kits/build/build.md`. The Thin Factory has claimed the Issue your prompt names, and you build it.
 
-In the pick call you return orphaned Builds, then write a ranked list of Issues to build. The Thin Factory checks your list and claims the first Issue that may be built. You never move an Issue to Building yourself.
+In the pick call you return orphaned Builds, then write a ranked list of Issues to build. The Thin Factory checks your list and claims the first Issue that may be built. You never move an Issue to In Progress yourself.
 
 ## 1. Return orphaned Builds
 
@@ -13,7 +13,7 @@ Builds run one at a time, and the Thin Factory claims this run's Issue only afte
 
 A Build moves its Issue to In Review just before it pushes or opens the PR (`kits/build/build.md`). An Issue is an orphaned Build when it is:
 
-1. **In Building.** Every Issue in Building now is one.
+1. **In Progress.** Every Issue In Progress now is one.
 2. **In Review with no PR to judge.** It has no open `thin-factory/<id>` PR, and none of its `thin-factory/<id>` PRs was closed or merged after the Issue last entered In Review. A fresh or reimplement Build moved it and ended before opening its PR.
 3. **In Review on a head pushed before it entered.** Its open `thin-factory/<id>` PR's head was pushed before the Issue last entered In Review. Only a Build moves an Issue into In Review, and it pushes after the move, so an entry newer than the head means a fix Build moved the Issue back and ended before pushing. This holds whether or not the Gate judged that head.
 
