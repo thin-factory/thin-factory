@@ -36,7 +36,7 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 - Builds run one at a time: the caps and the Orphaned Build rules assume it. GitHub Actions runs one Build at a time; a local `thin-factory run build` alongside a scheduled one breaks that.
 - Builds per day are the Issues' moves to Building since 00:00 UTC in Linear history. Any move counts, the Owner's too, and only the first 50 history entries of an Issue are read.
 - The caps count Issues by the state names `Building` and `In Review`. A state named otherwise counts 0, and its cap passes.
-- A claim that fails after the pick guard passed leaves the Issue Ready. A Build that crashes leaves it in Building, and the next pick call returns it as an Orphaned Build.
+- A claim that fails after the pick guard passed leaves the Issue in Todo. A Build that crashes leaves it in Building, and the next pick call returns it as an Orphaned Build.
 - An open PR whose head has no Thin Factory run (a `[skip ci]` commit, say) has no push time, so its Issue stays In Review until the default branch moves or the Owner moves it.
 - The push-time rule needs the clocks of Linear and GitHub to differ by less than the gap between a Build's In Review move and its push.
 - The Builder token can't push a change to `.github/workflows/`. An Issue that needs one stays with the Owner.

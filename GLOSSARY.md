@@ -61,7 +61,7 @@ An **Issue** an **Owner** has marked as not for the **Thin Factory** to build. *
 _Avoid_: Manual issue, assigned issue
 
 **Ready Issue**:
-An **Issue** that meets the Ready bar: specified and prioritised enough to build without asking anyone.
+An **Issue** that meets the Ready bar: specified and prioritised enough to build without asking anyone. **Triage** moves it to Todo.
 _Avoid_: Triaged issue, groomed issue
 
 **Triage**:
@@ -159,7 +159,7 @@ A PR an **Owner** writes outside the **Main Loop**. It may link an **Issue** but
 _Avoid_: Manual PR, human PR
 
 **Reimplement**:
-An **Owner Decision** that discards the PR and returns the **Issue** to **Ready** with the Owner's note attached.
+An **Owner Decision** that discards the PR and returns the **Issue** to Todo with the Owner's note attached.
 _Avoid_: Retry, redo
 
 **Reject**:
