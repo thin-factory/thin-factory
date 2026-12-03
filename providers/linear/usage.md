@@ -19,7 +19,7 @@ A connected Linear MCP server may be used instead, when the Harness has one. The
 
 - **The Thin Factory's own user**: `viewer { id name }`.
 - **Every team the key sees**: `teams { nodes { key name } }`.
-- **The team, its states and labels**: `teams(filter: { key: { eq: "KUD" } }) { nodes { id states { nodes { id name type } } labels { nodes { id name } } } }`. Workspace labels come from `issueLabels(filter: { team: { null: true } })`. Add `gitAutomationStates { nodes { event state { name } } }` for the team's pull request automations.
+- **The team, its states and labels**: `teams(filter: { key: { eq: "KUD" } }) { nodes { id states { nodes { id name type color position } } labels { nodes { id name } } } }`. Workspace labels come from `issueLabels(filter: { team: { null: true } })`. Add `gitAutomationStates { nodes { event state { name } } }` for the team's pull request automations.
 - **Issues in a status**: `issues(filter: { team: { key: { eq: "KUD" } }, state: { name: { in: ["Backlog", "Todo"] } } }, first: 100, after: <cursor>)`. Ask for `id identifier title description priority sortOrder createdAt creator { id } state { name type } labels { nodes { id name } } parent { identifier } children { nodes { identifier state { type } } } inverseRelations { nodes { type issue { identifier state { type } } } }`, and follow `pageInfo { hasNextPage endCursor }` until the last page.
 - **Who changed a field**: `issue(id: "KUD-42") { history(first: 100) { nodes { createdAt actor { id } fromTitle toTitle updatedDescription fromPriority toPriority addedLabelIds removedLabelIds fromState { name } toState { name } } } }`. Compare each `actor` with the `viewer`.
 - **Comments**: `issue(id: "KUD-42") { comments { nodes { body user { id } createdAt } } }`.
@@ -31,7 +31,8 @@ A connected Linear MCP server may be used instead, when the Harness has one. The
 - **Create an Issue**: `issueCreate(input: { teamId, title, description, stateId, priority, labelIds })`.
 - **Create a Sub-Issue**: `issueCreate(input: { teamId, title, description, parentId, stateId, priority })`.
 - **Add a Blocker**: `issueRelationCreate(input: { issueId: "<Blocker id>", relatedIssueId: "<blocked id>", type: blocks })`.
-- **Create a status**: `workflowStateCreate(input: { teamId, name, type, color })`. `type` is the state type `providers/linear/mapping.md` lists, and `color` a hex color such as `"#95a2b3"`.
+- **Create a status**: `workflowStateCreate(input: { teamId, name, type, color, position })`. `type`, `color` and the order come from `providers/linear/mapping.md`. Set `position` halfway between the positions of its nearest neighbours in that order that the team has, as with `sortOrder`. With a neighbour on one side only, set it past that neighbour. Never set small numbers like 1, 2, 3.
+- **Change a status's color or order**: `workflowStateUpdate(id: "<state id>", input: { color, position })`. Linear can't change a state's `type`.
 - **Create a label**: `issueLabelCreate(input: { teamId, name })`.
 - **Post a Report or Status Line**: `commentCreate(input: { issueId: "<id>", body: "<markdown>" })`.
 

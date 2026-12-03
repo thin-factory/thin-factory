@@ -82,7 +82,7 @@ Every test runs against recorded answers. None of these has run against the real
 - A candidate's `inverseRelations` of type `blocks` as the Issues that block it, and its `children` as its Sub-Issues.
 - `history(first: 50)`: its order, and each entry's `createdAt`, `actor` and `toState`.
 - A team's `gitAutomationStates`.
-- `workflowStateCreate` needing a `color`, `issueLabelCreate`, and `issueCreate` with `labelIds`.
+- `workflowStateCreate` needing a `color` and taking a `position`, `workflowStateUpdate` with `color` and `position`, a state's `color` and `position` on read, `issueLabelCreate`, and `issueCreate` with `labelIds`.
 
 ### GitHub
 
