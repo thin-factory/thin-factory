@@ -75,7 +75,7 @@ class RecordingIssueClaim extends LinearIssueClaim {
     this.harnessStub = harnessStub;
   }
 
-  override async moveToBuilding(issueId: string): Promise<void> {
+  override async moveToInProgress(issueId: string): Promise<void> {
     const buildInput = await this.harnessStub.recordedBuildInput();
     this.claims.push({ issueId, afterBuildCall: buildInput !== undefined });
   }
@@ -86,8 +86,8 @@ class FailingIssueClaim extends LinearIssueClaim {
     super(UNREACHABLE_LINEAR_CLIENT, "KUD");
   }
 
-  override moveToBuilding(issueId: string): Promise<void> {
-    return Promise.reject(new Error(`Linear did not move Issue ${issueId} to Building`));
+  override moveToInProgress(issueId: string): Promise<void> {
+    return Promise.reject(new Error(`Linear did not move Issue ${issueId} to In Progress`));
   }
 }
 
@@ -180,7 +180,7 @@ describe("BuildStepRunner.run", () => {
     assert.equal(await harnessStub.recordedBuildInput(), undefined);
   });
 
-  it("idles after the pick call at max_building, counting Building once the agent returned orphans, without claiming or building", async () => {
+  it("idles after the pick call at max_building, counting In Progress once the agent returned orphans, without claiming or building", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"] });
     const pickSnapshotReader = new StubPickSnapshotReader([PickCandidates.todo("KUD-5")]);
     const issueClaim = new RecordingIssueClaim(harnessStub);
@@ -200,7 +200,7 @@ describe("BuildStepRunner.run", () => {
 
     const run = BuildRun.runnerOf(pickSnapshotReader, new FailingIssueClaim()).run(await BuildRun.context(harnessStub));
 
-    await assert.rejects(run, /did not move Issue id-KUD-5 to Building/);
+    await assert.rejects(run, /did not move Issue id-KUD-5 to In Progress/);
     assert.equal(await harnessStub.recordedBuildInput(), undefined);
   });
 
