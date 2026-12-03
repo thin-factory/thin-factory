@@ -93,7 +93,7 @@ export class GithubWorkflowGenerator {
       "timeout-minutes": GithubWorkflowGenerator.ROUTE_JOB_TIMEOUT_MINUTES,
       outputs: { steps: "${{ steps.route.outputs.steps }}" },
       steps: [
-        ...GithubWorkflowGenerator.factorySetupStepsOf(config),
+        ...GithubWorkflowGenerator.thinFactorySetupStepsOf(config),
         {
           name: "Route the event",
           id: "route",
@@ -115,7 +115,7 @@ export class GithubWorkflowGenerator {
       "runs-on": GithubWorkflowGenerator.RUNNER,
       "timeout-minutes": Math.ceil(config.agentTimeoutMinutes) + GithubWorkflowGenerator.JOB_TIMEOUT_MARGIN_MINUTES,
       steps: [
-        ...GithubWorkflowGenerator.factorySetupStepsOf(config),
+        ...GithubWorkflowGenerator.thinFactorySetupStepsOf(config),
         ...harnessSetups.map((harnessSetup) => ({ run: `npm install --global ${harnessSetup.pinnedPackage}` })),
         {
           name: "Run the Step",
@@ -137,7 +137,7 @@ export class GithubWorkflowGenerator {
     return HARNESS_NAMES.filter((harness) => selections.some((selection) => selection.harness === harness));
   }
 
-  private static factorySetupStepsOf(config: PinnedProjectConfig): readonly object[] {
+  private static thinFactorySetupStepsOf(config: PinnedProjectConfig): readonly object[] {
     return [
       {
         name: "Check out the Project's default branch (actions/checkout v4.4.0)",
