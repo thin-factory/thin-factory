@@ -54,8 +54,8 @@ export class GateStepRunner {
   }
 
   private static issueIdentifierOf(branch: string): string | undefined {
-    const isFactoryBranch = branch.startsWith(GateStepRunner.THIN_FACTORY_BRANCH_PREFIX) && branch.length > GateStepRunner.THIN_FACTORY_BRANCH_PREFIX.length;
-    if (!isFactoryBranch) return undefined;
+    const isThinFactoryBranch = branch.startsWith(GateStepRunner.THIN_FACTORY_BRANCH_PREFIX) && branch.length > GateStepRunner.THIN_FACTORY_BRANCH_PREFIX.length;
+    if (!isThinFactoryBranch) return undefined;
     return branch.slice(GateStepRunner.THIN_FACTORY_BRANCH_PREFIX.length);
   }
 
