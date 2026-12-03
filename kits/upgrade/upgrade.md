@@ -1,12 +1,12 @@
 # Upgrade
 
-You move a Project to another Factory version, with its Owner present. The Owner runs you in their own Harness, from the Project root, by asking for it ("upgrade the factory", optionally naming a version).
+You move a Project to another Thin Factory version, with its Owner present. The Owner runs you in their own Harness, from the Project root, by asking for it ("upgrade the factory", optionally naming a version).
 
-The entry skill `skills/factory/SKILL.md` keeps two Factory checkouts: `<factory>` at the version the Project pins, and `<target>` at the version you move to. You are read from `<target>`, so you know what the new version needs.
+The entry skill `skills/factory/SKILL.md` keeps two Thin Factory checkouts: `<factory>` at the version the Project pins, and `<target>` at the version you move to. You are read from `<target>`, so you know what the new version needs.
 
 ## Before you start
 
-1. When the Project has no `.factory/`, the Factory isn't installed. Say so, suggest Install, and stop. Change nothing.
+1. When the Project has no `.factory/`, the Thin Factory isn't installed. Say so, suggest Install, and stop. Change nothing.
 2. Read, in this order, a later one winning on conflict: the Provider docs in `<target>` the config names (`providers/linear/`, `providers/github/`), `AGENTS.md`, `.factory/project.md` and the Overlay `.factory/steps/upgrade.md`.
 3. The working tree is clean (`git status --porcelain` prints nothing), on the default branch, and up to date with `origin`. Otherwise name what differs, and stop.
 4. Name the two versions:
@@ -34,21 +34,21 @@ Read the changes between the two versions in `<target>`: `git -C <target> log --
 - `kits/`: what each Step now does differently.
 - `schema/project-config.schema.json`: config keys added, removed or changed, and their defaults.
 - `src/routing/default-route-table.yml`: which events start which Step. A Project whose config has `routes` keeps its own table and doesn't get these changes.
-- `providers/`: Linear statuses, labels and GitHub setup the Factory now needs.
+- `providers/`: Linear statuses, labels and GitHub setup the Thin Factory now needs.
 - `templates/project/`: new Overlays or `.factory/project.md` sections.
 - `skills/factory/SKILL.md`: what the Owner's agent now does.
 - `docs/known-limits.md`: limits removed and added.
 
-Also compare `node <factory>/bin/factory workflow github` with `node <target>/bin/factory workflow github`, both run from the Project root: the secrets, permissions and triggers the Factory workflow gains or loses.
+Also compare `node <factory>/bin/factory workflow github` with `node <target>/bin/factory workflow github`, both run from the Project root: the secrets, permissions and triggers the Thin Factory workflow gains or loses.
 
 Tell the Owner, in plain language and grouped by what they do differently, not by file or commit. Name anything they must do: a new secret, a renamed Linear status, a new repository rule. Ask whether to go on.
 
-## 2. The Factory workflow
+## 2. The Thin Factory workflow
 
 Before anything is written, while the config is still the one the file was generated from, compare `.github/workflows/factory.yml` with the output of `node <factory>/bin/factory workflow github`, the pinned version's own.
 
 - **Equal**: go on.
-- **Different**: the file was edited by hand, or wasn't regenerated after a config change. Show the Owner the diff, say that Upgrade replaces the whole file and that the regenerated file keeps the Project's `schedules` and `routes`, and ask. On a no, stop: the workflow pins the version, so the target can't run without it, and Doctor would regenerate it too. Nothing is written yet. A change the Owner wants in the workflow is a change to the Factory or to the config.
+- **Different**: the file was edited by hand, or wasn't regenerated after a config change. Show the Owner the diff, say that Upgrade replaces the whole file and that the regenerated file keeps the Project's `schedules` and `routes`, and ask. On a no, stop: the workflow pins the version, so the target can't run without it, and Doctor would regenerate it too. Nothing is written yet. A change the Owner wants in the workflow is a change to the Thin Factory or to the config.
 
 ## 3. The config against the new schema
 
@@ -74,16 +74,16 @@ Show the list numbered, each item with the lines it concerns and the edit you pr
 
 ## 6. Commit and push
 
-1. Commit everything Upgrade wrote, and nothing else, in one commit titled `Upgrade the Factory to <target>` on the default branch: `.factory/config.yml`, `.factory/config.schema.json`, `.github/workflows/factory.yml`, the entry skill copies, and the edits from steps 3 and 5.
-2. Every secret the target's Factory workflow names, each `secrets.<NAME>` in it, is in the repository's secret list (`providers/github/usage.md`, Repository setup). Store a missing one as Install does (`kits/install/install.md`, Identities and secrets), or have the Owner store it. While one is still missing, don't push: every run that needs it would fail. Tell the Owner to push the commit once it is stored; until then the Project runs the pinned version.
-3. Otherwise ask the Owner, and on a yes push the commit to the default branch. The Owners bypass its rules as admins. From the push on, every Factory run uses the target. A run already going finishes on the pinned version.
-4. The push is a `main.moved`, so it starts one Gate run. That run only re-checks the open Factory PRs for conflicts with the default branch, and changes nothing else.
+1. Commit everything Upgrade wrote, and nothing else, in one commit titled `Upgrade the Thin Factory to <target>` on the default branch: `.factory/config.yml`, `.factory/config.schema.json`, `.github/workflows/factory.yml`, the entry skill copies, and the edits from steps 3 and 5.
+2. Every secret the target's Thin Factory workflow names, each `secrets.<NAME>` in it, is in the repository's secret list (`providers/github/usage.md`, Repository setup). Store a missing one as Install does (`kits/install/install.md`, Identities and secrets), or have the Owner store it. While one is still missing, don't push: every run that needs it would fail. Tell the Owner to push the commit once it is stored; until then the Project runs the pinned version.
+3. Otherwise ask the Owner, and on a yes push the commit to the default branch. The Owners bypass its rules as admins. From the push on, every Thin Factory run uses the target. A run already going finishes on the pinned version.
+4. The push is a `main.moved`, so it starts one Gate run. That run only re-checks the open Thin Factory PRs for conflicts with the default branch, and changes nothing else.
 
 ## 7. Doctor
 
 Tell the Owner, in a short list: the version moved from and to, what Upgrade changed, the Overlay and `.factory/project.md` proposals accepted and left, and what the Owner still has to do. Then run Doctor from the version the Project pins now, and show its result last:
 
 - After step 4 moved the pin, follow `kits/doctor/doctor.md` in `<target>`, with `<factory>` now meaning `<target>`.
-- When Upgrade stopped before step 4, follow `kits/doctor/doctor.md` in `<factory>`. Never run Doctor from `<target>` then: its repairs would write the target's schema file and Factory workflow, a move nobody asked for.
+- When Upgrade stopped before step 4, follow `kits/doctor/doctor.md` in `<factory>`. Never run Doctor from `<target>` then: its repairs would write the target's schema file and Thin Factory workflow, a move nobody asked for.
 
 When Upgrade stops after writing, `git status` shows what it wrote. The Owner keeps or discards it, and runs Upgrade again from a clean tree.

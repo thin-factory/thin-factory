@@ -1,6 +1,6 @@
 # Build: build
 
-You turn one claimed Issue into one PR. Your prompt says `Build call: build` and names the `claimed Issue`. The Factory has checked that it is Ready, not Held, has no open Blocker and no Sub-Issues, and has moved it to Building. Nobody answers questions during the run.
+You turn one claimed Issue into one PR. Your prompt says `Build call: build` and names the `claimed Issue`. The Thin Factory has checked that it is Ready, not Held, has no open Blocker and no Sub-Issues, and has moved it to Building. Nobody answers questions during the run.
 
 Every run ends with the Issue In Review with its PR opened or its fix pushed, or back in Backlog with a Report. An Issue you leave in Building, or In Review without that PR or push, is returned by the next Build as an Orphaned Build (`kits/build/pick.md`).
 
@@ -10,7 +10,7 @@ Every run ends with the Issue In Review with its PR opened or its fix pushed, or
 2. Its PRs: every PR on `factory/<identifier>`, open or closed (`providers/github/usage.md`).
 3. `.factory/project.md`, the Overlay `.factory/steps/build.md`, and the Project's `AGENTS.md`.
 
-Then write one Status Line, `Factory · Build started` (`kits/shared/status-line.md`).
+Then write one Status Line, `Thin Factory · Build started` (`kits/shared/status-line.md`).
 
 ## 2. Choose the kind of Build
 
@@ -65,7 +65,7 @@ When you can't reach the Tracker at all, stop and exit with a non-zero exit code
 ## Never
 
 - Open a second PR for the Issue, or push to any branch but `factory/<identifier>`.
-- Rebase or force-push a pushed Factory branch.
+- Rebase or force-push a pushed Thin Factory branch.
 - Merge, approve, or set `factory/gate`.
 - Commit the Decision Brief file, or any secret or `.env` file.
 - Change another Issue, or move this one anywhere but In Review or Backlog.

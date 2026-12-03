@@ -4,7 +4,7 @@ The Owner's word wins. A Step never changes a title, description, priority, orde
 
 ## Who last set a field
 
-A field is Owner-set when the last change to it was made by anyone other than the Factory itself. The Tracker Provider docs say how to read an Issue's history and how to tell the Factory's own changes apart. A field set when the Issue was created counts as set by whoever created the Issue.
+A field is Owner-set when the last change to it was made by anyone other than the Thin Factory itself. The Tracker Provider docs say how to read an Issue's history and how to tell the Thin Factory's own changes apart. A field set when the Issue was created counts as set by whoever created the Issue.
 
 When the history can't tell who last set a field, treat it as Owner-set.
 

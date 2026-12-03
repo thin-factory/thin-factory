@@ -1,6 +1,6 @@
 # Decision Brief
 
-The Decision Brief is a Factory PR's description. It lets the Owner decide on the PR without reading code, and the Gate judges the PR by it. This is a skeleton until the Decision Brief contract is defined. `.factory/project.md` and the Overlays may add to it.
+The Decision Brief is a Thin Factory PR's description. It lets the Owner decide on the PR without reading code, and the Gate judges the PR by it. This is a skeleton until the Decision Brief contract is defined. `.factory/project.md` and the Overlays may add to it.
 
 ## Skeleton
 

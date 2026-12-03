@@ -30,7 +30,7 @@ Then order the Issues:
 
 ## Status Lines and Reports
 
-- Follow `kits/shared/status-line.md`, for example `Factory · Triage: moved to Ready`.
+- Follow `kits/shared/status-line.md`, for example `Thin Factory · Triage: moved to Ready`.
 - An empty Backlog means nothing to do: change nothing and write no Status Line.
 - Group your suggestions for one Issue into one Triage suggestion Report.
 
