@@ -7,14 +7,14 @@ A software factory that advances a Project with little human involvement: a thin
 Paste this into an agent in the Project:
 
 ```text
-Install the Thin Factory in this project: add the factory skill from mohasarc/thin-factory,
+Install the Thin Factory in this project: add the thin-factory skill from mohasarc/thin-factory,
 then run its Install.
 ```
 
 The agent adds the skill in three steps:
 
 1. Check out the Thin Factory as `skills/thin-factory/SKILL.md` says under "The Thin Factory checkout": the latest release, or the default branch's head while there is none.
-2. Copy `skills/thin-factory/SKILL.md` from that checkout into the Project, as SKILL.md in a folder named factory inside the skills folder of each Harness the Owners use, or in one shared folder the others link to.
+2. Copy `skills/thin-factory/SKILL.md` from that checkout into the Project, as SKILL.md in a folder named thin-factory inside the skills folder of each Harness the Owners use, or in one shared folder the others link to.
 3. Run the skill's Install, which follows `kits/install/install.md`.
 
 Install interviews the Owner one question at a time, writes `.thin-factory/`, sets up Linear and the GitHub repository, files Issues for missing guardrails and ends with Doctor. Before it starts, have ready:

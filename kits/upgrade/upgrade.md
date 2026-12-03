@@ -59,7 +59,7 @@ Run `node <target>/bin/factory route schedule --schedule triage` from the Projec
 1. Set `thin_factory_version` in `.thin-factory/config.yml` to `<target>`. Change nothing else in the file.
 2. Copy `schema/project-config.schema.json` from `<target>` to `.thin-factory/config.schema.json`.
 3. From the Project root, write the output of `node <target>/bin/factory workflow github` to `.github/workflows/thin-factory.yml`. It runs the target version, with the Project's `schedules` and `routes`.
-4. Refresh every Project copy of the entry skill: each SKILL.md in a folder named factory, in a Harness's skills folder, that says it is a copy of `skills/thin-factory/SKILL.md`. Overwrite it with `skills/thin-factory/SKILL.md` from `<target>`. A folder linked to a shared one is refreshed once, through the shared one.
+4. Refresh every Project copy of the entry skill: each SKILL.md in a folder named thin-factory, in a Harness's skills folder, that says it is a copy of `skills/thin-factory/SKILL.md`. Overwrite it with `skills/thin-factory/SKILL.md` from `<target>`. A folder linked to a shared one is refreshed once, through the shared one.
 5. Run `node <target>/bin/factory route schedule --schedule triage` again. It exits 0.
 
 ## 5. Review the Overlays and `.thin-factory/project.md`

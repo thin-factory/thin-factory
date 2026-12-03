@@ -1,5 +1,5 @@
 ---
-name: factory
+name: thin-factory
 description: The Thin Factory in this Project. Use when the Owner asks to install the factory, run the factory doctor, upgrade the factory, or run a Thin Factory Step (Triage, Build, Gate, Owner Decision) by hand.
 ---
 
