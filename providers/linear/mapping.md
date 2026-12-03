@@ -1,6 +1,6 @@
 # Linear mapping
 
-How the Factory's terms map onto Linear, the Project's Tracker. `providers/linear/usage.md` says how to read and change them.
+How the Thin Factory's terms map onto Linear, the Project's Tracker. `providers/linear/usage.md` says how to read and change them.
 
 ## Team
 
@@ -8,9 +8,9 @@ The Project's Issues live in one Linear team. Its key is `tracker.team` in `.fac
 
 ## Statuses
 
-Each Factory status is the team's workflow state with exactly that name.
+Each Thin Factory status is the team's workflow state with exactly that name.
 
-| Factory status | Linear workflow state | State type |
+| Thin Factory status | Linear workflow state | State type |
 | --- | --- | --- |
 | Idea | `Idea` | backlog |
 | Backlog | `Backlog` | backlog |
@@ -24,10 +24,10 @@ Ignore Issues in any other workflow state.
 
 ## Labels
 
-Each Factory label is the Linear label with exactly that name: `owner-held`, `needs-owner`, `type:<t>` and `source:<s>`. Look for a team label first, then a workspace label. When neither exists, leave the label out. Doctor reports missing labels.
+Each Thin Factory label is the Linear label with exactly that name: `owner-held`, `needs-owner`, `type:<t>` and `source:<s>`. Look for a team label first, then a workspace label. When neither exists, leave the label out. Doctor reports missing labels.
 
 - **Held Issue**: carries `owner-held`.
-- **needs-owner**: the Factory gave up and the Owner must look.
+- **needs-owner**: the Thin Factory gave up and the Owner must look.
 
 ## Blockers and Sub-Issues
 
@@ -40,12 +40,12 @@ Each Factory label is the Linear label with exactly that name: `owner-held`, `ne
 - **Priority**: Linear's `priority`. 1 is Urgent, 2 High, 3 Medium, 4 Low. 0 means no priority, so the field is empty.
 - **Order**: Linear's `sortOrder`. A lower value comes first.
 
-## Owners and the Factory
+## Owners and the Thin Factory
 
-- The Factory acts in Linear as the user who owns `LINEAR_API_KEY`: the `viewer`.
+- The Thin Factory acts in Linear as the user who owns `LINEAR_API_KEY`: the `viewer`.
 - A change whose history entry names another user as `actor` was made by the Owner.
 - A history entry with no `actor` was made by a Linear automation. Skip it, and judge the field by the entry before it.
-- Linear keeps no history of `sortOrder`. Treat an Issue's place as Owner-set, unless the Factory created the Issue and no other user has changed it since.
+- Linear keeps no history of `sortOrder`. Treat an Issue's place as Owner-set, unless the Thin Factory created the Issue and no other user has changed it since.
 
 ## Comments
 
