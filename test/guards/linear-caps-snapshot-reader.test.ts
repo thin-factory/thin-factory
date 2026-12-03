@@ -41,25 +41,26 @@ class CapsReading {
 }
 
 describe("LinearCapsSnapshotReader.read", () => {
-  it("counts the team's Issues In Progress and In Review by status name", async () => {
-    const linearApi = LinearApiStub.answering(IssuePage.of(1), IssuePage.of(3), NO_BUILDS_TODAY);
+  it("counts the team's Issues In Progress and in Fixing as Builds running, apart from those In Review", async () => {
+    const linearApi = LinearApiStub.answering(IssuePage.of(1), IssuePage.of(2), IssuePage.of(4), NO_BUILDS_TODAY);
 
     const snapshot = await CapsReading.readerOf(linearApi).read();
 
-    assert.equal(snapshot.buildingCount, 1);
-    assert.equal(snapshot.inReviewCount, 3);
+    assert.equal(snapshot.buildingCount, 3);
+    assert.equal(snapshot.inReviewCount, 4);
     const issuesByStatusQuery = await GuardQuery.read("issues-by-status.graphql");
     assert.deepEqual(
-      linearApi.requests.slice(0, 2).map((request) => request.body),
+      linearApi.requests.slice(0, 3).map((request) => request.body),
       [
         { query: issuesByStatusQuery, variables: { team: "KUD", status: "In Progress", first: LinearCapsSnapshotReader.ISSUE_PAGE_SIZE, after: null } },
+        { query: issuesByStatusQuery, variables: { team: "KUD", status: "Fixing", first: LinearCapsSnapshotReader.ISSUE_PAGE_SIZE, after: null } },
         { query: issuesByStatusQuery, variables: { team: "KUD", status: "In Review", first: LinearCapsSnapshotReader.ISSUE_PAGE_SIZE, after: null } },
       ],
     );
   });
 
   it("counts every page of a status", async () => {
-    const linearApi = LinearApiStub.answering(IssuePage.of(2, "cursor-2"), IssuePage.of(1), IssuePage.of(0), NO_BUILDS_TODAY);
+    const linearApi = LinearApiStub.answering(IssuePage.of(2, "cursor-2"), IssuePage.of(1), IssuePage.of(0), IssuePage.of(0), NO_BUILDS_TODAY);
 
     const snapshot = await CapsReading.readerOf(linearApi).read();
 
@@ -68,12 +69,12 @@ describe("LinearCapsSnapshotReader.read", () => {
   });
 
   it("counts moves to In Progress since 00:00 UTC over the team's Issues updated since then", async () => {
-    const linearApi = LinearApiStub.answering(IssuePage.of(0), IssuePage.of(0), await LinearFixture.read("builds-started-today.json"));
+    const linearApi = LinearApiStub.answering(IssuePage.of(0), IssuePage.of(0), IssuePage.of(0), await LinearFixture.read("builds-started-today.json"));
 
     const snapshot = await CapsReading.readerOf(linearApi).read();
 
     assert.equal(snapshot.buildsStartedToday, 2);
-    assert.deepEqual(linearApi.requests[2]?.body, {
+    assert.deepEqual(linearApi.requests[3]?.body, {
       query: await GuardQuery.read("builds-started-today.graphql"),
       variables: { team: "KUD", since: UTC_MIDNIGHT, first: LinearCapsSnapshotReader.ISSUE_PAGE_SIZE, historyFirst: LinearCapsSnapshotReader.HISTORY_PAGE_SIZE, after: null },
     });
