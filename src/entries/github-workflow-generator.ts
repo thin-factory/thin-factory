@@ -38,7 +38,7 @@ export class GithubWorkflowGenerator {
 
   private static readonly PROJECT_DIRECTORY = "project";
 
-  private static readonly FACTORY_DIRECTORY = "factory-core";
+  private static readonly FACTORY_DIRECTORY = "thin-factory-core";
 
   private static readonly FACTORY_EXECUTABLE = `../${GithubWorkflowGenerator.FACTORY_DIRECTORY}/bin/factory`;
 
@@ -155,7 +155,7 @@ export class GithubWorkflowGenerator {
           repository: GithubWorkflowGenerator.FACTORY_REPOSITORY,
           ref: config.thinFactoryVersion,
           path: GithubWorkflowGenerator.FACTORY_DIRECTORY,
-          "ssh-key": "${{ secrets.FACTORY_CORE_DEPLOY_KEY }}",
+          "ssh-key": "${{ secrets.THIN_FACTORY_CORE_DEPLOY_KEY }}",
           "persist-credentials": false,
         },
       },

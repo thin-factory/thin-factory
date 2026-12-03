@@ -135,12 +135,12 @@ describe("GithubWorkflowGenerator.generate route job", () => {
 
     const route = workflow.jobs.route;
     const projectCheckout = WorkflowSteps.checkoutInto(route, "project");
-    const factoryCheckout = WorkflowSteps.checkoutInto(route, "factory-core");
+    const factoryCheckout = WorkflowSteps.checkoutInto(route, "thin-factory-core");
     const factoryCheckoutInputs = factoryCheckout.with ?? {};
     assert.equal(projectCheckout.with?.ref, "${{ github.event.repository.default_branch || github.ref }}");
     assert.equal(factoryCheckoutInputs.repository, "mohasarc/factory");
     assert.equal(factoryCheckoutInputs.ref, "v0.1.0");
-    assert.equal(factoryCheckoutInputs["ssh-key"], "${{ secrets.FACTORY_CORE_DEPLOY_KEY }}");
+    assert.equal(factoryCheckoutInputs["ssh-key"], "${{ secrets.THIN_FACTORY_CORE_DEPLOY_KEY }}");
     assert.deepEqual(WorkflowSteps.mentioning(route, "secrets."), [factoryCheckout]);
   });
 
@@ -165,9 +165,9 @@ describe("GithubWorkflowGenerator.generate route job", () => {
     const route = workflow.jobs.route;
     const [install] = WorkflowSteps.mentioning(route, "pnpm install");
     assert.equal(install?.run, "pnpm install --prod --frozen-lockfile");
-    assert.equal(install["working-directory"], "factory-core");
+    assert.equal(install["working-directory"], "thin-factory-core");
     const routeStep = route.steps.find((step) => step.id === "route");
-    assert.equal(routeStep?.run, "node ../factory-core/bin/factory entry github");
+    assert.equal(routeStep?.run, "node ../thin-factory-core/bin/factory entry github");
     assert.equal(routeStep["working-directory"], "project");
     assert.equal(route.outputs?.steps, "${{ steps.route.outputs.steps }}");
   });
@@ -207,9 +207,9 @@ describe("GithubWorkflowGenerator.generate run job", () => {
 
     const run = workflow.jobs.run;
     WorkflowSteps.checkoutInto(run, "project");
-    WorkflowSteps.checkoutInto(run, "factory-core");
+    WorkflowSteps.checkoutInto(run, "thin-factory-core");
     const [runStep] = WorkflowSteps.mentioning(run, "entry github --run");
-    assert.equal(runStep?.run, 'node ../factory-core/bin/factory entry github --run "$THIN_FACTORY_STEP"');
+    assert.equal(runStep?.run, 'node ../thin-factory-core/bin/factory entry github --run "$THIN_FACTORY_STEP"');
     assert.equal(runStep["working-directory"], "project");
     const runStepEnvironment = runStep.env ?? {};
     assert.equal(runStepEnvironment.THIN_FACTORY_STEP, "${{ matrix.step }}");
@@ -251,7 +251,7 @@ describe("GithubWorkflowGenerator.generate run job Harnesses", () => {
 
     const run = workflow.jobs.run;
     const stepsWithSecrets = WorkflowSteps.mentioning(run, "secrets.");
-    assert.deepEqual(stepsWithSecrets, [WorkflowSteps.checkoutInto(run, "factory-core"), ...WorkflowSteps.mentioning(run, "entry github --run")]);
+    assert.deepEqual(stepsWithSecrets, [WorkflowSteps.checkoutInto(run, "thin-factory-core"), ...WorkflowSteps.mentioning(run, "entry github --run")]);
   });
 });
 

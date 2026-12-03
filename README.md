@@ -31,7 +31,7 @@ Install stores these as Actions secrets of the Project repository, or tells the 
 
 | Secret | What it is |
 | --- | --- |
-| `FACTORY_CORE_DEPLOY_KEY` | a read-only deploy key on `mohasarc/factory`, which Install creates |
+| `THIN_FACTORY_CORE_DEPLOY_KEY` | a read-only deploy key on `mohasarc/factory`, which Install creates |
 | `LINEAR_API_KEY` | the Thin Factory's Linear user's API key |
 | `THIN_FACTORY_BUILDER_TOKEN` | the Builder's fine-grained token: contents and pull requests write, actions read |
 | `THIN_FACTORY_REVIEWER_TOKEN` | the Reviewer's fine-grained token: commit statuses and pull requests write, contents and actions read |

@@ -106,8 +106,8 @@ With the commands in `providers/github/usage.md` under Repository setup:
 
    A classic token is no way out: its scope also writes commit statuses, and only the Reviewer may.
 4. **Token approval.** By default an organization makes an owner of it approve each fine-grained token. Until then the token reads public resources only: on a private repository every Step gets `404`, and on a public one every write fails. Ask the Owner to have an owner of the organization approve both tokens, or turn the requirement off (Token approval).
-5. **Secrets.** The Thin Factory workflow reads these Actions secrets of the Project repository: `FACTORY_CORE_DEPLOY_KEY`, `THIN_FACTORY_BUILDER_TOKEN`, `THIN_FACTORY_REVIEWER_TOKEN`, `LINEAR_API_KEY`, and the credential of each Harness the config selects. Every `secrets.<NAME>` in the output of `node <factory>/bin/factory workflow github` is the full list.
-   - `FACTORY_CORE_DEPLOY_KEY`: create a deploy key for the Thin Factory core and store it yourself.
+5. **Secrets.** The Thin Factory workflow reads these Actions secrets of the Project repository: `THIN_FACTORY_CORE_DEPLOY_KEY`, `THIN_FACTORY_BUILDER_TOKEN`, `THIN_FACTORY_REVIEWER_TOKEN`, `LINEAR_API_KEY`, and the credential of each Harness the config selects. Every `secrets.<NAME>` in the output of `node <factory>/bin/factory workflow github` is the full list.
+   - `THIN_FACTORY_CORE_DEPLOY_KEY`: create a deploy key for the Thin Factory core and store it yourself.
    - `LINEAR_API_KEY`: store it yourself from your environment.
    - Every other secret: when your environment holds its value under the secret's own name, store it yourself the same way. Otherwise the Owner stores it in their own terminal, which asks for the value without showing it. A Harness credential is the long-lived token for headless runs that the Harness's own docs say how to create.
 6. List the secret names, and name each one still missing.
