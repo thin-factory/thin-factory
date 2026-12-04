@@ -18,14 +18,14 @@ interface CapCount {
 }
 
 export class CapsGuard {
+  private static readonly NO_ISSUES = 0;
+
   static beforePick(snapshot: CapsSnapshot, caps: CapsConfig, step: BuildStepName): CapsVerdict {
     if (step === "fix") {
       return CapsGuard.firstReached([{ capName: "max_fix_builds_per_day", count: snapshot.fixBuildsStartedToday, limit: caps.maxFixBuildsPerDay }]);
     }
-    return CapsGuard.firstReached([
-      { capName: "max_in_review", count: snapshot.inReviewCount, limit: caps.maxInReview },
-      { capName: "max_builds_per_day", count: snapshot.buildsStartedToday, limit: caps.maxBuildsPerDay },
-    ]);
+    const snapshotIfEveryInProgressIssueIsOrphaned = { ...snapshot, inProgressCount: CapsGuard.NO_ISSUES };
+    return CapsGuard.firstReached(CapsGuard.buildCapCountsOf(snapshotIfEveryInProgressIssueIsOrphaned, caps));
   }
 
   static afterPick(snapshot: CapsSnapshot, caps: CapsConfig, step: BuildStepName): CapsVerdict {
@@ -34,11 +34,15 @@ export class CapsGuard {
   }
 
   static beforeClaimingNamedIssue(snapshot: CapsSnapshot, caps: CapsConfig): CapsVerdict {
-    return CapsGuard.firstReached([
+    return CapsGuard.firstReached(CapsGuard.buildCapCountsOf(snapshot, caps));
+  }
+
+  private static buildCapCountsOf(snapshot: CapsSnapshot, caps: CapsConfig): readonly CapCount[] {
+    return [
       { capName: "max_in_review", count: snapshot.inReviewCount, limit: caps.maxInReview },
       { capName: "max_builds_per_day", count: snapshot.buildsStartedToday, limit: caps.maxBuildsPerDay },
       { capName: "max_building", count: snapshot.inProgressCount, limit: caps.maxBuilding },
-    ]);
+    ];
   }
 
   private static firstReached(capCounts: readonly CapCount[]): CapsVerdict {
