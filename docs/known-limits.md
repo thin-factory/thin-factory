@@ -110,6 +110,8 @@ Every test runs against recorded answers. None of these has run against the real
 
 - The `schedule` payload's `repository.default_branch`. The checkout falls back to `github.ref` without it.
 - The Gate's per-PR `concurrency.group` expression. No linter or real run has checked it.
+- The workflow's `run-name` built from `inputs` on a `workflow_dispatch` and from the PR title on a PR event, shown as each run's `display_title`.
+- The statuses GitHub gives a run waiting on a `concurrency` group, and the `status` filter on `actions/workflows/thin-factory.yml/runs` for `queued`, `in_progress`, `waiting`, `pending` and `requested`. A run waiting with a status outside them looks finished, and the pick call returns its Issue as an Orphaned Build.
 - `pull_request_review`'s `pull_request.number` and `workflow_run`'s `pull_requests[0].number`.
 - A push with the Builder's token starting the Project's CI and the Thin Factory workflow's `pull_request` run.
 - A finished run's `updated_at` changing only on a re-run.
