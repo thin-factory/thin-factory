@@ -210,6 +210,14 @@
       },
       "additionalProperties": false
     },
+    "build_strategy": {
+      "default": "scheduled",
+      "type": "string",
+      "enum": [
+        "scheduled",
+        "continuous"
+      ]
+    },
     "schedules": {
       "default": {
         "triage": "0 6 * * *",
