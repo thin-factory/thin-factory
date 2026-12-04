@@ -6,7 +6,7 @@ import type { TrackerIssueStatusReader } from "../tracker/tracker-issue-status-r
 import type { TrackerStatusCounter } from "../tracker/tracker-status-counter.ts";
 import type { StepRunContext } from "./step-runner.ts";
 
-export type FixTriggerDecision = { readonly kind: "none-due" } | { readonly kind: "start"; readonly issue?: string };
+export type FixTriggerDecision = { readonly kind: "none-due" } | { readonly kind: "off" } | { readonly kind: "start"; readonly issue?: string };
 
 type FixStartDecision = Extract<FixTriggerDecision, { readonly kind: "start" }>;
 
@@ -34,6 +34,8 @@ export class FixStepTrigger {
   private async decide(context: StepRunContext): Promise<FixTriggerDecision> {
     const needsFixCount = await this.collaborators.statusCounter.countIssuesIn(PickGuard.NEEDS_FIX_STATUS);
     if (needsFixCount === 0) return { kind: "none-due" };
+    const areAutomaticFixesOff = context.config.caps.maxFixBuildsPerDay === 0;
+    if (areAutomaticFixesOff) return { kind: "off" };
     const issue = await this.needsFixIssueOf(context.event);
     if (issue === undefined) return { kind: "start" };
     return { kind: "start", issue };
