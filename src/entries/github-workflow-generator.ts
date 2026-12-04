@@ -2,6 +2,7 @@ import { stringify as stringifyYaml } from "yaml";
 import { HARNESS_NAMES, type HarnessName } from "../agent-run/harness-invocation.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
 import { STEP_NAMES } from "../routing/thin-factory-event.ts";
+import { GithubOutputStepStarter } from "./github-output-step-starter.ts";
 
 export interface PinnedProjectConfig extends ProjectConfig {
   readonly thinFactoryVersion: string;
@@ -43,6 +44,12 @@ export class GithubWorkflowGenerator {
   private static readonly THIN_FACTORY_EXECUTABLE = `../${GithubWorkflowGenerator.THIN_FACTORY_DIRECTORY}/bin/thin-factory`;
 
   private static readonly ROUTE_TOKEN = "${{ github.token }}";
+
+  private static readonly FOLLOW_UP_START_TOKEN = "${{ github.token }}";
+
+  private static readonly WORKFLOW_FILE_NAME = "thin-factory.yml";
+
+  private static readonly RUN_STEP_ID = "run";
 
   private static readonly STEP_IDENTITY_TOKEN =
     "${{ matrix.step == 'gate' && secrets.THIN_FACTORY_REVIEWER_TOKEN || matrix.step != 'gate' && secrets.THIN_FACTORY_BUILDER_TOKEN || '' }}";
@@ -112,6 +119,7 @@ export class GithubWorkflowGenerator {
       if: "needs.route.outputs.steps != '[]'",
       strategy: { "fail-fast": false, matrix: { step: "${{ fromJSON(needs.route.outputs.steps) }}" } },
       concurrency: { group: `thin-factory-\${{ matrix.step }}\${{ ${GithubWorkflowGenerator.GATE_PULL_REQUEST_SUFFIX_EXPRESSION} }}`, "cancel-in-progress": false },
+      permissions: { actions: "write", contents: "read", "pull-requests": "read" },
       "runs-on": GithubWorkflowGenerator.RUNNER,
       "timeout-minutes": Math.ceil(config.agentTimeoutMinutes) + GithubWorkflowGenerator.JOB_TIMEOUT_MARGIN_MINUTES,
       steps: [
@@ -119,6 +127,7 @@ export class GithubWorkflowGenerator {
         ...harnessSetups.map((harnessSetup) => ({ run: `npm install --global ${harnessSetup.pinnedPackage}` })),
         {
           name: "Run the Step",
+          id: GithubWorkflowGenerator.RUN_STEP_ID,
           run: `node ${GithubWorkflowGenerator.THIN_FACTORY_EXECUTABLE} entry github --run "$THIN_FACTORY_STEP"`,
           "working-directory": GithubWorkflowGenerator.PROJECT_DIRECTORY,
           env: {
@@ -128,7 +137,24 @@ export class GithubWorkflowGenerator {
             ...Object.fromEntries(harnessSetups.map((harnessSetup) => [harnessSetup.credentialVariable, `\${{ secrets.${harnessSetup.credentialVariable} }}`])),
           },
         },
+        GithubWorkflowGenerator.followUpStartStep(),
       ],
+    };
+  }
+
+  private static followUpStartStep(): object {
+    const stepOutput = `steps.${GithubWorkflowGenerator.RUN_STEP_ID}.outputs.${GithubOutputStepStarter.STEP_OUTPUT}`;
+    const issueOutput = `steps.${GithubWorkflowGenerator.RUN_STEP_ID}.outputs.${GithubOutputStepStarter.ISSUE_OUTPUT}`;
+    return {
+      name: "Start the follow-up Step",
+      if: `\${{ !cancelled() && ${stepOutput} != '' }}`,
+      run: `gh workflow run ${GithubWorkflowGenerator.WORKFLOW_FILE_NAME} --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f step="$START_STEP" \${START_ISSUE:+-f "issue=$START_ISSUE"}`,
+      env: {
+        GH_TOKEN: GithubWorkflowGenerator.FOLLOW_UP_START_TOKEN,
+        DEFAULT_BRANCH: "${{ github.event.repository.default_branch || github.ref_name }}",
+        START_STEP: `\${{ ${stepOutput} }}`,
+        START_ISSUE: `\${{ ${issueOutput} }}`,
+      },
     };
   }
 

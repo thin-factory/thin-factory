@@ -2,9 +2,9 @@ import { appendFile } from "node:fs/promises";
 import type { StepStarter, StepStartRequest } from "./step-starter.ts";
 
 export class GithubOutputStepStarter implements StepStarter {
-  private static readonly STEP_OUTPUT = "start_step";
+  static readonly STEP_OUTPUT = "start_step";
 
-  private static readonly ISSUE_OUTPUT = "start_issue";
+  static readonly ISSUE_OUTPUT = "start_issue";
 
   private readonly outputFilePath: string;
 
