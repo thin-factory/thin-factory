@@ -6,6 +6,7 @@ import type { ThinFactoryEvent } from "../../src/routing/thin-factory-event.ts";
 import { FixStepTrigger } from "../../src/step-run/fix-step-trigger.ts";
 import type { StepRunContext } from "../../src/step-run/step-runner.ts";
 import type { TrackerIssueStatusReader } from "../../src/tracker/tracker-issue-status-reader.ts";
+import type { TrackerStatusCounter } from "../../src/tracker/tracker-status-counter.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
 
 const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
@@ -13,6 +14,24 @@ const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 const GATE_SWEEP: ThinFactoryEvent = { kind: "main.moved" };
 
 const CHANGES_REQUESTED: ThinFactoryEvent = { kind: "pr.review", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "mohasarc", state: "changes_requested" };
+
+class StubStatusCounter implements TrackerStatusCounter {
+  private readonly issueCounts: ReadonlyMap<string, number>;
+
+  constructor(counts: { readonly issuesIn?: Readonly<Record<string, number>> }) {
+    this.issueCounts = new Map(Object.entries(counts.issuesIn ?? {}));
+  }
+
+  countIssuesIn(status: string): Promise<number> {
+    return Promise.resolve(this.issueCounts.get(status) ?? 0);
+  }
+
+  countMovesIntoSince(): Promise<number> {
+    return Promise.resolve(0);
+  }
+}
+
+const ONE_ISSUE_IN_NEEDS_FIX = new StubStatusCounter({ issuesIn: { "Needs Fix": 1 } });
 
 class StubIssueStatusReader implements TrackerIssueStatusReader {
   private readonly statuses: ReadonlyMap<string, string>;
@@ -36,6 +55,7 @@ class RecordingStepStarter implements StepStarter {
 }
 
 interface FixTriggerFacts {
+  readonly statusCounter?: TrackerStatusCounter;
   readonly issueStatusReader?: TrackerIssueStatusReader;
   readonly stepStarter: StepStarter;
 }
@@ -43,6 +63,7 @@ interface FixTriggerFacts {
 class FixTrigger {
   static of(facts: FixTriggerFacts): FixStepTrigger {
     return new FixStepTrigger({
+      statusCounter: facts.statusCounter ?? ONE_ISSUE_IN_NEEDS_FIX,
       issueStatusReader: facts.issueStatusReader ?? new StubIssueStatusReader(),
       stepStarter: facts.stepStarter,
     });
@@ -55,6 +76,16 @@ class FixTrigger {
 }
 
 describe("FixStepTrigger.trigger", () => {
+  it("decides no fix is due and starts nothing when no Issue is in Needs Fix", async () => {
+    const stepStarter = new RecordingStepStarter();
+    const issueStatusReader = new StubIssueStatusReader({ "KUD-42": "In Review" });
+
+    const decision = await FixTrigger.of({ statusCounter: new StubStatusCounter({}), issueStatusReader, stepStarter }).trigger(await FixTrigger.context(CHANGES_REQUESTED));
+
+    assert.deepEqual(decision, { kind: "none-due" });
+    assert.deepEqual(stepStarter.requests, []);
+  });
+
   it("starts the fix Step once, naming the event PR's Issue when it is in Needs Fix", async () => {
     const stepStarter = new RecordingStepStarter();
     const issueStatusReader = new StubIssueStatusReader({ "KUD-42": "Needs Fix" });
