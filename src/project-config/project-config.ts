@@ -7,6 +7,7 @@ export interface CapsConfig {
   readonly maxInReview: number;
   readonly maxBuildsPerDay: number;
   readonly maxGateRounds: number;
+  readonly maxFixing: number;
 }
 
 export class HarnessConfig {
