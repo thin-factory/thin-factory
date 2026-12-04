@@ -55,4 +55,12 @@ describe("CapsSnapshotReader.read", () => {
     assert.equal(snapshot.buildsStartedToday, 3);
     assert.deepEqual(statusCounter.movesSinceAsked, [UTC_MIDNIGHT, UTC_MIDNIGHT]);
   });
+
+  it("counts moves into Fixing since 00:00 UTC as fix Builds started today", async () => {
+    const statusCounter = new StubStatusCounter({ movesInto: { "In Progress": 2, Fixing: 1, "Needs Fix": 5 } });
+
+    const snapshot = await new CapsSnapshotReader(statusCounter, () => NOW).read();
+
+    assert.equal(snapshot.fixBuildsStartedToday, 1);
+  });
 });
