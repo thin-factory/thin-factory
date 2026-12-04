@@ -8,9 +8,13 @@ export class LocalStepStarter implements StepStarter {
     this.output = output;
   }
 
-  start(request: StepStartRequest): Promise<void> {
-    const issueOption = request.issue === undefined ? "" : ` --issue ${request.issue}`;
-    this.output.write(`${request.step} due: thin-factory run ${request.step}${issueOption}\n`);
+  start(requests: readonly StepStartRequest[]): Promise<void> {
+    for (const request of requests) this.output.write(LocalStepStarter.dueLineOf(request));
     return Promise.resolve();
+  }
+
+  private static dueLineOf(request: StepStartRequest): string {
+    const issueOption = request.issue === undefined ? "" : ` --issue ${request.issue}`;
+    return `${request.step} due: thin-factory run ${request.step}${issueOption}\n`;
   }
 }

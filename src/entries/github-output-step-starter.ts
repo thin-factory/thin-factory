@@ -12,9 +12,13 @@ export class GithubOutputStepStarter implements StepStarter {
     this.outputFilePath = outputFilePath;
   }
 
-  async start(request: StepStartRequest): Promise<void> {
+  async start(requests: readonly StepStartRequest[]): Promise<void> {
+    for (const request of requests) await appendFile(this.outputFilePath, GithubOutputStepStarter.outputLinesOf(request));
+  }
+
+  private static outputLinesOf(request: StepStartRequest): string {
     const stepLine = `${GithubOutputStepStarter.STEP_OUTPUT}=${request.step}\n`;
     const issueLine = request.issue === undefined ? "" : `${GithubOutputStepStarter.ISSUE_OUTPUT}=${request.issue}\n`;
-    await appendFile(this.outputFilePath, `${stepLine}${issueLine}`);
+    return `${stepLine}${issueLine}`;
   }
 }

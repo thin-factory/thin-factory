@@ -17,7 +17,7 @@ describe("GithubOutputStepStarter.start", () => {
   it("appends the due Step and its Issue to GITHUB_OUTPUT", async () => {
     const outputFile = await GithubOutputFile.withSelectedSteps();
 
-    await new GithubOutputStepStarter(outputFile).start({ step: "fix", issue: "KUD-42" });
+    await new GithubOutputStepStarter(outputFile).start([{ step: "fix", issue: "KUD-42" }]);
 
     assert.equal(await readFile(outputFile, "utf8"), 'steps=["gate"]\nstart_step=fix\nstart_issue=KUD-42\n');
   });
@@ -25,7 +25,7 @@ describe("GithubOutputStepStarter.start", () => {
   it("appends only the due Step when no Issue is named", async () => {
     const outputFile = await GithubOutputFile.withSelectedSteps();
 
-    await new GithubOutputStepStarter(outputFile).start({ step: "fix" });
+    await new GithubOutputStepStarter(outputFile).start([{ step: "fix" }]);
 
     assert.equal(await readFile(outputFile, "utf8"), 'steps=["gate"]\nstart_step=fix\n');
   });
