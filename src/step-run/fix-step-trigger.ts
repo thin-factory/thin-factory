@@ -43,7 +43,7 @@ export class FixStepTrigger {
 
   async trigger(context: StepRunContext): Promise<FixTriggerDecision> {
     const decision = await this.decide(context);
-    if (decision.kind === "start") await this.collaborators.stepStarter.start(FixStepTrigger.startRequestOf(decision));
+    if (decision.kind === "start") await this.collaborators.stepStarter.start([FixStepTrigger.startRequestOf(decision)]);
     if (decision.kind === "waiting") await this.writeWaitingLine(decision, context);
     return decision;
   }

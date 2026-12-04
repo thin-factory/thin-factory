@@ -59,8 +59,8 @@ class StubIssueStatusReader implements TrackerIssueStatusReader {
 class RecordingStepStarter implements StepStarter {
   readonly requests: StepStartRequest[] = [];
 
-  start(request: StepStartRequest): Promise<void> {
-    this.requests.push(request);
+  start(requests: readonly StepStartRequest[]): Promise<void> {
+    this.requests.push(...requests);
     return Promise.resolve();
   }
 }
