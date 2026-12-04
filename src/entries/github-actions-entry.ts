@@ -1,6 +1,6 @@
 import { appendFile, readFile } from "node:fs/promises";
 import { z } from "zod";
-import type { ProjectConfig } from "../project-config/project-config.ts";
+import { BUILD_STRATEGIES, type ProjectConfig } from "../project-config/project-config.ts";
 import {
   STEP_NAMES,
   type ChecksCompletedEvent,
@@ -50,7 +50,7 @@ export class GithubActionsEntry {
   private static readonly SCHEDULE_PAYLOAD_SCHEMA = z.object({ schedule: z.string() });
 
   private static readonly WORKFLOW_DISPATCH_PAYLOAD_SCHEMA = z.object({
-    inputs: z.object({ step: z.enum(STEP_NAMES), issue: z.string().optional() }),
+    inputs: z.object({ step: z.enum(STEP_NAMES), issue: z.string().optional(), build_strategy: z.enum(BUILD_STRATEGIES).or(z.literal("").transform(() => undefined)).optional() }),
   });
 
   private static readonly OPENING_PULL_REQUEST_ACTIONS: readonly string[] = ["opened", "reopened", "synchronize"];
@@ -209,10 +209,10 @@ export class GithubActionsEntry {
   private static dispatchEventOf(payload: unknown): DispatchEvent | undefined {
     const parsed = GithubActionsEntry.WORKFLOW_DISPATCH_PAYLOAD_SCHEMA.safeParse(payload);
     if (!parsed.success) return undefined;
-    const { step, issue } = parsed.data.inputs;
-    const hasIssue = issue !== undefined && issue.length > 0;
-    if (!hasIssue) return { kind: "dispatch", step };
-    return { kind: "dispatch", step, issue };
+    const { step, issue, build_strategy: buildStrategy } = parsed.data.inputs;
+    const issueFact = issue === undefined || issue.length === 0 ? {} : { issue };
+    const buildStrategyFact = buildStrategy === undefined ? {} : { buildStrategy };
+    return { kind: "dispatch", step, ...issueFact, ...buildStrategyFact };
   }
 
   private static pullRequestEventOf(payload: unknown): PullRequestOpenedEvent | PullRequestClosedEvent | PullRequestMergedEvent | undefined {
