@@ -10,7 +10,18 @@ Every run ends with the Issue In Review with its PR opened or its fix pushed, or
 2. Its PRs: every PR on `thin-factory/<identifier>`, open or closed (`providers/github/usage.md`).
 3. `.thin-factory/project.md`, the Overlay `.thin-factory/steps/build.md`, and the Project's `AGENTS.md`.
 
-Then write one Status Line, `Thin Factory · Build started` (`kits/shared/status-line.md`).
+Then choose the kind of Build (§2) and write one Status Line (`kits/shared/status-line.md`):
+
+- **Your Step is `fix` and the kind is fix**: `Thin Factory · Fix Build started (<reason>)`, on the Issue and on its open PR (`gh pr comment`, `providers/github/usage.md`). Judge the reason from the latest Report on the Issue:
+
+  | Latest Report | Reason |
+  | --- | --- |
+  | Owner note | `Owner asked for changes` |
+  | Gate failed, because the PR conflicts with the default branch | `conflicts with the default branch` |
+  | Gate failed, for any other finding | `Gate failed` |
+  | any other Report, or none since the Issue last went In Review | `moved to Needs Fix by hand` |
+
+- **Every other Build**: `Thin Factory · Build started`, on the Issue. This covers every Build of the `build` Step, including a fix of an Issue the Owner moved to Todo by hand, and a `fix` Step that found no open PR.
 
 ## 2. Choose the kind of Build
 
