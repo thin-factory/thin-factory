@@ -31,7 +31,7 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 - After an Owner Decision or Gate run whose agent ran, the run job dispatches `fix` when an Issue is in Needs Fix and `max_fix_builds_per_day` leaves room. A fix the daily cap holds, or an Issue the Owner moved to Needs Fix by hand, waits for the next scheduled `fix` run, at :30 each hour by default (`schedules.fix`), or for the Owner to dispatch `fix`. A local `thin-factory run owner-decision` or `run gate` only prints the `fix` command.
 - The dispatched `fix` run waits in the `fix` concurrency group and picks among every Issue in Needs Fix. The Issue it names is a hint only: GitHub replaces a pending run in the group with a newer one.
 - The agent timeout stops the agent process only, not the processes it started.
-- The follow-up step that dispatches `fix` holds the run's `github.token`, with `actions: write`, after the agent exits. A process the agent left running could read it from that step's environment.
+- The follow-up step that dispatches the Steps a run starts, such as `fix`, holds the run's `github.token`, with `actions: write`, after the agent exits. A process the agent left running could read it from that step's environment.
 
 ### Build
 
