@@ -1,3 +1,5 @@
+import type { BuildStrategy } from "../project-config/project-config.ts";
+
 export const STEP_NAMES = ["triage", "build", "fix", "gate", "owner-decision"] as const;
 
 export type StepName = (typeof STEP_NAMES)[number];
@@ -28,6 +30,7 @@ export interface DispatchEvent {
   readonly step: StepName;
   readonly issue?: string;
   readonly pullRequestNumber?: number;
+  readonly buildStrategy?: BuildStrategy;
 }
 
 export interface PullRequestFacts {
