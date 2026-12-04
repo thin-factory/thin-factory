@@ -49,7 +49,15 @@ export class BuildStepRunner {
   private async runNamedIssue(context: StepRunContext, identifier: string): Promise<BuildRunOutcome> {
     const [candidate] = await this.collaborators.pickReader.read([identifier]);
     if (candidate?.statusName === PickGuard.IN_PROGRESS_STATUS) return this.buildClaimedIssue(context, "build", candidate.identifier);
+    if (candidate?.statusName === PickGuard.TODO_STATUS) return this.claimAndBuild(context, candidate);
     return this.runPicked(context, "build");
+  }
+
+  private async claimAndBuild(context: StepRunContext, candidate: PickCandidate): Promise<BuildRunOutcome> {
+    const pickResult = PickGuard.firstEligible([candidate], "build");
+    if (pickResult.kind === "idle") return { kind: "idle", reason: BuildStepRunner.idleReasonOf(pickResult.rejections) };
+    await this.collaborators.issueClaim.moveTo(candidate.issueId, pickResult.claimStatus);
+    return this.buildClaimedIssue(context, "build", candidate.identifier);
   }
 
   private async runPicked(context: StepRunContext, step: BuildStepName): Promise<BuildRunOutcome> {
