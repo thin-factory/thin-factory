@@ -322,6 +322,34 @@ describe("BuildStepRunner.run for the build Step dispatched with an Issue", () =
     assert.deepEqual(issueClaim.claims, []);
   });
 
+  it("idles at max_building without claiming or any agent call when the Todo Issue would exceed it", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-42"] });
+    const pickReader = new StubPickReader([PickCandidates.todo("KUD-42")]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+    const capsSnapshotReader = new StubCapsSnapshotReader({ ...BELOW_EVERY_CAP, inProgressCount: 1 });
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim, { capsSnapshotReader }).run(await BuildRun.dispatchedContext(harnessStub, "build", "KUD-42"), "build");
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "max_building reached (1/1)" });
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.deepEqual(issueClaim.claims, []);
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
+
+  it("idles at max_in_review without claiming or any agent call for the Todo Issue", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-42"] });
+    const pickReader = new StubPickReader([PickCandidates.todo("KUD-42")]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+    const capsSnapshotReader = new StubCapsSnapshotReader({ ...BELOW_EVERY_CAP, inReviewCount: 3 });
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim, { capsSnapshotReader }).run(await BuildRun.dispatchedContext(harnessStub, "build", "KUD-42"), "build");
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "max_in_review reached (3/3)" });
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.deepEqual(issueClaim.claims, []);
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
+
   it("leaves the fix Step dispatched with an Issue to its pick call", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
     const pickReader = new StubPickReader([PickCandidates.needsFix("KUD-7")]);
