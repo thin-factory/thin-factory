@@ -563,6 +563,22 @@ describe("bin/thin-factory run", () => {
     assert.equal(outcome.stdout, "event dispatch (fix) → fix\nfix: idle, nothing picked\n");
   });
 
+  it("idles the fix Build at max_fix_builds_per_day before any agent call, naming the cap", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_TRACKER}caps: { max_fix_builds_per_day: 1 }\n`);
+    const moveIntoFixingNow = { history: { nodes: [{ createdAt: new Date().toISOString(), toState: { name: "Fixing" } }] } };
+    const movesIntoFixing = { data: { issues: { nodes: [moveIntoFixingNow], pageInfo: { hasNextPage: false, endCursor: null } } } };
+
+    const outcome = await ThinFactoryExecutable.run(["run", "fix"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf({ IssuesByStatus: NO_ISSUES, MovesIntoStatusSince: movesIntoFixing }) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (fix) → fix\nfix: idle, max_fix_builds_per_day reached (1/1)\n");
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+  });
+
   it("refuses to run the fix Build without LINEAR_API_KEY or tracker.team, naming both, without calling an agent", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: [] });
     const projectDirectory = await ConfiguredProject.withoutConfig();
