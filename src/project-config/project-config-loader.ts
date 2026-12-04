@@ -46,6 +46,7 @@ export class ProjectConfigLoader {
       max_builds_per_day: z.number().int().nonnegative().default(3),
       max_gate_rounds: z.number().int().positive().default(3),
       max_fixing: z.number().int().nonnegative().default(1),
+      max_fix_builds_per_day: z.number().int().nonnegative().default(10),
     })
     .prefault({})
     .transform((caps) => ({
@@ -54,6 +55,7 @@ export class ProjectConfigLoader {
       maxBuildsPerDay: caps.max_builds_per_day,
       maxGateRounds: caps.max_gate_rounds,
       maxFixing: caps.max_fixing,
+      maxFixBuildsPerDay: caps.max_fix_builds_per_day,
     }));
 
   private static readonly SCHEMA: z.ZodType<ProjectConfig> = z
