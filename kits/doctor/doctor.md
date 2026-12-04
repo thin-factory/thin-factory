@@ -27,7 +27,7 @@ The Owner is present, but Doctor asks nothing until the result is shown. `<thin-
 | Settings present | `tracker.team`, `code_host.repository`, `owners` (at least one login) and both `identities` are set. Builds and the Gate refuse to run without the first two; without `owners` no Owner word reaches the Owner Decision | `✗` naming each missing key and what it is for |
 | Version pinned | `thin_factory_version` is a full 40-character commit SHA that `git -C <thin-factory> cat-file -e "<thin_factory_version>^{commit}"` finds, or a release tag: `git -C <thin-factory> show-ref --verify refs/tags/<thin_factory_version>` succeeds. A branch name passes neither | `✗` naming the value and the latest release tag |
 | Schema file | `.thin-factory/config.schema.json` is byte for byte `schema/project-config.schema.json` in `<thin-factory>` | copy it over: `↻ fixed` |
-| Guard scripts run | `node <thin-factory>/bin/thin-factory route schedule --schedule build` exits 0 and prints `event schedule (build) → build`. It runs the Router and loads the guards, with the pinned Thin Factory and this Node | `✗` quoting the error, with the Node version when it is below 24 |
+| Guard scripts run | `node <thin-factory>/bin/thin-factory route schedule --schedule build` exits 0 and prints `event schedule (build) → build`, and `route schedule --schedule fix` prints `event schedule (fix) → fix`. It runs the Router and loads the guards, with the pinned Thin Factory and this Node | `✗` quoting the error, with the Node version when it is below 24 |
 
 ### Linear
 
