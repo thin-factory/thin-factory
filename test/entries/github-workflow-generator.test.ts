@@ -40,7 +40,9 @@ interface GeneratedWorkflow {
   readonly jobs: { readonly route: WorkflowJob; readonly run: WorkflowJob };
   readonly on: {
     readonly schedule: readonly { readonly cron: string }[];
-    readonly workflow_dispatch: { readonly inputs: { readonly step: WorkflowDispatchInput; readonly issue: WorkflowDispatchInput } };
+    readonly workflow_dispatch: {
+      readonly inputs: { readonly step: WorkflowDispatchInput; readonly issue: WorkflowDispatchInput; readonly build_strategy: WorkflowDispatchInput };
+    };
     readonly workflow_run?: { readonly workflows: readonly string[]; readonly types: readonly string[] };
     readonly pull_request: { readonly types: readonly string[] };
     readonly pull_request_review: { readonly types: readonly string[] };
@@ -103,6 +105,14 @@ describe("GithubWorkflowGenerator.generate triggers", () => {
     assert.equal(inputs.step.required, true);
     assert.equal(inputs.issue.type, "string");
     assert.equal(inputs.issue.required, false);
+  });
+
+  it("takes the build_strategy of the run that started a dispatch as an optional input", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    const buildStrategyInput = workflow.on.workflow_dispatch.inputs.build_strategy;
+    assert.equal(buildStrategyInput.type, "string");
+    assert.equal(buildStrategyInput.required, false);
   });
 });
 
@@ -324,8 +334,11 @@ describe("GithubWorkflowGenerator.generate follow-up Step start", () => {
     assert.equal(
       startStep.run,
       [
-        "jq -r '.[] | [.step, .issue // \"\"] | @tsv' <<< \"$START_REQUESTS\" | while IFS=$'\\t' read -r step issue; do",
-        '  gh workflow run thin-factory.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f step="$step" ${issue:+-f "issue=$issue"}',
+        "jq -c '.[]' <<< \"$START_REQUESTS\" | while read -r start_request; do",
+        "  step=$(jq -r '.step' <<< \"$start_request\")",
+        "  issue=$(jq -r '.issue // \"\"' <<< \"$start_request\")",
+        "  build_strategy=$(jq -r '.buildStrategy // \"\"' <<< \"$start_request\")",
+        '  gh workflow run thin-factory.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f step="$step" ${issue:+-f "issue=$issue"} ${build_strategy:+-f "build_strategy=$build_strategy"}',
         "done",
         "",
       ].join("\n"),
