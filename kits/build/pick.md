@@ -7,7 +7,7 @@ A Build runs as two calls. Your prompt says which one this is:
 
 In the pick call you return orphaned Builds, then write a ranked list of Issues to build. The Thin Factory checks your list and claims the first Issue that may be built. You never move an Issue to In Progress or Fixing yourself.
 
-Your prompt's `picks from` line says which status you pick from: Todo for the `build` Step, Needs Fix for the `fix` Step. The `fix` Step claims into Fixing. The `build` Step still ranks fixes of open PRs too (§2).
+Your prompt's `picks from` line says which status you pick from: Todo for the `build` Step, which claims into In Progress, and Needs Fix for the `fix` Step, which claims into Fixing.
 
 ## 1. Return orphaned Builds
 
@@ -34,10 +34,7 @@ These are the only Issues you change in the pick call.
 
 For the `fix` Step, list only Issues in Needs Fix, oldest Needs Fix first.
 
-For the `build` Step, list the candidates, best first:
-
-1. **Fixes of open PRs.** An Issue in Needs Fix whose `thin-factory/<id>` PR is still open needs a fix Build: the Gate failed it, or the Owner asked for changes or moved it there by hand. These come first, oldest Needs Fix first. An Issue in Needs Fix with no open PR ranks with the Ready Issues below, and `kits/build/build.md`'s PR table builds it fresh or reimplements it.
-2. **Ready Issues** in Todo by priority, then by order (`providers/linear/mapping.md`). Urgent before High before Medium before Low; no priority comes last.
+For the `build` Step, list only Ready Issues in Todo, by priority, then by order (`providers/linear/mapping.md`). Urgent before High before Medium before Low; no priority comes last. A Todo Issue with an open `thin-factory/<id>` PR, which the Owner moved there by hand, ranks like any other, and `kits/build/build.md`'s PR table fixes it on its branch.
 
 Leave out what the Thin Factory would reject anyway, so the list stays short:
 
@@ -45,7 +42,7 @@ Leave out what the Thin Factory would reject anyway, so the list stays short:
 - Issues with an open Blocker: one not Done or Canceled.
 - Parents of Sub-Issues. Their Sub-Issues are built instead.
 
-When your prompt's Thin Factory Event is a `dispatch` with an `issue`, the Owner asked for that Issue. It is only a hint: put it first when it is in a status your Step picks from (Todo or Needs Fix for the `build` Step, Needs Fix for the `fix` Step). When it is not, rank as usual and don't change it.
+When your prompt's Thin Factory Event is a `dispatch` with an `issue`, the Owner asked for that Issue. It is only a hint: put it first when it is in the status your Step picks from. When it is not, rank as usual and don't change it.
 
 ## 3. Write the pick file
 

@@ -1,6 +1,6 @@
 # Build: build
 
-You turn one claimed Issue into one PR. Your prompt says `Build call: build` and names the `claimed Issue`. The Thin Factory has checked that it is in Todo or Needs Fix, not Held, has no open Blocker and no Sub-Issues, and has moved it to In Progress, or to Fixing from Needs Fix. Nobody answers questions during the run.
+You turn one claimed Issue into one PR. Your prompt says `Build call: build` and names the `claimed Issue`. The Thin Factory has checked that it is in the status your Step picks from (Todo for `build`, Needs Fix for `fix`), not Held, has no open Blocker and no Sub-Issues, and has moved it to In Progress, or to Fixing for `fix`. Nobody answers questions during the run.
 
 Every run ends with the Issue In Review with its PR opened or its fix pushed, or back in Backlog with a Report. An Issue you leave in the status the Thin Factory claimed it into (In Progress, or Fixing for a fix), or In Review without that PR or push, is returned by the next Build as an Orphaned Build (`kits/build/pick.md`).
 

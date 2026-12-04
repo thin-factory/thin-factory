@@ -28,7 +28,7 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 - Each workflow in `ci_workflows` sends its own `checks.completed`, so a head with several CI workflows gets several Gate runs. They queue per PR, and the Thin Factory skips the ones that come after a result.
 - A Gate run without a PR (`main.moved`, a sweep) can overlap a PR's Gate run.
 - The Harness command line is installed from npm by exact version, without an integrity hash.
-- A Step never starts another Step. A fix Build after a failed Gate or a revise request waits for the next scheduled Build.
+- A Step never starts another Step. A fix Build after a failed Gate or a revise request waits until the Owner dispatches `fix`.
 - The agent timeout stops the agent process only, not the processes it started.
 
 ### Build
