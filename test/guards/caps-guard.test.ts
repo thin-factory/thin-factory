@@ -31,14 +31,28 @@ describe("CapsGuard.beforePick", () => {
   });
 });
 
-describe("CapsGuard.afterPick", () => {
+describe("CapsGuard.afterPick for the build Step", () => {
   it("passes below max_building", () => {
-    assert.deepEqual(CapsGuard.afterPick(BELOW_EVERY_CAP, CAPS), { kind: "within" });
+    assert.deepEqual(CapsGuard.afterPick(BELOW_EVERY_CAP, CAPS, "build"), { kind: "within" });
   });
 
   it("idles at max_building, naming the cap and its counts", () => {
     const snapshot = { ...BELOW_EVERY_CAP, buildingCount: 1 };
 
-    assert.deepEqual(CapsGuard.afterPick(snapshot, CAPS), { kind: "idle", reason: "max_building reached (1/1)" });
+    assert.deepEqual(CapsGuard.afterPick(snapshot, CAPS, "build"), { kind: "idle", reason: "max_building reached (1/1)" });
+  });
+});
+
+describe("CapsGuard.afterPick for the fix Step", () => {
+  it("idles at max_fixing, naming the cap and its counts", () => {
+    const snapshot = { ...BELOW_EVERY_CAP, fixingCount: 1 };
+
+    assert.deepEqual(CapsGuard.afterPick(snapshot, CAPS, "fix"), { kind: "idle", reason: "max_fixing reached (1/1)" });
+  });
+
+  it("ignores max_building", () => {
+    const snapshot = { ...BELOW_EVERY_CAP, buildingCount: 1 };
+
+    assert.deepEqual(CapsGuard.afterPick(snapshot, CAPS, "fix"), { kind: "within" });
   });
 });

@@ -242,4 +242,18 @@ describe("BuildStepRunner.run for the fix Step", () => {
     assert.deepEqual(issueClaim.claims, [{ issueId: "id-KUD-7", statusName: "Fixing", afterBuildCall: false }]);
     assert.match((await harnessStub.recordedBuildInput()) ?? "", /^You are the Thin Factory's fix Step agent\./);
   });
+
+  it("idles after the pick call at max_fixing, without claiming or building", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
+    const pickReader = new StubPickReader([PickCandidates.needsFix("KUD-7")]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+    const capsSnapshotReader = new StubCapsSnapshotReader(BELOW_EVERY_CAP, { ...BELOW_EVERY_CAP, fixingCount: 1 });
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim, capsSnapshotReader).run(await BuildRun.context(harnessStub), "fix");
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "max_fixing reached (1/1)" });
+    assert.match((await harnessStub.recordedPickInput()) ?? "", /^Build call: pick\n- picks from: Needs Fix$/m);
+    assert.deepEqual(issueClaim.claims, []);
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
 });
