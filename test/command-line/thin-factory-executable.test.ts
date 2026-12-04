@@ -628,6 +628,35 @@ describe("bin/thin-factory entry github", () => {
     assert.equal(await harnessStub.recordedBuildInput(), undefined);
   });
 
+  it("writes the build due to GITHUB_OUTPUT after the build call of a dispatched Build ends, failed or not, under the continuous build_strategy", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_TRACKER}${CONFIG_WITH_CONTINUOUS_BUILDS}`);
+    const dispatchEventPath = path.join(projectDirectory, "workflow-dispatch.json");
+    await writeFile(dispatchEventPath, JSON.stringify({ inputs: { step: "build", issue: "KUD-42" } }));
+    const inProgressIssue = { id: "id-KUD-42", identifier: "KUD-42", state: { name: "In Progress" }, labels: { nodes: [] }, inverseRelations: { nodes: [] }, children: { nodes: [] } };
+    const linearAnswers = { ...ONE_ISSUE_IN_TODO, PickCandidates: { data: { issues: { nodes: [inProgressIssue] } } } };
+
+    for (const buildExitCode of [0, FAILING_EXIT_CODE]) {
+      const harnessStub = await HarnessStub.install(buildExitCode);
+      const outputFile = await GithubActionsRun.outputFile();
+
+      const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "build"], {
+        workingDirectory: projectDirectory,
+        environment: {
+          PATH: harnessStub.searchPath(),
+          ...GithubActionsRun.REPOSITORY_AND_TOKEN,
+          ...ProviderPreloads.environmentOf({}, linearAnswers),
+          GITHUB_EVENT_NAME: "workflow_dispatch",
+          GITHUB_EVENT_PATH: dispatchEventPath,
+          GITHUB_OUTPUT: outputFile,
+        },
+      });
+
+      assert.equal(outcome.exitCode, buildExitCode, outcome.stderr);
+      assert.match(await harnessStub.recordedInput(), /^Build call: build\n- claimed Issue: KUD-42$/m);
+      assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"build"}]\n', `build call exit code ${String(buildExitCode)}`);
+    }
+  });
+
   it("names a failed PR lookup in one line, without a stack trace, and writes no Step list", async () => {
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_OWNER);
     const issueCommentEventPath = fileURLToPath(new URL("../fixtures/github-events/issue-comment.json", import.meta.url));
@@ -947,6 +976,21 @@ describe("bin/thin-factory run", () => {
     assert.equal(outcome.exitCode, 0, outcome.stderr);
     assert.equal(outcome.stdout, "event dispatch (fix) → fix\n");
     assert.match((await harnessStub.recordedPickInput()) ?? "", /^Build call: pick\n- picks from: Needs Fix$/m);
+    assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: KUD-7$/m);
+  });
+
+  it("prints no build due after a fix Build under the continuous build_strategy", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_TRACKER}${CONFIG_WITH_CONTINUOUS_BUILDS}`);
+    const linearAnswers = { ...ONE_ISSUE_IN_TODO, "IssuesByStatus:Needs Fix": ONE_ISSUE, ...FixBuildAnswers.claimingNeedsFixIssue("KUD-7") };
+
+    const outcome = await ThinFactoryExecutable.run(["run", "fix"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf(linearAnswers) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (fix) → fix\n");
     assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: KUD-7$/m);
   });
 
