@@ -9,6 +9,7 @@ describe("RouteTable.default", () => {
       { on: "schedule", step: "build", when: { schedule: "build" } },
       { on: "dispatch", step: "triage", when: { step: "triage" } },
       { on: "dispatch", step: "build", when: { step: "build" } },
+      { on: "dispatch", step: "fix", when: { step: "fix" } },
       { on: "dispatch", step: "gate", when: { step: "gate" } },
       { on: "dispatch", step: "owner-decision", when: { step: "owner-decision" } },
       { on: "checks.completed", step: "gate", when: { pullRequestBranch: "thin-factory/*" } },

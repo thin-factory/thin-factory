@@ -29,6 +29,12 @@ describe("Router.select step filter", () => {
     assert.deepEqual(decision.steps, ["triage"]);
   });
 
+  it("selects the fix Step for a dispatch of the fix Step", () => {
+    const decision = new Router(RouteTable.default(), NO_ROLES).select({ kind: "dispatch", step: "fix" });
+
+    assert.equal(decision.describe(), "event dispatch (fix) → fix");
+  });
+
   it("never matches a step filter against an event without a Step", () => {
     const stepFilteredTable = RouteTable.parse("- on: schedule\n  step: build\n  when: { step: gate }\n");
 
