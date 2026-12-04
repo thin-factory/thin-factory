@@ -2,6 +2,7 @@ import type { AgentRunOutcome } from "../agent-run/agent-runner.ts";
 import type { GithubGateRoundReader } from "../guards/github-gate-round-reader.ts";
 import type { GithubPullRequestHeadReader, GateHeadFacts } from "../guards/github-pull-request-head-reader.ts";
 import { GateRoundGuard } from "../guards/gate-round-guard.ts";
+import { ThinFactoryBranch } from "../routing/thin-factory-branch.ts";
 import type { ThinFactoryEvent } from "../routing/thin-factory-event.ts";
 import type { TrackerIssueStatusReader } from "../tracker/tracker-issue-status-reader.ts";
 import type { StepRunContext, StepRunner } from "./step-runner.ts";
@@ -19,8 +20,6 @@ export type GateRunOutcome = AgentRunOutcome | GateHold;
 
 export class GateStepRunner {
   private static readonly SHORT_SHA_LENGTH = 7;
-
-  private static readonly THIN_FACTORY_BRANCH_PREFIX = "thin-factory/";
 
   private static readonly IN_REVIEW_STATUS = "In Review";
 
@@ -46,17 +45,11 @@ export class GateStepRunner {
     if (head.unfinishedWorkflows.length > 0) return { kind: "waiting", reason: `CI not finished on ${shortSha} (${head.unfinishedWorkflows.join(", ")})` };
     const isOwnerDispatch = event.kind === "dispatch";
     if (head.hasGateResultAfterChecks && !isOwnerDispatch) return { kind: "skipped", reason: `${shortSha} already judged` };
-    const identifier = GateStepRunner.issueIdentifierOf(head.branch);
+    const identifier = ThinFactoryBranch.issueIdentifierOf(head.branch);
     if (identifier === undefined) return { kind: "skipped", reason: `${head.branch} is not a Thin Factory branch` };
     const status = await this.collaborators.issueStatusReader.statusOf(identifier);
     if (status !== GateStepRunner.IN_REVIEW_STATUS) return { kind: "skipped", reason: `${identifier} is ${status}, not ${GateStepRunner.IN_REVIEW_STATUS}` };
     return undefined;
-  }
-
-  private static issueIdentifierOf(branch: string): string | undefined {
-    const isThinFactoryBranch = branch.startsWith(GateStepRunner.THIN_FACTORY_BRANCH_PREFIX) && branch.length > GateStepRunner.THIN_FACTORY_BRANCH_PREFIX.length;
-    if (!isThinFactoryBranch) return undefined;
-    return branch.slice(GateStepRunner.THIN_FACTORY_BRANCH_PREFIX.length);
   }
 
   private static pullRequestNumberOf(event: ThinFactoryEvent): number | undefined {

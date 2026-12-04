@@ -1,0 +1,10 @@
+import type { StepName } from "../routing/thin-factory-event.ts";
+
+export interface StepStartRequest {
+  readonly step: StepName;
+  readonly issue?: string;
+}
+
+export interface StepStarter {
+  start(request: StepStartRequest): Promise<void>;
+}

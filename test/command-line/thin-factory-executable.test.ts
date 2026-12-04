@@ -7,8 +7,8 @@ import { describe, it } from "node:test";
 import { ProcessRunner, type ProcessOutcome } from "../../src/agent-run/process-runner.ts";
 import { GithubWorkflowGenerator } from "../../src/entries/github-workflow-generator.ts";
 import { HarnessStub } from "../support/harness-stub.ts";
-import { GithubApiPreload } from "../support/github-api-preload.ts";
-import { LinearApiPreload } from "../support/linear-api-preload.ts";
+import { GithubApiPreload, type GithubPreloadAnswers } from "../support/github-api-preload.ts";
+import { LinearApiPreload, type LinearAnswers } from "../support/linear-api-preload.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
 
 const THIN_FACTORY_EXECUTABLE = fileURLToPath(new URL("../../bin/thin-factory", import.meta.url));
@@ -45,6 +45,10 @@ const ONE_FAILED_GATE_ROUND = {
 };
 
 const NO_ISSUES = { data: { issues: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } };
+
+const NOTHING_TO_FIX = { IssuesByStatus: NO_ISSUES, MovesIntoStatusSince: NO_ISSUES };
+
+const ONE_ISSUE_TO_FIX = { ...NOTHING_TO_FIX, "IssuesByStatus:Needs Fix": { data: { issues: { nodes: [{ id: "id-KUD-42" }], pageInfo: { hasNextPage: false, endCursor: null } } } } };
 
 const ONE_ISSUE = { data: { issues: { nodes: [{ id: "id-KUD-7" }], pageInfo: { hasNextPage: false, endCursor: null } } } };
 
@@ -190,17 +194,29 @@ class FixBuildAnswers {
   }
 }
 
-class GateProviders {
-  static environmentOf(githubAnswers: Readonly<Record<string, unknown>>, issueStatus = "In Review"): NodeJS.ProcessEnv {
+class ProviderPreloads {
+  static environmentOf(githubAnswers: GithubPreloadAnswers, linearAnswers: LinearAnswers): NodeJS.ProcessEnv {
     const githubPreload = GithubApiPreload.environmentOf(githubAnswers);
-    const linearPreload = LinearApiPreload.environmentOf({ IssueStatus: { data: { issue: { identifier: "KUD-42", state: { name: issueStatus } } } } });
+    const linearPreload = LinearApiPreload.environmentOf(linearAnswers);
     return {
       ...githubPreload,
       ...linearPreload,
       NODE_OPTIONS: `${githubPreload.NODE_OPTIONS ?? ""} ${linearPreload.NODE_OPTIONS ?? ""}`,
-      GH_TOKEN: "reviewer-token",
       LINEAR_API_KEY: "lin_api_key",
     };
+  }
+}
+
+interface GateLinearFacts {
+  readonly issueStatus?: string;
+  readonly linearAnswers?: LinearAnswers;
+}
+
+class GateProviders {
+  static environmentOf(githubAnswers: GithubPreloadAnswers, facts: GateLinearFacts = {}): NodeJS.ProcessEnv {
+    const issueStatusAnswer = { IssueStatus: { data: { issue: { identifier: "KUD-42", state: { name: facts.issueStatus ?? "In Review" } } } } };
+    const linearAnswers = { ...issueStatusAnswer, ...NOTHING_TO_FIX, ...facts.linearAnswers };
+    return { ...ProviderPreloads.environmentOf(githubAnswers, linearAnswers), GH_TOKEN: "reviewer-token" };
   }
 }
 
@@ -309,7 +325,7 @@ describe("bin/thin-factory entry github", () => {
 
   it("runs the Owner Decision for an Owner's comment on a Thin Factory PR, stating the PR number in the agent's prompt", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_OWNER);
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_OWNER}${CONFIG_WITH_TRACKER}`);
     const issueCommentEventPath = fileURLToPath(new URL("../fixtures/github-events/issue-comment.json", import.meta.url));
     const githubAnswers = { "/repos/mohasarc/sandbox/pulls/57": { head: { ref: "thin-factory/KUD-42", repo: { full_name: "mohasarc/sandbox" } } } };
 
@@ -318,7 +334,7 @@ describe("bin/thin-factory entry github", () => {
       environment: {
         PATH: harnessStub.searchPath(),
         ...GithubActionsRun.REPOSITORY_AND_TOKEN,
-        ...GithubApiPreload.environmentOf(githubAnswers),
+        ...ProviderPreloads.environmentOf(githubAnswers, NOTHING_TO_FIX),
         GITHUB_EVENT_NAME: "issue_comment",
         GITHUB_EVENT_PATH: issueCommentEventPath,
         GITHUB_OUTPUT: await GithubActionsRun.outputFile(),
@@ -423,11 +439,11 @@ describe("bin/thin-factory run", () => {
 
   it("runs the Owner Decision agent with its Kit for the PR named by --pr", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const projectDirectory = await ConfiguredProject.withoutConfig();
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
 
     const outcome = await ThinFactoryExecutable.run(["run", "owner-decision", "--pr", "57"], {
       workingDirectory: projectDirectory,
-      environment: { PATH: harnessStub.searchPath() },
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf(NOTHING_TO_FIX) },
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
@@ -436,6 +452,33 @@ describe("bin/thin-factory run", () => {
     const ownerDecisionKit = path.join(THIN_FACTORY_DIRECTORY, "kits/owner-decision/owner-decision.md");
     assert.ok(recordedInput.includes(`. ${ownerDecisionKit}\n`), "the prompt lists the Owner Decision Kit");
     assert.match(recordedInput, /^- pullRequestNumber: 57$/m);
+  });
+
+  it("prints the fix due after the Owner Decision agent leaves an Issue in Needs Fix", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
+
+    const outcome = await ThinFactoryExecutable.run(["run", "owner-decision", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf(ONE_ISSUE_TO_FIX) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (owner-decision) → owner-decision\nfix due: thin-factory run fix\n");
+  });
+
+  it("refuses to run the Owner Decision without LINEAR_API_KEY or tracker.team, naming both, without calling an agent", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withoutConfig();
+
+    const outcome = await ThinFactoryExecutable.run(["run", "owner-decision", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath() },
+    });
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /owner-decision needs LINEAR_API_KEY, tracker\.team$/m);
+    await assert.rejects(harnessStub.recordedInput());
   });
 
   it("states the Issue named by --issue in the agent's prompt", async () => {
@@ -639,6 +682,45 @@ describe("bin/thin-factory run", () => {
     assert.match(await harnessStub.recordedInput(), /^Gate round: 2 of 3 \(normal\)$/m);
   });
 
+  it("prints the fix due after the Gate agent leaves an Issue in Needs Fix", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_FOR_GATE);
+
+    const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(ONE_FAILED_GATE_ROUND, { linearAnswers: ONE_ISSUE_TO_FIX }) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (gate) → gate\nfix due: thin-factory run fix\n");
+  });
+
+  it("prints the fix due after a failed Gate agent, exiting with the agent's exit code", async () => {
+    const harnessStub = await HarnessStub.install(FAILING_EXIT_CODE);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_FOR_GATE);
+
+    const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(ONE_FAILED_GATE_ROUND, { linearAnswers: ONE_ISSUE_TO_FIX }) },
+    });
+
+    assert.equal(outcome.exitCode, FAILING_EXIT_CODE, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (gate) → gate\nfix due: thin-factory run fix\n");
+  });
+
+  it("prints no fix due when the Gate skips without calling its agent", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_FOR_GATE);
+
+    const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(ONE_FAILED_GATE_ROUND, { issueStatus: "In Progress", linearAnswers: ONE_ISSUE_TO_FIX }) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (gate) → gate\ngate: skipped, KUD-42 is In Progress, not In Review\n");
+  });
+
   it("waits without calling an agent while a CI workflow the Project lists hasn't finished on the PR head", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_FOR_GATE}ci_workflows: [CI, E2E]\n`);
@@ -665,7 +747,7 @@ describe("bin/thin-factory run", () => {
 
     const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
       workingDirectory: projectDirectory,
-      environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(ONE_FAILED_GATE_ROUND, "In Progress") },
+      environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(ONE_FAILED_GATE_ROUND, { issueStatus: "In Progress" }) },
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
