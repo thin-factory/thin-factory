@@ -61,19 +61,19 @@ describe("LinearStatusCounter.countIssuesIn", () => {
 
 describe("LinearStatusCounter.countMovesIntoSince", () => {
   it("counts moves into the status since the moment over the team's Issues updated since then", async () => {
-    const linearApi = LinearApiStub.answering(await LinearFixture.read("builds-started-today.json"));
+    const linearApi = LinearApiStub.answering(await LinearFixture.read("moves-into-status-since.json"));
 
     const count = await StatusCounting.counterOf(linearApi).countMovesIntoSince("In Progress", UTC_MIDNIGHT);
 
     assert.equal(count, 2);
     assert.deepEqual(linearApi.requests[0]?.body, {
-      query: await GuardQuery.read("builds-started-today.graphql"),
+      query: await GuardQuery.read("moves-into-status-since.graphql"),
       variables: { team: "KUD", since: UTC_MIDNIGHT.toISOString(), first: LinearStatusCounter.ISSUE_PAGE_SIZE, historyFirst: LinearStatusCounter.HISTORY_PAGE_SIZE, after: null },
     });
   });
 
   it("counts only moves into the status it is given", async () => {
-    const linearApi = LinearApiStub.answering(await LinearFixture.read("builds-started-today.json"));
+    const linearApi = LinearApiStub.answering(await LinearFixture.read("moves-into-status-since.json"));
 
     const count = await StatusCounting.counterOf(linearApi).countMovesIntoSince("Fixing", UTC_MIDNIGHT);
 
