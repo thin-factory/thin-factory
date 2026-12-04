@@ -9,6 +9,8 @@ export class LinearApiPreload {
 
   private static readonly OPERATION_NAME_PATTERN = /^\s*(?:query|mutation)\s+(\w+)/;
 
+  private static readonly ANSWERS_GIVEN = new Map<readonly unknown[], number>();
+
   static environmentOf(answers: LinearAnswers): NodeJS.ProcessEnv {
     const preloadUrl = pathToFileURL(fileURLToPath(import.meta.url)).href;
     return { NODE_OPTIONS: `--import=${preloadUrl}`, [LinearApiPreload.ANSWERS_VARIABLE]: JSON.stringify(answers) };
@@ -33,7 +35,14 @@ export class LinearApiPreload {
     const statusAnswer = typeof variables?.status === "string" ? answers[`${operationName}:${variables.status}`] : undefined;
     const answer = statusAnswer ?? answers[operationName];
     if (answer === undefined) return Response.json({ errors: [{ message: `the Linear stub has no answer for ${operationName}` }] });
-    return Response.json(answer);
+    if (!Array.isArray(answer)) return Response.json(answer);
+    return Response.json(LinearApiPreload.nextOf(answer));
+  }
+
+  private static nextOf(successiveAnswers: readonly unknown[]): unknown {
+    const answersGiven = LinearApiPreload.ANSWERS_GIVEN.get(successiveAnswers) ?? 0;
+    LinearApiPreload.ANSWERS_GIVEN.set(successiveAnswers, answersGiven + 1);
+    return successiveAnswers[Math.min(answersGiven, successiveAnswers.length - 1)];
   }
 }
 
