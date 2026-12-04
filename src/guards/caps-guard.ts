@@ -1,9 +1,12 @@
 import type { CapsConfig } from "../project-config/project-config.ts";
+import type { BuildStepName } from "../routing/thin-factory-event.ts";
 
 export interface CapsSnapshot {
   readonly buildingCount: number;
+  readonly fixingCount: number;
   readonly inReviewCount: number;
   readonly buildsStartedToday: number;
+  readonly fixBuildsStartedToday: number;
 }
 
 export type CapsVerdict = { readonly kind: "within" } | { readonly kind: "idle"; readonly reason: string };
@@ -15,14 +18,18 @@ interface CapCount {
 }
 
 export class CapsGuard {
-  static beforePick(snapshot: CapsSnapshot, caps: CapsConfig): CapsVerdict {
+  static beforePick(snapshot: CapsSnapshot, caps: CapsConfig, step: BuildStepName): CapsVerdict {
+    if (step === "fix") {
+      return CapsGuard.firstReached([{ capName: "max_fix_builds_per_day", count: snapshot.fixBuildsStartedToday, limit: caps.maxFixBuildsPerDay }]);
+    }
     return CapsGuard.firstReached([
       { capName: "max_in_review", count: snapshot.inReviewCount, limit: caps.maxInReview },
       { capName: "max_builds_per_day", count: snapshot.buildsStartedToday, limit: caps.maxBuildsPerDay },
     ]);
   }
 
-  static afterPick(snapshot: CapsSnapshot, caps: CapsConfig): CapsVerdict {
+  static afterPick(snapshot: CapsSnapshot, caps: CapsConfig, step: BuildStepName): CapsVerdict {
+    if (step === "fix") return CapsGuard.firstReached([{ capName: "max_fixing", count: snapshot.fixingCount, limit: caps.maxFixing }]);
     return CapsGuard.firstReached([{ capName: "max_building", count: snapshot.buildingCount, limit: caps.maxBuilding }]);
   }
 

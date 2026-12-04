@@ -37,7 +37,7 @@ export class BuildStepRunner {
   }
 
   async run(context: StepRunContext, step: BuildStepName): Promise<BuildRunOutcome> {
-    const capsBeforePick = CapsGuard.beforePick(await this.collaborators.capsSnapshotReader.read(), context.config.caps);
+    const capsBeforePick = CapsGuard.beforePick(await this.collaborators.capsSnapshotReader.read(), context.config.caps, step);
     if (capsBeforePick.kind === "idle") return capsBeforePick;
     const pickDirectory = await mkdtemp(path.join(tmpdir(), "thin-factory-pick-"));
     try {
@@ -52,7 +52,7 @@ export class BuildStepRunner {
     const pickContext = { ...context, environment: { ...context.environment, [BuildStepRunner.PICK_FILE_VARIABLE]: pickFilePath } };
     const pickOutcome = await this.collaborators.stepRunner.run(step, pickContext, { buildCall: { section: "pick", pickStatus: PickGuard.pickStatusOf(step) } });
     if (pickOutcome.kind !== "succeeded") return { kind: "pick-failed", agentOutcome: pickOutcome };
-    const capsAfterPick = CapsGuard.afterPick(await this.collaborators.capsSnapshotReader.read(), context.config.caps);
+    const capsAfterPick = CapsGuard.afterPick(await this.collaborators.capsSnapshotReader.read(), context.config.caps, step);
     if (capsAfterPick.kind === "idle") return capsAfterPick;
     const pickedIdentifiers = await PickFile.read(pickFilePath);
     const candidates = await this.collaborators.pickReader.read(pickedIdentifiers);
