@@ -7,6 +7,7 @@ describe("RouteTable.default", () => {
     assert.deepEqual(RouteTable.default().routes, [
       { on: "schedule", step: "triage", when: { schedule: "triage" } },
       { on: "schedule", step: "build", when: { schedule: "build" } },
+      { on: "schedule", step: "fix", when: { schedule: "fix" } },
       { on: "dispatch", step: "triage", when: { step: "triage" } },
       { on: "dispatch", step: "build", when: { step: "build" } },
       { on: "dispatch", step: "fix", when: { step: "fix" } },

@@ -17,6 +17,10 @@ describe("Router.select", () => {
     assert.deepEqual(router.select({ kind: "schedule", schedule: "build" }).steps, ["build"]);
   });
 
+  it("selects the fix Step for the fix schedule", () => {
+    assert.deepEqual(router.select({ kind: "schedule", schedule: "fix" }).steps, ["fix"]);
+  });
+
   it("selects no Step for a schedule no Route names", () => {
     assert.deepEqual(router.select({ kind: "schedule", schedule: "nightly" }).steps, []);
   });
