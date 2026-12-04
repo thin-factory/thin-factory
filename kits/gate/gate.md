@@ -38,7 +38,7 @@ When `mergeable` is `CONFLICTING`:
 
 1. Set `thin-factory/gate` to `error` on the judged head, with the description `conflicts with main`. An `error` never counts as a round.
 2. Post a Gate failed Report on the Issue (`kits/shared/reports.md`): the PR conflicts with the default branch, and the fix Build merges it in.
-3. Move the Issue to Todo. Stop.
+3. Move the Issue to Needs Fix. Stop.
 
 When it is `UNKNOWN`, GitHub is still computing it: wait a few seconds and read it again, up to five times. Still unknown: stop without changing anything. The next event Gates the PR again.
 
@@ -59,7 +59,7 @@ Run the Reviewability Check (`kits/gate/reviewability-check.md`) on the PR and t
    - Otherwise, request the Owner's review.
 
    Write one Status Line, `Thin Factory · Gate passed` (`kits/shared/status-line.md`).
-3. **Fail** in `normal` mode: set `thin-factory/gate` to `failure` on the judged head, with a one-line description of the main finding. Post a Gate failed Report on the Issue with every finding, written so the fix Build can act on each one. Move the Issue to Todo.
+3. **Fail** in `normal` mode: set `thin-factory/gate` to `failure` on the judged head, with a one-line description of the main finding. Post a Gate failed Report on the Issue with every finding, written so the fix Build can act on each one. Move the Issue to Needs Fix.
 4. **Fail** in `final` mode: set `thin-factory/gate` to `failure` on the judged head as above, then "Give up".
 
 ### Give up
@@ -73,7 +73,7 @@ Run the Reviewability Check (`kits/gate/reviewability-check.md`) on the PR and t
 For every open Thin Factory PR whose Issue is In Review:
 
 1. Read its `mergeable` state as in step 3.
-2. `CONFLICTING`: set `thin-factory/gate` to `error` on its head, post the Gate failed Report and move the Issue to Todo, as in step 3.
+2. `CONFLICTING`: set `thin-factory/gate` to `error` on its head, post the Gate failed Report and move the Issue to Needs Fix, as in step 3.
 3. Otherwise leave it as it is. Its head did not change, so its Gate result still stands.
 
 Stop when there is no such PR.
@@ -85,4 +85,4 @@ Stop when there is no such PR.
 - Set `thin-factory/gate` on any commit but the judged head, or set it twice in one run.
 - Approve a PR the policy doesn't allow, or one that changes `.thin-factory/`, `.github/` or `kits/`.
 - Merge a PR, push to it, or edit its title or description.
-- Move the Issue anywhere but Todo, or Backlog when you give up.
+- Move the Issue anywhere but Needs Fix, or Backlog when you give up.
