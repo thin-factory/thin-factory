@@ -48,6 +48,8 @@ const NO_ISSUES = { data: { issues: { nodes: [], pageInfo: { hasNextPage: false,
 
 const NOTHING_TO_FIX = { IssuesByStatus: NO_ISSUES, MovesIntoStatusSince: NO_ISSUES };
 
+const ONE_ISSUE_TO_FIX = { ...NOTHING_TO_FIX, "IssuesByStatus:Needs Fix": { data: { issues: { nodes: [{ id: "id-KUD-42" }], pageInfo: { hasNextPage: false, endCursor: null } } } } };
+
 const ONE_ISSUE = { data: { issues: { nodes: [{ id: "id-KUD-7" }], pageInfo: { hasNextPage: false, endCursor: null } } } };
 
 interface ThinFactoryExecutableRun {
@@ -651,6 +653,45 @@ describe("bin/thin-factory run", () => {
     assert.equal(outcome.stdout, "event dispatch (gate) → gate\n");
     assert.match(await harnessStub.recordedInput(), /^- pullRequestNumber: 57$/m);
     assert.match(await harnessStub.recordedInput(), /^Gate round: 2 of 3 \(normal\)$/m);
+  });
+
+  it("prints the fix due after the Gate agent leaves an Issue in Needs Fix", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_FOR_GATE);
+
+    const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(ONE_FAILED_GATE_ROUND, { linearAnswers: ONE_ISSUE_TO_FIX }) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (gate) → gate\nfix due: thin-factory run fix\n");
+  });
+
+  it("prints the fix due after a failed Gate agent, exiting with the agent's exit code", async () => {
+    const harnessStub = await HarnessStub.install(FAILING_EXIT_CODE);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_FOR_GATE);
+
+    const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(ONE_FAILED_GATE_ROUND, { linearAnswers: ONE_ISSUE_TO_FIX }) },
+    });
+
+    assert.equal(outcome.exitCode, FAILING_EXIT_CODE, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (gate) → gate\nfix due: thin-factory run fix\n");
+  });
+
+  it("prints no fix due when the Gate skips without calling its agent", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_FOR_GATE);
+
+    const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(ONE_FAILED_GATE_ROUND, { issueStatus: "In Progress", linearAnswers: ONE_ISSUE_TO_FIX }) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (gate) → gate\ngate: skipped, KUD-42 is In Progress, not In Review\n");
   });
 
   it("waits without calling an agent while a CI workflow the Project lists hasn't finished on the PR head", async () => {
