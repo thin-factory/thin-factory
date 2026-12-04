@@ -52,6 +52,10 @@ const ONE_ISSUE_TO_FIX = { ...NOTHING_TO_FIX, "IssuesByStatus:Needs Fix": { data
 
 const ONE_ISSUE = { data: { issues: { nodes: [{ id: "id-KUD-7" }], pageInfo: { hasNextPage: false, endCursor: null } } } };
 
+const ONE_ISSUE_IN_TODO = { ...NOTHING_TO_FIX, "IssuesByStatus:Todo": ONE_ISSUE };
+
+const CONFIG_WITH_CONTINUOUS_BUILDS = "build_strategy: continuous\n";
+
 interface ThinFactoryExecutableRun {
   readonly workingDirectory: string;
   readonly environment: NodeJS.ProcessEnv;
@@ -177,6 +181,14 @@ class GithubActionsRun {
   static readonly PULL_REQUEST_REVIEW_EVENT_PATH = fileURLToPath(new URL("../fixtures/github-events/pull-request-review.json", import.meta.url));
 
   static readonly REPOSITORY_AND_TOKEN = { GITHUB_REPOSITORY: "mohasarc/sandbox", GH_TOKEN: "github-token" };
+
+  static async mergedPullRequestEventPath(): Promise<string> {
+    const pullRequestEvent = JSON.parse(await readFile(fileURLToPath(new URL("../fixtures/github-events/pull-request.json", import.meta.url)), "utf8")) as { readonly pull_request: object };
+    const mergedPullRequestEvent = { ...pullRequestEvent, action: "closed", pull_request: { ...pullRequestEvent.pull_request, state: "closed", merged: true } };
+    const eventPath = path.join(await mkdtemp(path.join(tmpdir(), "thin-factory-github-event-")), "pull-request-merged.json");
+    await writeFile(eventPath, JSON.stringify(mergedPullRequestEvent));
+    return eventPath;
+  }
 
   static async outputFile(): Promise<string> {
     const outputFile = path.join(await mkdtemp(path.join(tmpdir(), "thin-factory-github-output-")), "output");
@@ -446,6 +458,36 @@ describe("bin/thin-factory entry github", () => {
     }
   });
 
+  it("writes the build due to GITHUB_OUTPUT after the Owner Decision on a merged PR under the continuous build_strategy, and none under scheduled", async () => {
+    const mergedPullRequestEventPath = await GithubActionsRun.mergedPullRequestEventPath();
+    const expectedOutputs = [
+      { buildStrategy: "continuous", output: 'start_requests=[{"step":"build"}]\n' },
+      { buildStrategy: "scheduled", output: "" },
+    ];
+
+    for (const { buildStrategy, output } of expectedOutputs) {
+      const harnessStub = await HarnessStub.install(0);
+      const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_TRACKER}build_strategy: ${buildStrategy}\n`);
+      const outputFile = await GithubActionsRun.outputFile();
+
+      const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "owner-decision"], {
+        workingDirectory: projectDirectory,
+        environment: {
+          PATH: harnessStub.searchPath(),
+          ...GithubActionsRun.REPOSITORY_AND_TOKEN,
+          ...ProviderPreloads.environmentOf({}, ONE_ISSUE_IN_TODO),
+          GITHUB_EVENT_NAME: "pull_request",
+          GITHUB_EVENT_PATH: mergedPullRequestEventPath,
+          GITHUB_OUTPUT: outputFile,
+        },
+      });
+
+      assert.equal(outcome.exitCode, 0, outcome.stderr);
+      assert.equal(outcome.stdout, "event pr.merged (pr thin-factory/KUD-42, author thin-factory-builder) → owner-decision\n");
+      assert.equal(await readFile(outputFile, "utf8"), output, `build_strategy: ${buildStrategy}`);
+    }
+  });
+
   it("posts the waiting Status Line on the PR and writes no fix due when max_fix_builds_per_day is reached", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_OWNER}${CONFIG_FOR_GATE}caps: { max_fix_builds_per_day: 1 }\n`);
@@ -479,6 +521,38 @@ describe("bin/thin-factory entry github", () => {
         body: { body: "Thin Factory · Fix Build waiting: max_fix_builds_per_day reached (1/1), resumes after 00:00 UTC" },
       },
     ]);
+  });
+
+  it("writes the due fix and the due build to GITHUB_OUTPUT in one list after a Gate failure under the continuous build_strategy", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_FOR_GATE}${CONFIG_WITH_CONTINUOUS_BUILDS}ci_workflows: [CI]\n`);
+    const workflowRunEventPath = fileURLToPath(new URL("../fixtures/github-events/workflow-run.json", import.meta.url));
+    const outputFile = await GithubActionsRun.outputFile();
+    const githubAnswers = {
+      ...ONE_FAILED_GATE_ROUND,
+      [`/repos/mohasarc/sandbox/actions/runs?head_sha=${PULL_REQUEST_HEAD_SHA}&per_page=100&page=1`]: {
+        workflow_runs: [{ id: 1, name: "CI", status: "completed", conclusion: "failure", created_at: "2026-12-02T09:00:00Z", updated_at: "2026-12-02T09:05:00Z" }],
+      },
+    };
+    const issueStatusAnswers = [
+      { data: { issue: { identifier: "KUD-42", state: { name: "In Review" } } } },
+      { data: { issue: { identifier: "KUD-42", state: { name: "Needs Fix" } } } },
+    ];
+
+    const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "gate"], {
+      workingDirectory: projectDirectory,
+      environment: {
+        PATH: harnessStub.searchPath(),
+        ...GithubActionsRun.REPOSITORY_AND_TOKEN,
+        GITHUB_EVENT_NAME: "workflow_run",
+        GITHUB_EVENT_PATH: workflowRunEventPath,
+        GITHUB_OUTPUT: outputFile,
+        ...GateProviders.environmentOf(githubAnswers, { linearAnswers: { ...ONE_ISSUE_TO_FIX, "IssuesByStatus:Todo": ONE_ISSUE, IssueStatus: issueStatusAnswers } }),
+      },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"fix","issue":"KUD-42"},{"step":"build"}]\n');
   });
 
   it("claims one Todo Issue per free Build slot on a build schedule and writes a build start request for each, without a build call", async () => {
@@ -950,6 +1024,25 @@ describe("bin/thin-factory run", () => {
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
     assert.equal(outcome.stdout, "event dispatch (gate) → gate\ngate: skipped, KUD-42 is In Progress, not In Review\n");
+  });
+
+  it("prints the build due after the Gate agent under the continuous build_strategy, and none when the Gate skips without calling its agent", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_FOR_GATE}${CONFIG_WITH_CONTINUOUS_BUILDS}`);
+
+    const judgedOutcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(ONE_FAILED_GATE_ROUND, { linearAnswers: ONE_ISSUE_IN_TODO }) },
+    });
+    const skippedOutcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(ONE_FAILED_GATE_ROUND, { issueStatus: "In Progress", linearAnswers: ONE_ISSUE_IN_TODO }) },
+    });
+
+    assert.equal(judgedOutcome.exitCode, 0, judgedOutcome.stderr);
+    assert.equal(judgedOutcome.stdout, "event dispatch (gate) → gate\nbuild due: thin-factory run build\n");
+    assert.equal(skippedOutcome.exitCode, 0, skippedOutcome.stderr);
+    assert.equal(skippedOutcome.stdout, "event dispatch (gate) → gate\ngate: skipped, KUD-42 is In Progress, not In Review\n");
   });
 
   it("waits without calling an agent while a CI workflow the Project lists hasn't finished on the PR head", async () => {
