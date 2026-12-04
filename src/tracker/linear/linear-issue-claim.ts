@@ -1,7 +1,8 @@
 import { z } from "zod";
+import type { TrackerIssueClaim } from "../tracker-issue-claim.ts";
 import type { LinearGuardClient } from "./linear-guard-client.ts";
 
-export class LinearIssueClaim {
+export class LinearIssueClaim implements TrackerIssueClaim {
   private static readonly WORKFLOW_STATES_QUERY_FILE = "workflow-states.graphql";
 
   private static readonly MOVE_ISSUE_QUERY_FILE = "move-issue.graphql";

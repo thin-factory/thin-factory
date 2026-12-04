@@ -11,3 +11,7 @@ export interface PickCandidate {
   readonly blockers: readonly BlockerSnapshot[];
   readonly subIssueCount: number;
 }
+
+export interface TrackerPickReader {
+  read(identifiers: readonly string[]): Promise<readonly PickCandidate[]>;
+}
