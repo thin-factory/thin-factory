@@ -5,7 +5,7 @@ import type { AgentRunOutcome } from "../agent-run/agent-runner.ts";
 import { CapsGuard } from "../guards/caps-guard.ts";
 import type { CapsSnapshotReader } from "../guards/caps-snapshot-reader.ts";
 import { PickGuard, type PickRejection } from "../guards/pick-guard.ts";
-import type { BuildStepName } from "../routing/thin-factory-event.ts";
+import type { BuildStepName, ThinFactoryEvent } from "../routing/thin-factory-event.ts";
 import type { TrackerIssueClaim } from "../tracker/tracker-issue-claim.ts";
 import type { PickCandidate, TrackerPickReader } from "../tracker/tracker-pick-reader.ts";
 import type { TrackerStatusCounter } from "../tracker/tracker-status-counter.ts";
@@ -41,6 +41,18 @@ export class BuildStepRunner {
   }
 
   async run(context: StepRunContext, step: BuildStepName): Promise<BuildRunOutcome> {
+    const namedIssue = BuildStepRunner.namedIssueOf(context.event, step);
+    if (namedIssue !== undefined) return this.runNamedIssue(context, namedIssue);
+    return this.runPicked(context, step);
+  }
+
+  private async runNamedIssue(context: StepRunContext, identifier: string): Promise<BuildRunOutcome> {
+    const [candidate] = await this.collaborators.pickReader.read([identifier]);
+    if (candidate?.statusName === PickGuard.IN_PROGRESS_STATUS) return this.buildClaimedIssue(context, "build", candidate.identifier);
+    return this.runPicked(context, "build");
+  }
+
+  private async runPicked(context: StepRunContext, step: BuildStepName): Promise<BuildRunOutcome> {
     const capsSnapshot = await this.collaborators.capsSnapshotReader.read();
     const capsBeforePick = CapsGuard.beforePick(capsSnapshot, context.config.caps, step);
     if (capsBeforePick.kind === "idle") return capsBeforePick;
@@ -76,6 +88,11 @@ export class BuildStepRunner {
   private async buildClaimedIssue(context: StepRunContext, step: BuildStepName, identifier: string): Promise<BuildRunOutcome> {
     const agentOutcome = await this.collaborators.stepRunner.run(step, context, { buildCall: { section: "build", issue: identifier } });
     return { kind: "built", identifier, agentOutcome };
+  }
+
+  private static namedIssueOf(event: ThinFactoryEvent, step: BuildStepName): string | undefined {
+    if (step !== "build" || event.kind !== "dispatch") return undefined;
+    return event.issue;
   }
 
   private countNeedsFix(): Promise<number> {
