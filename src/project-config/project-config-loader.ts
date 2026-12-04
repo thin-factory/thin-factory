@@ -74,7 +74,7 @@ export class ProjectConfigLoader {
         .superRefine((schedules, context) => {
           ProjectConfigLoader.reportRepeatedCrons(schedules, context);
         })
-        .default({ triage: "0 6 * * *", build: "0 * * * *" }),
+        .default({ triage: "0 6 * * *", build: "0 * * * *", fix: "30 * * * *" }),
       status_lines: z.boolean().default(true),
       agent_timeout_minutes: z.number().positive().default(60),
       routes: RouteTable.SCHEMA.exactOptional(),
