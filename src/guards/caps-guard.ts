@@ -1,4 +1,5 @@
 import type { CapsConfig } from "../project-config/project-config.ts";
+import type { BuildStepName } from "../routing/thin-factory-event.ts";
 
 export interface CapsSnapshot {
   readonly buildingCount: number;
@@ -23,7 +24,8 @@ export class CapsGuard {
     ]);
   }
 
-  static afterPick(snapshot: CapsSnapshot, caps: CapsConfig): CapsVerdict {
+  static afterPick(snapshot: CapsSnapshot, caps: CapsConfig, step: BuildStepName): CapsVerdict {
+    if (step === "fix") return CapsGuard.firstReached([{ capName: "max_fixing", count: snapshot.fixingCount, limit: caps.maxFixing }]);
     return CapsGuard.firstReached([{ capName: "max_building", count: snapshot.buildingCount, limit: caps.maxBuilding }]);
   }
 
