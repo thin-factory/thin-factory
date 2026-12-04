@@ -130,3 +130,64 @@ describe("PickGuard.firstEligible for the fix Step", () => {
     });
   });
 });
+
+describe("PickGuard.eligible for the build Step", () => {
+  it("selects up to slotCount eligible Issues in the agent's order, each claimed into In Progress", () => {
+    const first = PickCandidates.todo("KUD-9");
+    const second = PickCandidates.todo("KUD-5");
+    const third = PickCandidates.todo("KUD-6");
+
+    const selection = PickGuard.eligible([first, second, third], "build", 2);
+
+    assert.deepEqual(selection, {
+      picked: [
+        { candidate: first, claimStatus: "In Progress" },
+        { candidate: second, claimStatus: "In Progress" },
+      ],
+      rejections: [],
+    });
+  });
+
+  it("rejects ineligible Issues on the way, naming why, and selects the eligible ones past them", () => {
+    const held = PickCandidates.todo("KUD-3", { labelNames: ["owner-held"] });
+    const first = PickCandidates.todo("KUD-5");
+    const inReview = PickCandidates.todo("KUD-4", { statusName: "In Review" });
+    const second = PickCandidates.todo("KUD-6");
+
+    const selection = PickGuard.eligible([held, first, inReview, second], "build", 2);
+
+    assert.deepEqual(selection, {
+      picked: [
+        { candidate: first, claimStatus: "In Progress" },
+        { candidate: second, claimStatus: "In Progress" },
+      ],
+      rejections: [
+        { identifier: "KUD-3", reason: "held" },
+        { identifier: "KUD-4", reason: "not in Todo (In Review)" },
+      ],
+    });
+  });
+
+  it("rejects an Issue whose Blocker a running Build holds In Progress", () => {
+    const blocked = PickCandidates.todo("KUD-4", { blockers: [{ identifier: "KUD-2", finished: false }] });
+
+    const selection = PickGuard.eligible([blocked], "build", 2);
+
+    assert.deepEqual(selection, { picked: [], rejections: [{ identifier: "KUD-4", reason: "blocked by KUD-2" }] });
+  });
+
+  it("rejects an Issue blocked by one it selects in the same call", () => {
+    const blocker = PickCandidates.todo("KUD-1");
+    const blocked = PickCandidates.todo("KUD-2", { blockers: [{ identifier: "KUD-1", finished: false }] });
+
+    const selection = PickGuard.eligible([blocker, blocked], "build", 2);
+
+    assert.deepEqual(selection, { picked: [{ candidate: blocker, claimStatus: "In Progress" }], rejections: [{ identifier: "KUD-2", reason: "blocked by KUD-1" }] });
+  });
+
+  it("selects nothing without a slot", () => {
+    const selection = PickGuard.eligible([PickCandidates.todo("KUD-5")], "build", 0);
+
+    assert.deepEqual(selection, { picked: [], rejections: [] });
+  });
+});
