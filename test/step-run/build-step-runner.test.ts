@@ -350,6 +350,30 @@ describe("BuildStepRunner.run for the build Step dispatched with an Issue", () =
     assert.equal(await harnessStub.recordedBuildInput(), undefined);
   });
 
+  it("idles without any agent call when the Issue is in neither Todo nor In Progress, naming its status", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-42"] });
+    const pickReader = new StubPickReader([PickCandidates.todo("KUD-42", { statusName: "In Review" })]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim).run(await BuildRun.dispatchedContext(harnessStub, "build", "KUD-42"), "build");
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "KUD-42 not in Todo or In Progress (In Review)" });
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.deepEqual(issueClaim.claims, []);
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
+
+  it("idles without any agent call when Linear doesn't return the Issue for the team", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-42"] });
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+
+    const outcome = await BuildRun.runnerOf(new StubPickReader([]), issueClaim).run(await BuildRun.dispatchedContext(harnessStub, "build", "KUD-42"), "build");
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "KUD-42 not found in the team" });
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
+
   it("leaves the fix Step dispatched with an Issue to its pick call", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
     const pickReader = new StubPickReader([PickCandidates.needsFix("KUD-7")]);
