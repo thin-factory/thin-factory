@@ -17,11 +17,13 @@ export class CapsSnapshotReader {
   }
 
   async read(): Promise<CapsSnapshot> {
-    const buildingCount = await CapsSnapshotReader.sumOverRunningBuildStatuses((status) => this.statusCounter.countIssuesIn(status));
+    const inProgressCount = await this.statusCounter.countIssuesIn(PickGuard.IN_PROGRESS_STATUS);
+    const fixingCount = await this.statusCounter.countIssuesIn(PickGuard.FIXING_STATUS);
+    const buildingCount = inProgressCount + fixingCount;
     const inReviewCount = await this.statusCounter.countIssuesIn(CapsSnapshotReader.IN_REVIEW_STATUS);
     const utcMidnight = CapsSnapshotReader.utcMidnightOf(this.now());
     const buildsStartedToday = await CapsSnapshotReader.sumOverRunningBuildStatuses((status) => this.statusCounter.countMovesIntoSince(status, utcMidnight));
-    return { buildingCount, inReviewCount, buildsStartedToday };
+    return { buildingCount, fixingCount, inReviewCount, buildsStartedToday };
   }
 
   private static async sumOverRunningBuildStatuses(countOf: (status: string) => Promise<number>): Promise<number> {

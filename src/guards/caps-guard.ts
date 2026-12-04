@@ -2,6 +2,7 @@ import type { CapsConfig } from "../project-config/project-config.ts";
 
 export interface CapsSnapshot {
   readonly buildingCount: number;
+  readonly fixingCount: number;
   readonly inReviewCount: number;
   readonly buildsStartedToday: number;
 }
