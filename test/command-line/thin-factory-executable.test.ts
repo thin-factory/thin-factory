@@ -174,6 +174,8 @@ describe("bin/thin-factory route", () => {
 class GithubActionsRun {
   static readonly SCHEDULE_EVENT_PATH = fileURLToPath(new URL("../fixtures/github-events/schedule.json", import.meta.url));
 
+  static readonly PULL_REQUEST_REVIEW_EVENT_PATH = fileURLToPath(new URL("../fixtures/github-events/pull-request-review.json", import.meta.url));
+
   static readonly REPOSITORY_AND_TOKEN = { GITHUB_REPOSITORY: "mohasarc/sandbox", GH_TOKEN: "github-token" };
 
   static async outputFile(): Promise<string> {
@@ -306,6 +308,8 @@ describe("bin/thin-factory entry github", () => {
       [`/repos/mohasarc/sandbox/commits/${PULL_REQUEST_HEAD_SHA}/statuses?per_page=100`]: [{ context: "thin-factory/gate", state: "success", created_at: "2026-12-02T09:06:00Z" }],
     };
 
+    const outputFile = await GithubActionsRun.outputFile();
+
     const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "gate"], {
       workingDirectory: projectDirectory,
       environment: {
@@ -313,14 +317,15 @@ describe("bin/thin-factory entry github", () => {
         ...GithubActionsRun.REPOSITORY_AND_TOKEN,
         GITHUB_EVENT_NAME: "workflow_run",
         GITHUB_EVENT_PATH: workflowRunEventPath,
-        GITHUB_OUTPUT: await GithubActionsRun.outputFile(),
-        ...GateProviders.environmentOf(githubAnswers),
+        GITHUB_OUTPUT: outputFile,
+        ...GateProviders.environmentOf(githubAnswers, { linearAnswers: ONE_ISSUE_TO_FIX }),
       },
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
     assert.equal(outcome.stdout, "event checks.completed (pr thin-factory/KUD-42, conclusion success) → gate\ngate: skipped, 6dcbd25 already judged\n");
     await assert.rejects(harnessStub.recordedInput());
+    assert.equal(await readFile(outputFile, "utf8"), "");
   });
 
   it("runs the Owner Decision for an Owner's comment on a Thin Factory PR, stating the PR number in the agent's prompt", async () => {
@@ -344,6 +349,88 @@ describe("bin/thin-factory entry github", () => {
     assert.equal(outcome.exitCode, 0, outcome.stderr);
     assert.equal(outcome.stdout, "event pr.comment (pr thin-factory/KUD-42, actor mohasarc) → owner-decision\n");
     assert.match(await harnessStub.recordedInput(), /^- pullRequest\.number: 57$/m);
+  });
+
+  it("writes the fix due to GITHUB_OUTPUT after an Owner's change request leaves the PR's Issue in Needs Fix", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_OWNER}${CONFIG_WITH_TRACKER}`);
+    const outputFile = await GithubActionsRun.outputFile();
+    const linearAnswers = { ...ONE_ISSUE_TO_FIX, IssueStatus: { data: { issue: { identifier: "KUD-42", state: { name: "Needs Fix" } } } } };
+
+    const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "owner-decision"], {
+      workingDirectory: projectDirectory,
+      environment: {
+        PATH: harnessStub.searchPath(),
+        ...GithubActionsRun.REPOSITORY_AND_TOKEN,
+        ...ProviderPreloads.environmentOf({}, linearAnswers),
+        GITHUB_EVENT_NAME: "pull_request_review",
+        GITHUB_EVENT_PATH: GithubActionsRun.PULL_REQUEST_REVIEW_EVENT_PATH,
+        GITHUB_OUTPUT: outputFile,
+      },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event pr.review (pr thin-factory/KUD-42, actor mohasarc, state changes_requested) → owner-decision\n");
+    assert.equal(await readFile(outputFile, "utf8"), "start_step=fix\nstart_issue=KUD-42\n");
+  });
+
+  it("writes the fix due to GITHUB_OUTPUT after a Gate failure leaves the PR's Issue in Needs Fix", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_FOR_GATE}ci_workflows: [CI]\n`);
+    const workflowRunEventPath = fileURLToPath(new URL("../fixtures/github-events/workflow-run.json", import.meta.url));
+    const outputFile = await GithubActionsRun.outputFile();
+    const githubAnswers = {
+      ...ONE_FAILED_GATE_ROUND,
+      [`/repos/mohasarc/sandbox/actions/runs?head_sha=${PULL_REQUEST_HEAD_SHA}&per_page=100&page=1`]: {
+        workflow_runs: [{ id: 1, name: "CI", status: "completed", conclusion: "failure", created_at: "2026-12-02T09:00:00Z", updated_at: "2026-12-02T09:05:00Z" }],
+      },
+    };
+    const issueStatusAnswers = [
+      { data: { issue: { identifier: "KUD-42", state: { name: "In Review" } } } },
+      { data: { issue: { identifier: "KUD-42", state: { name: "Needs Fix" } } } },
+    ];
+
+    const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "gate"], {
+      workingDirectory: projectDirectory,
+      environment: {
+        PATH: harnessStub.searchPath(),
+        ...GithubActionsRun.REPOSITORY_AND_TOKEN,
+        GITHUB_EVENT_NAME: "workflow_run",
+        GITHUB_EVENT_PATH: workflowRunEventPath,
+        GITHUB_OUTPUT: outputFile,
+        ...GateProviders.environmentOf(githubAnswers, { linearAnswers: { ...ONE_ISSUE_TO_FIX, IssueStatus: issueStatusAnswers } }),
+      },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(await readFile(outputFile, "utf8"), "start_step=fix\nstart_issue=KUD-42\n");
+  });
+
+  it("writes no fix due to GITHUB_OUTPUT when max_fix_builds_per_day is reached or 0", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const moveIntoFixingNow = { history: { nodes: [{ createdAt: new Date().toISOString(), toState: { name: "Fixing" } }] } };
+    const movesIntoFixing = { data: { issues: { nodes: [moveIntoFixingNow], pageInfo: { hasNextPage: false, endCursor: null } } } };
+    const linearAnswers = { ...ONE_ISSUE_TO_FIX, MovesIntoStatusSince: movesIntoFixing, IssueStatus: { data: { issue: { identifier: "KUD-42", state: { name: "Needs Fix" } } } } };
+
+    for (const fixCap of [1, 0]) {
+      const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_OWNER}${CONFIG_WITH_TRACKER}caps: { max_fix_builds_per_day: ${String(fixCap)} }\n`);
+      const outputFile = await GithubActionsRun.outputFile();
+
+      const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "owner-decision"], {
+        workingDirectory: projectDirectory,
+        environment: {
+          PATH: harnessStub.searchPath(),
+          ...GithubActionsRun.REPOSITORY_AND_TOKEN,
+          ...ProviderPreloads.environmentOf({}, linearAnswers),
+          GITHUB_EVENT_NAME: "pull_request_review",
+          GITHUB_EVENT_PATH: GithubActionsRun.PULL_REQUEST_REVIEW_EVENT_PATH,
+          GITHUB_OUTPUT: outputFile,
+        },
+      });
+
+      assert.equal(outcome.exitCode, 0, outcome.stderr);
+      assert.equal(await readFile(outputFile, "utf8"), "", `max_fix_builds_per_day: ${String(fixCap)}`);
+    }
   });
 
   it("names a failed PR lookup in one line, without a stack trace, and writes no Step list", async () => {
