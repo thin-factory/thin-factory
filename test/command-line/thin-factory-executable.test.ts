@@ -7,8 +7,8 @@ import { describe, it } from "node:test";
 import { ProcessRunner, type ProcessOutcome } from "../../src/agent-run/process-runner.ts";
 import { GithubWorkflowGenerator } from "../../src/entries/github-workflow-generator.ts";
 import { HarnessStub } from "../support/harness-stub.ts";
-import { GithubApiPreload } from "../support/github-api-preload.ts";
-import { LinearApiPreload } from "../support/linear-api-preload.ts";
+import { GithubApiPreload, type GithubPreloadAnswers } from "../support/github-api-preload.ts";
+import { LinearApiPreload, type LinearAnswers } from "../support/linear-api-preload.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
 
 const THIN_FACTORY_EXECUTABLE = fileURLToPath(new URL("../../bin/thin-factory", import.meta.url));
@@ -190,17 +190,23 @@ class FixBuildAnswers {
   }
 }
 
-class GateProviders {
-  static environmentOf(githubAnswers: Readonly<Record<string, unknown>>, issueStatus = "In Review"): NodeJS.ProcessEnv {
+class ProviderPreloads {
+  static environmentOf(githubAnswers: GithubPreloadAnswers, linearAnswers: LinearAnswers): NodeJS.ProcessEnv {
     const githubPreload = GithubApiPreload.environmentOf(githubAnswers);
-    const linearPreload = LinearApiPreload.environmentOf({ IssueStatus: { data: { issue: { identifier: "KUD-42", state: { name: issueStatus } } } } });
+    const linearPreload = LinearApiPreload.environmentOf(linearAnswers);
     return {
       ...githubPreload,
       ...linearPreload,
       NODE_OPTIONS: `${githubPreload.NODE_OPTIONS ?? ""} ${linearPreload.NODE_OPTIONS ?? ""}`,
-      GH_TOKEN: "reviewer-token",
       LINEAR_API_KEY: "lin_api_key",
     };
+  }
+}
+
+class GateProviders {
+  static environmentOf(githubAnswers: GithubPreloadAnswers, issueStatus = "In Review"): NodeJS.ProcessEnv {
+    const linearAnswers = { IssueStatus: { data: { issue: { identifier: "KUD-42", state: { name: issueStatus } } } } };
+    return { ...ProviderPreloads.environmentOf(githubAnswers, linearAnswers), GH_TOKEN: "reviewer-token" };
   }
 }
 
