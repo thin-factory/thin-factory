@@ -246,6 +246,7 @@ export class ThinFactoryCommandLine {
       statusCounter: tracker.statusCounter,
       issueStatusReader: tracker.issueStatusReader,
       stepStarter,
+      statusLineWriter: undefined,
     });
   }
 
