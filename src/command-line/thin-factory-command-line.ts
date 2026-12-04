@@ -188,7 +188,7 @@ export class ThinFactoryCommandLine {
     }
     if (step !== "build") return ThinFactoryCommandLine.exitCodeOf(await stepRunner.run(step, context), command);
     const buildStepRunner = ThinFactoryCommandLine.buildStepRunnerOf(stepRunner, context, command);
-    return this.exitCodeOfBuild(await buildStepRunner.run(context), command);
+    return this.exitCodeOfBuild(await buildStepRunner.run(context, step), command);
   }
 
   private exitCodeOfGate(outcome: GateRunOutcome, command: Command): number {

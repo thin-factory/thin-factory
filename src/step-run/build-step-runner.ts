@@ -5,6 +5,7 @@ import type { AgentRunOutcome } from "../agent-run/agent-runner.ts";
 import { CapsGuard } from "../guards/caps-guard.ts";
 import type { CapsSnapshotReader } from "../guards/caps-snapshot-reader.ts";
 import { PickGuard, type PickRejection } from "../guards/pick-guard.ts";
+import type { BuildStepName } from "../routing/thin-factory-event.ts";
 import type { TrackerIssueClaim } from "../tracker/tracker-issue-claim.ts";
 import type { PickCandidate, TrackerPickReader } from "../tracker/tracker-pick-reader.ts";
 import { PickFile } from "./pick-file.ts";
@@ -35,34 +36,34 @@ export class BuildStepRunner {
     this.collaborators = collaborators;
   }
 
-  async run(context: StepRunContext): Promise<BuildRunOutcome> {
+  async run(context: StepRunContext, step: BuildStepName): Promise<BuildRunOutcome> {
     const capsBeforePick = CapsGuard.beforePick(await this.collaborators.capsSnapshotReader.read(), context.config.caps);
     if (capsBeforePick.kind === "idle") return capsBeforePick;
     const pickDirectory = await mkdtemp(path.join(tmpdir(), "thin-factory-pick-"));
     try {
-      return await this.runInPickDirectory(context, pickDirectory);
+      return await this.runInPickDirectory(context, step, pickDirectory);
     } finally {
       await rm(pickDirectory, { recursive: true, force: true });
     }
   }
 
-  private async runInPickDirectory(context: StepRunContext, pickDirectory: string): Promise<BuildRunOutcome> {
+  private async runInPickDirectory(context: StepRunContext, step: BuildStepName, pickDirectory: string): Promise<BuildRunOutcome> {
     const pickFilePath = path.join(pickDirectory, BuildStepRunner.PICK_FILE_NAME);
     const pickContext = { ...context, environment: { ...context.environment, [BuildStepRunner.PICK_FILE_VARIABLE]: pickFilePath } };
-    const pickOutcome = await this.collaborators.stepRunner.run("build", pickContext, { buildCall: { section: "pick" } });
+    const pickOutcome = await this.collaborators.stepRunner.run(step, pickContext, { buildCall: { section: "pick" } });
     if (pickOutcome.kind !== "succeeded") return { kind: "pick-failed", agentOutcome: pickOutcome };
     const capsAfterPick = CapsGuard.afterPick(await this.collaborators.capsSnapshotReader.read(), context.config.caps);
     if (capsAfterPick.kind === "idle") return capsAfterPick;
     const pickedIdentifiers = await PickFile.read(pickFilePath);
     const candidates = await this.collaborators.pickReader.read(pickedIdentifiers);
-    const pickResult = PickGuard.firstEligible(candidates, "build");
+    const pickResult = PickGuard.firstEligible(candidates, step);
     if (pickResult.kind === "idle") {
       const rejections = BuildStepRunner.rejectionsInPickOrder(pickedIdentifiers, candidates, pickResult.rejections);
       return { kind: "idle", reason: BuildStepRunner.idleReasonOf(rejections) };
     }
     const { candidate, claimStatus } = pickResult;
     await this.collaborators.issueClaim.moveTo(candidate.issueId, claimStatus);
-    const agentOutcome = await this.collaborators.stepRunner.run("build", context, { buildCall: { section: "build", issue: candidate.identifier } });
+    const agentOutcome = await this.collaborators.stepRunner.run(step, context, { buildCall: { section: "build", issue: candidate.identifier } });
     return { kind: "built", identifier: candidate.identifier, agentOutcome };
   }
 
