@@ -20,6 +20,7 @@ import { ProjectConfigLoader } from "../project-config/project-config-loader.ts"
 import { THIN_FACTORY_EVENT_KINDS, STEP_NAMES, type BuildStepName, type DispatchEvent, type ThinFactoryEvent, type ThinFactoryEventKind, type StepName } from "../routing/thin-factory-event.ts";
 import { Router, type RoleDirectory, type RoutingDecision } from "../routing/router.ts";
 import { BuildStepRunner, type BuildRunOutcome, type ClaimedBuilds } from "../step-run/build-step-runner.ts";
+import { BuildStepTrigger } from "../step-run/build-step-trigger.ts";
 import { FixStepTrigger } from "../step-run/fix-step-trigger.ts";
 import { GateStepRunner, type GateRunOutcome } from "../step-run/gate-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../step-run/step-runner.ts";
@@ -212,15 +213,19 @@ export class ThinFactoryCommandLine {
     if (step === "gate") {
       const gateStepRunner = ThinFactoryCommandLine.gateStepRunnerOf(stepRunner, context, command);
       const fixStepTrigger = ThinFactoryCommandLine.fixStepTriggerOf(step, context, command);
+      const buildStepTrigger = ThinFactoryCommandLine.buildStepTriggerOf(step, context, command);
       const outcome = await gateStepRunner.run(context);
-      const startRequests = await ThinFactoryCommandLine.fixStartRequestsAfter(outcome, fixStepTrigger, context);
-      return { exitCode: this.exitCodeOfGate(outcome, command), startRequests };
+      const fixStartRequests = await ThinFactoryCommandLine.fixStartRequestsAfter(outcome, fixStepTrigger, context);
+      const buildStartRequests = await ThinFactoryCommandLine.dueBuildStartRequestsAfter(outcome, buildStepTrigger, context);
+      return { exitCode: this.exitCodeOfGate(outcome, command), startRequests: [...fixStartRequests, ...buildStartRequests] };
     }
     if (step === "owner-decision") {
       const fixStepTrigger = ThinFactoryCommandLine.fixStepTriggerOf(step, context, command);
+      const buildStepTrigger = ThinFactoryCommandLine.buildStepTriggerOf(step, context, command);
       const outcome = await stepRunner.run(step, context);
-      const startRequests = await ThinFactoryCommandLine.fixStartRequestsAfter(outcome, fixStepTrigger, context);
-      return { exitCode: ThinFactoryCommandLine.exitCodeOf(outcome, command), startRequests };
+      const fixStartRequests = await ThinFactoryCommandLine.fixStartRequestsAfter(outcome, fixStepTrigger, context);
+      const buildStartRequests = await ThinFactoryCommandLine.dueBuildStartRequestsAfter(outcome, buildStepTrigger, context);
+      return { exitCode: ThinFactoryCommandLine.exitCodeOf(outcome, command), startRequests: [...fixStartRequests, ...buildStartRequests] };
     }
     if (!ThinFactoryCommandLine.isBuildStep(step)) return { exitCode: ThinFactoryCommandLine.exitCodeOf(await stepRunner.run(step, context), command), startRequests: [] };
     const buildStepRunner = ThinFactoryCommandLine.buildStepRunnerOf(step, stepRunner, context, command);
@@ -242,6 +247,12 @@ export class ThinFactoryCommandLine {
   private static async fixStartRequestsAfter(outcome: GateRunOutcome, fixStepTrigger: FixStepTrigger, context: StepRunContext): Promise<readonly StepStartRequest[]> {
     if (!ThinFactoryCommandLine.didAgentRun(outcome)) return [];
     return FixStepTrigger.startRequestsOf(await fixStepTrigger.decide(context));
+  }
+
+  private static async dueBuildStartRequestsAfter(outcome: GateRunOutcome, buildStepTrigger: BuildStepTrigger | undefined, context: StepRunContext): Promise<readonly StepStartRequest[]> {
+    if (buildStepTrigger === undefined) return [];
+    if (!ThinFactoryCommandLine.didAgentRun(outcome)) return [];
+    return BuildStepTrigger.startRequestsOf(await buildStepTrigger.decide(context.config));
   }
 
   private static didAgentRun(outcome: GateRunOutcome): boolean {
@@ -298,6 +309,14 @@ export class ThinFactoryCommandLine {
       issueStatusReader: tracker.issueStatusReader,
       statusLineWriter: ThinFactoryCommandLine.statusLineWriterOf(context),
     });
+  }
+
+  private static buildStepTriggerOf(step: StepName, context: StepRunContext, command: Command): BuildStepTrigger | undefined {
+    if (!BuildStepTrigger.startsBuildsBetweenTicks(context.config)) return undefined;
+    const trackerResult = LinearTracker.of(context.config, context.environment, context.thinFactoryDirectory);
+    if (!trackerResult.configured) command.error(`error: ${step} needs ${trackerResult.missingSettings.join(", ")}`, { code: "thinFactory.trackerUnconfigured" });
+    const { statusCounter } = trackerResult.tracker;
+    return new BuildStepTrigger({ capsSnapshotReader: new CapsSnapshotReader(statusCounter, () => new Date()), statusCounter });
   }
 
   private static statusLineWriterOf(context: StepRunContext): PullRequestStatusLineWriter | undefined {
