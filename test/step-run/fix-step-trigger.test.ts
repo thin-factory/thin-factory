@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
+import type { PullRequestStatusLineWriter } from "../../src/code-host/pull-request-status-line-writer.ts";
 import type { StepStarter, StepStartRequest } from "../../src/entries/step-starter.ts";
 import { CapsSnapshotReader } from "../../src/guards/caps-snapshot-reader.ts";
 import type { ThinFactoryEvent } from "../../src/routing/thin-factory-event.ts";
@@ -39,6 +40,10 @@ class StubStatusCounter implements TrackerStatusCounter {
 
 const ONE_ISSUE_IN_NEEDS_FIX = new StubStatusCounter({ issuesIn: { "Needs Fix": 1 } });
 
+const FIX_CAP_REACHED = new StubStatusCounter({ issuesIn: { "Needs Fix": 1 }, movesInto: { Fixing: 10 } });
+
+const WAITING_LINE = "Thin Factory · Fix Build waiting: max_fix_builds_per_day reached (10/10), resumes after 00:00 UTC";
+
 class StubIssueStatusReader implements TrackerIssueStatusReader {
   private readonly statuses: ReadonlyMap<string, string>;
 
@@ -60,10 +65,20 @@ class RecordingStepStarter implements StepStarter {
   }
 }
 
+class RecordingStatusLineWriter implements PullRequestStatusLineWriter {
+  readonly lines: { readonly pullRequestNumber: number; readonly text: string }[] = [];
+
+  write(pullRequestNumber: number, text: string): Promise<void> {
+    this.lines.push({ pullRequestNumber, text });
+    return Promise.resolve();
+  }
+}
+
 interface FixTriggerFacts {
   readonly statusCounter?: TrackerStatusCounter;
   readonly issueStatusReader?: TrackerIssueStatusReader;
   readonly stepStarter: StepStarter;
+  readonly statusLineWriter?: PullRequestStatusLineWriter;
 }
 
 class FixTrigger {
@@ -74,6 +89,7 @@ class FixTrigger {
       statusCounter,
       issueStatusReader: facts.issueStatusReader ?? new StubIssueStatusReader(),
       stepStarter: facts.stepStarter,
+      statusLineWriter: facts.statusLineWriter,
     });
   }
 
@@ -140,5 +156,51 @@ describe("FixStepTrigger.trigger", () => {
 
     assert.deepEqual(decision, { kind: "start" });
     assert.deepEqual(stepStarter.requests, [{ step: "fix" }]);
+  });
+});
+
+describe("FixStepTrigger.trigger, writing the waiting Status Line", () => {
+  const issueInNeedsFix = new StubIssueStatusReader({ "KUD-42": "Needs Fix" });
+
+  it("writes the waiting line once on the event PR when its Issue waits in Needs Fix", async () => {
+    const statusLineWriter = new RecordingStatusLineWriter();
+
+    const decision = await FixTrigger.of({ statusCounter: FIX_CAP_REACHED, issueStatusReader: issueInNeedsFix, stepStarter: new RecordingStepStarter(), statusLineWriter }).trigger(
+      await FixTrigger.context(CHANGES_REQUESTED),
+    );
+
+    assert.deepEqual(decision, { kind: "waiting", reason: "max_fix_builds_per_day reached (10/10)", waitingIssue: { identifier: "KUD-42", pullRequestNumber: 57 } });
+    assert.deepEqual(statusLineWriter.lines, [{ pullRequestNumber: 57, text: WAITING_LINE }]);
+  });
+
+  it("writes no waiting line when status_lines is off", async () => {
+    const statusLineWriter = new RecordingStatusLineWriter();
+
+    await FixTrigger.of({ statusCounter: FIX_CAP_REACHED, issueStatusReader: issueInNeedsFix, stepStarter: new RecordingStepStarter(), statusLineWriter }).trigger(
+      await FixTrigger.context(CHANGES_REQUESTED, "status_lines: false\n"),
+    );
+
+    assert.deepEqual(statusLineWriter.lines, []);
+  });
+
+  it("writes no waiting line for an event with no PR, as a Gate sweep, or a PR whose Issue is not in Needs Fix", async () => {
+    const statusLineWriter = new RecordingStatusLineWriter();
+    const issueInReview = new StubIssueStatusReader({ "KUD-42": "In Review" });
+
+    await FixTrigger.of({ statusCounter: FIX_CAP_REACHED, issueStatusReader: issueInNeedsFix, stepStarter: new RecordingStepStarter(), statusLineWriter }).trigger(await FixTrigger.context(GATE_SWEEP));
+    await FixTrigger.of({ statusCounter: FIX_CAP_REACHED, issueStatusReader: issueInReview, stepStarter: new RecordingStepStarter(), statusLineWriter }).trigger(await FixTrigger.context(CHANGES_REQUESTED));
+
+    assert.deepEqual(statusLineWriter.lines, []);
+  });
+
+  it("writes no waiting line when the fix starts, automatic fixes are off or none is due", async () => {
+    const statusLineWriter = new RecordingStatusLineWriter();
+    const stepStarter = new RecordingStepStarter();
+
+    await FixTrigger.of({ issueStatusReader: issueInNeedsFix, stepStarter, statusLineWriter }).trigger(await FixTrigger.context(CHANGES_REQUESTED));
+    await FixTrigger.of({ issueStatusReader: issueInNeedsFix, stepStarter, statusLineWriter }).trigger(await FixTrigger.context(CHANGES_REQUESTED, "caps: { max_fix_builds_per_day: 0 }\n"));
+    await FixTrigger.of({ statusCounter: new StubStatusCounter({}), issueStatusReader: issueInNeedsFix, stepStarter, statusLineWriter }).trigger(await FixTrigger.context(CHANGES_REQUESTED));
+
+    assert.deepEqual(statusLineWriter.lines, []);
   });
 });

@@ -104,6 +104,7 @@ Every test runs against recorded answers. None of these has run against the real
 - A fine-grained token held for the organization's approval: reads of a private repository give `404`, and writes to a public one give `403` or `404`.
 - The contents write probe: GitHub refusing a token without contents write with `403` or `404` before it rejects the missing commit with `422`.
 - `gh pr create --attach` and `gh pr edit --attach`, and whether the `gh` on GitHub's `ubuntu-latest` runner has it.
+- `POST /repos/{repository}/issues/{number}/comments` on a PR with the Builder's token (Owner Decision) and the Reviewer's token (Gate), for the waiting Status Line.
 
 ### GitHub Actions
 

@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { AgentRunner } from "../../src/agent-run/agent-runner.ts";
 import { ProcessRunner } from "../../src/agent-run/process-runner.ts";
 import { GithubGateRoundReader } from "../../src/guards/github-gate-round-reader.ts";
-import { GithubGuardClient } from "../../src/guards/github-guard-client.ts";
+import { GithubGuardClient } from "../../src/code-host/github/github-guard-client.ts";
 import { GithubPullRequestHeadReader, type GateHeadFacts } from "../../src/guards/github-pull-request-head-reader.ts";
 import type { ThinFactoryEvent } from "../../src/routing/thin-factory-event.ts";
 import { GateStepRunner } from "../../src/step-run/gate-step-runner.ts";

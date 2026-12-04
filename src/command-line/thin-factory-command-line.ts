@@ -10,7 +10,9 @@ import { LocalEntry, type LocalEventOptions } from "../entries/local-entry.ts";
 import { LocalStepStarter } from "../entries/local-step-starter.ts";
 import type { StepStarter } from "../entries/step-starter.ts";
 import { GithubGateRoundReader } from "../guards/github-gate-round-reader.ts";
-import { GithubGuardClient } from "../guards/github-guard-client.ts";
+import { GithubGuardClient } from "../code-host/github/github-guard-client.ts";
+import { GithubStatusLineWriter } from "../code-host/github/github-status-line-writer.ts";
+import type { PullRequestStatusLineWriter } from "../code-host/pull-request-status-line-writer.ts";
 import { GithubPullRequestHeadReader } from "../guards/github-pull-request-head-reader.ts";
 import { CapsSnapshotReader } from "../guards/caps-snapshot-reader.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
@@ -246,12 +248,26 @@ export class ThinFactoryCommandLine {
       statusCounter: tracker.statusCounter,
       issueStatusReader: tracker.issueStatusReader,
       stepStarter,
+      statusLineWriter: ThinFactoryCommandLine.statusLineWriterOf(context),
     });
   }
 
-  private static gateStepRunnerOf(stepRunner: StepRunner, context: StepRunContext, command: Command): GateStepRunner {
+  private static statusLineWriterOf(context: StepRunContext): PullRequestStatusLineWriter | undefined {
+    const token = ThinFactoryCommandLine.githubTokenOf(context);
+    const repository = context.config.codeHost?.repository;
+    if (token === undefined) return undefined;
+    if (repository === undefined) return undefined;
+    return new GithubStatusLineWriter(new GithubGuardClient({ repository, token, fetchImplementation: fetch }));
+  }
+
+  private static githubTokenOf(context: StepRunContext): string | undefined {
     const tokenValue = context.environment[ThinFactoryCommandLine.GITHUB_TOKEN_VARIABLE];
-    const token = tokenValue === "" ? undefined : tokenValue;
+    if (tokenValue === "") return undefined;
+    return tokenValue;
+  }
+
+  private static gateStepRunnerOf(stepRunner: StepRunner, context: StepRunContext, command: Command): GateStepRunner {
+    const token = ThinFactoryCommandLine.githubTokenOf(context);
     const repository = context.config.codeHost?.repository;
     const trackerResult = LinearTracker.of(context.config, context.environment, context.thinFactoryDirectory);
     const isGateConfigured = token !== undefined && repository !== undefined && trackerResult.configured;
