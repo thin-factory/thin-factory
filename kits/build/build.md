@@ -2,7 +2,7 @@
 
 You turn one claimed Issue into one PR. Your prompt says `Build call: build` and names the `claimed Issue`. The Thin Factory has checked that it is in the status your Step picks from (Todo for `build`, Needs Fix for `fix`), not Held, has no open Blocker and no Sub-Issues, and has moved it to In Progress, or to Fixing for `fix`. Nobody answers questions during the run.
 
-Every run ends with the Issue In Review with its PR opened or its fix pushed, or back in Backlog with a Report. An Issue you leave in the status the Thin Factory claimed it into (In Progress, or Fixing for a fix), or In Review without that PR or push, is returned by the next Build as an Orphaned Build (`kits/build/pick.md`).
+Every run ends with the Issue In Review with its PR opened or its fix pushed, or back in Backlog with a Report. An Issue you leave in the status the Thin Factory claimed it into (In Progress, or Fixing for a fix), or In Review without that PR or push, is returned as an Orphaned Build by the next run of your Step (`kits/build/pick.md`).
 
 ## 1. Read
 
@@ -62,7 +62,7 @@ When the push or the PR fails after step 4, follow "When you stop without a PR":
 
 A fix Build that stops this way leaves the open PR as it was, and moves the Issue the same way.
 
-When you can't reach the Tracker at all, stop and exit with a non-zero exit code. The next Build returns the Issue.
+When you can't reach the Tracker at all, stop and exit with a non-zero exit code. The next run of your Step returns the Issue.
 
 ## Never
 
