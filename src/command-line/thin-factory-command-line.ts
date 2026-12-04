@@ -250,9 +250,14 @@ export class ThinFactoryCommandLine {
     });
   }
 
-  private static gateStepRunnerOf(stepRunner: StepRunner, context: StepRunContext, command: Command): GateStepRunner {
+  private static githubTokenOf(context: StepRunContext): string | undefined {
     const tokenValue = context.environment[ThinFactoryCommandLine.GITHUB_TOKEN_VARIABLE];
-    const token = tokenValue === "" ? undefined : tokenValue;
+    if (tokenValue === "") return undefined;
+    return tokenValue;
+  }
+
+  private static gateStepRunnerOf(stepRunner: StepRunner, context: StepRunContext, command: Command): GateStepRunner {
+    const token = ThinFactoryCommandLine.githubTokenOf(context);
     const repository = context.config.codeHost?.repository;
     const trackerResult = LinearTracker.of(context.config, context.environment, context.thinFactoryDirectory);
     const isGateConfigured = token !== undefined && repository !== undefined && trackerResult.configured;
