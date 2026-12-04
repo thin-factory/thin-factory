@@ -284,6 +284,44 @@ describe("BuildStepRunner.run for the build Step dispatched with an Issue", () =
     assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: KUD-42$/m);
   });
 
+  it("claims the Todo Issue into In Progress, then runs the build call for it, without a pick call", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"] });
+    const pickReader = new StubPickReader([PickCandidates.todo("KUD-42")]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim).run(await BuildRun.dispatchedContext(harnessStub, "build", "KUD-42"), "build");
+
+    assert.deepEqual(outcome, { kind: "built", identifier: "KUD-42", agentOutcome: { kind: "succeeded" } });
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.deepEqual(issueClaim.claims, [{ issueId: "id-KUD-42", statusName: "In Progress", afterBuildCall: false }]);
+    assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: KUD-42$/m);
+  });
+
+  it("idles without claiming or any agent call when the Todo Issue is held", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-42"] });
+    const pickReader = new StubPickReader([PickCandidates.todo("KUD-42", { labelNames: ["owner-held"] })]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim).run(await BuildRun.dispatchedContext(harnessStub, "build", "KUD-42"), "build");
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "no eligible pick (KUD-42 held)" });
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.deepEqual(issueClaim.claims, []);
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
+
+  it("idles without claiming or any agent call while the Todo Issue's Blocker is open", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-42"] });
+    const pickReader = new StubPickReader([PickCandidates.todo("KUD-42", { blockers: [{ identifier: "KUD-41", finished: false }] })]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim).run(await BuildRun.dispatchedContext(harnessStub, "build", "KUD-42"), "build");
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "no eligible pick (KUD-42 blocked by KUD-41)" });
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.deepEqual(issueClaim.claims, []);
+  });
+
   it("leaves the fix Step dispatched with an Issue to its pick call", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
     const pickReader = new StubPickReader([PickCandidates.needsFix("KUD-7")]);
