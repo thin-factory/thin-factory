@@ -69,7 +69,7 @@ The scheduled step that cleans, tags, completes and ranks **Issues** in the **Ba
 _Avoid_: Grooming, prioritisation
 
 **Step**:
-One unit of **Thin Factory** work (Triage, Build, Gate, Owner Decision, Install, Doctor, Upgrade): a trigger, an agent, and its **Kit**.
+One unit of **Thin Factory** work (Triage, Build, Fix Build, Gate, Owner Decision, Install, Doctor, Upgrade): a trigger, an agent, and its **Kit**.
 _Avoid_: Job, stage, task
 
 **Kit**:
@@ -134,6 +134,10 @@ _Avoid_: Self-healing, hardening, maintenance
 **Build**:
 The step that turns one **Ready Issue** into one PR.
 _Avoid_: Implementation run, mutation
+
+**Fix Build**:
+The `fix` **Step**: a **Build** of an **Issue** in Needs Fix, claimed into Fixing. It runs on the Build **Kit** and the Build **Overlay**.
+_Avoid_: Rework, rebuild
 
 **Gate**:
 The automated checks a PR must pass before an **Owner Decision**: the **Project**'s checks plus the **Reviewability Check**. Failure sends it back to **Build**.
