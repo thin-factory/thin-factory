@@ -28,8 +28,10 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 - Each workflow in `ci_workflows` sends its own `checks.completed`, so a head with several CI workflows gets several Gate runs. They queue per PR, and the Thin Factory skips the ones that come after a result.
 - A Gate run without a PR (`main.moved`, a sweep) can overlap a PR's Gate run.
 - The Harness command line is installed from npm by exact version, without an integrity hash.
-- A Step never starts another Step. A fix Build after a failed Gate or a revise request waits for the next scheduled `fix` run, at :30 each hour by default (`schedules.fix`), or for the Owner to dispatch `fix`. A local `thin-factory run owner-decision` or `run gate` only prints the `fix` command.
+- After an Owner Decision or Gate run whose agent ran, the run job dispatches `fix` when an Issue is in Needs Fix and `max_fix_builds_per_day` leaves room. A fix the daily cap holds, or an Issue the Owner moved to Needs Fix by hand, waits for the next scheduled `fix` run, at :30 each hour by default (`schedules.fix`), or for the Owner to dispatch `fix`. A local `thin-factory run owner-decision` or `run gate` only prints the `fix` command.
+- The dispatched `fix` run waits in the `fix` concurrency group and picks among every Issue in Needs Fix. The Issue it names is a hint only: GitHub replaces a pending run in the group with a newer one.
 - The agent timeout stops the agent process only, not the processes it started.
+- The follow-up step that dispatches `fix` holds the run's `github.token`, with `actions: write`, after the agent exits. A process the agent left running could read it from that step's environment.
 
 ### Build
 
@@ -110,6 +112,8 @@ Every test runs against recorded answers. None of these has run against the real
 - `pull_request_review`'s `pull_request.number` and `workflow_run`'s `pull_requests[0].number`.
 - A push with the Builder's token starting the Project's CI and the Thin Factory workflow's `pull_request` run.
 - A finished run's `updated_at` changing only on a re-run.
+- A `workflow_dispatch` sent with the run's `github.token` starting a run of the Thin Factory workflow, and the run job's own `permissions` granting `actions: write`.
+- A step's outputs written to `GITHUB_OUTPUT` before it fails reaching the next step's `if`, so a failed Owner Decision or Gate agent still starts the fix.
 
 ### Thin Factory versions
 
