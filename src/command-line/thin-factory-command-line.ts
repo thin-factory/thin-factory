@@ -214,6 +214,7 @@ export class ThinFactoryCommandLine {
     return new BuildStepRunner({
       stepRunner,
       capsSnapshotReader: new CapsSnapshotReader(tracker.statusCounter, () => new Date()),
+      statusCounter: tracker.statusCounter,
       pickReader: tracker.pickReader,
       issueClaim: tracker.issueClaim,
     });

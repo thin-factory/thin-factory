@@ -8,12 +8,14 @@ import { PickGuard, type PickRejection } from "../guards/pick-guard.ts";
 import type { BuildStepName } from "../routing/thin-factory-event.ts";
 import type { TrackerIssueClaim } from "../tracker/tracker-issue-claim.ts";
 import type { PickCandidate, TrackerPickReader } from "../tracker/tracker-pick-reader.ts";
+import type { TrackerStatusCounter } from "../tracker/tracker-status-counter.ts";
 import { PickFile } from "./pick-file.ts";
 import type { StepRunContext, StepRunner } from "./step-runner.ts";
 
 export interface BuildStepRunnerCollaborators {
   readonly stepRunner: StepRunner;
   readonly capsSnapshotReader: CapsSnapshotReader;
+  readonly statusCounter: TrackerStatusCounter;
   readonly pickReader: TrackerPickReader;
   readonly issueClaim: TrackerIssueClaim;
 }
@@ -30,6 +32,8 @@ export class BuildStepRunner {
 
   private static readonly NOT_FOUND_REASON = "not found in the team";
 
+  private static readonly NOTHING_TO_FIX_REASON = "nothing in Needs Fix or Fixing";
+
   private readonly collaborators: BuildStepRunnerCollaborators;
 
   constructor(collaborators: BuildStepRunnerCollaborators) {
@@ -37,8 +41,11 @@ export class BuildStepRunner {
   }
 
   async run(context: StepRunContext, step: BuildStepName): Promise<BuildRunOutcome> {
-    const capsBeforePick = CapsGuard.beforePick(await this.collaborators.capsSnapshotReader.read(), context.config.caps, step);
+    const capsSnapshot = await this.collaborators.capsSnapshotReader.read();
+    const capsBeforePick = CapsGuard.beforePick(capsSnapshot, context.config.caps, step);
     if (capsBeforePick.kind === "idle") return capsBeforePick;
+    const isFixStepWithNothingToFix = step === "fix" && BuildStepRunner.nothingToFix(await this.countNeedsFix(), capsSnapshot.fixingCount);
+    if (isFixStepWithNothingToFix) return { kind: "idle", reason: BuildStepRunner.NOTHING_TO_FIX_REASON };
     const pickDirectory = await mkdtemp(path.join(tmpdir(), "thin-factory-pick-"));
     try {
       return await this.runInPickDirectory(context, step, pickDirectory);
@@ -65,6 +72,14 @@ export class BuildStepRunner {
     await this.collaborators.issueClaim.moveTo(candidate.issueId, claimStatus);
     const agentOutcome = await this.collaborators.stepRunner.run(step, context, { buildCall: { section: "build", issue: candidate.identifier } });
     return { kind: "built", identifier: candidate.identifier, agentOutcome };
+  }
+
+  private countNeedsFix(): Promise<number> {
+    return this.collaborators.statusCounter.countIssuesIn(PickGuard.NEEDS_FIX_STATUS);
+  }
+
+  private static nothingToFix(needsFixCount: number, fixingCount: number): boolean {
+    return needsFixCount === 0 && fixingCount === 0;
   }
 
   private static rejectionsInPickOrder(
