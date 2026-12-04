@@ -48,9 +48,10 @@ export class BuildStepRunner {
 
   private async runNamedIssue(context: StepRunContext, identifier: string): Promise<BuildRunOutcome> {
     const [candidate] = await this.collaborators.pickReader.read([identifier]);
-    if (candidate?.statusName === PickGuard.IN_PROGRESS_STATUS) return this.buildClaimedIssue(context, "build", candidate.identifier);
-    if (candidate?.statusName === PickGuard.TODO_STATUS) return this.claimAndBuild(context, candidate);
-    return this.runPicked(context, "build");
+    if (candidate === undefined) return { kind: "idle", reason: `${identifier} ${BuildStepRunner.NOT_FOUND_REASON}` };
+    if (candidate.statusName === PickGuard.IN_PROGRESS_STATUS) return this.buildClaimedIssue(context, "build", candidate.identifier);
+    if (candidate.statusName === PickGuard.TODO_STATUS) return this.claimAndBuild(context, candidate);
+    return { kind: "idle", reason: `${candidate.identifier} not in ${PickGuard.TODO_STATUS} or ${PickGuard.IN_PROGRESS_STATUS} (${candidate.statusName})` };
   }
 
   private async claimAndBuild(context: StepRunContext, candidate: PickCandidate): Promise<BuildRunOutcome> {
