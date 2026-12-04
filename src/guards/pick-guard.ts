@@ -22,10 +22,7 @@ export class PickGuard {
   static readonly HELD_LABEL = "owner-held";
 
   private static readonly CLAIM_STATUS_BY_PICK_STATUS_OF_STEP: Readonly<Record<BuildStepName, ReadonlyMap<string, string>>> = {
-    build: new Map([
-      [PickGuard.TODO_STATUS, PickGuard.IN_PROGRESS_STATUS],
-      [PickGuard.NEEDS_FIX_STATUS, PickGuard.FIXING_STATUS],
-    ]),
+    build: new Map([[PickGuard.TODO_STATUS, PickGuard.IN_PROGRESS_STATUS]]),
     fix: new Map([[PickGuard.NEEDS_FIX_STATUS, PickGuard.FIXING_STATUS]]),
   };
 
