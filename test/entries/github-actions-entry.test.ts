@@ -48,6 +48,14 @@ describe("GithubActionsEntry.toThinFactoryEvent for schedule", () => {
     assert.deepEqual(event, { kind: "schedule", schedule: "triage" });
   });
 
+  it("names the default fix schedule for its cron", async () => {
+    const entry = await DefaultEntry.create();
+
+    const event = await entry.toThinFactoryEvent({ name: "schedule", payload: { schedule: "30 * * * *" } });
+
+    assert.deepEqual(event, { kind: "schedule", schedule: "fix" });
+  });
+
   it("names a schedule the Project config adds", async () => {
     const projectDirectory = await ConfiguredProject.withConfig("schedules: { nightly: '30 2 * * *' }\n");
     const entry = new GithubActionsEntry(await ConfiguredProject.validConfigOf(projectDirectory), new UnusedPullRequestLookup());
