@@ -18,6 +18,9 @@ export class GithubWorkflowGenerator {
 
   private static readonly WORKFLOW_NAME = "Thin Factory";
 
+  private static readonly RUN_NAME =
+    "${{ inputs.issue && format('{0} {1}', inputs.step, inputs.issue) || inputs.step || github.event.pull_request.title || github.event_name }}";
+
   private static readonly HARNESS_SETUPS: Readonly<Record<HarnessName, HarnessSetup>> = {
     "claude-code": { pinnedPackage: "@anthropic-ai/claude-code@2.1.329", credentialVariable: "CLAUDE_CODE_OAUTH_TOKEN" },
     codex: { pinnedPackage: "@openai/codex@0.170.0", credentialVariable: "CODEX_API_KEY" },
@@ -66,6 +69,7 @@ export class GithubWorkflowGenerator {
   static generate(config: PinnedProjectConfig): string {
     const workflow = {
       name: GithubWorkflowGenerator.WORKFLOW_NAME,
+      "run-name": GithubWorkflowGenerator.RUN_NAME,
       on: GithubWorkflowGenerator.triggersOf(config),
       permissions: { contents: "read", "pull-requests": "read" },
       jobs: {
