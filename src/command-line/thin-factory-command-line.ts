@@ -3,6 +3,7 @@ import { Argument, Command, CommanderError, InvalidArgumentError, Option } from 
 import { AgentRunner, type AgentRunOutcome } from "../agent-run/agent-runner.ts";
 import { ProcessRunner } from "../agent-run/process-runner.ts";
 import { GithubActionsEntry, type GithubActionsRun, type GithubNativeEvent } from "../entries/github-actions-entry.ts";
+import { GithubOutputStepStarter } from "../entries/github-output-step-starter.ts";
 import { GithubPullRequestLookup } from "../entries/github-pull-request-lookup.ts";
 import { GithubWorkflowGenerator, type PinnedProjectConfig } from "../entries/github-workflow-generator.ts";
 import { LocalEntry, type LocalEventOptions } from "../entries/local-entry.ts";
@@ -129,7 +130,7 @@ export class ThinFactoryCommandLine {
     const decision = await this.decideGithubEvent(run, config, command);
     if (decision === undefined) return;
     const selectedSteps = decision.steps.filter((selectedStep) => selectedStep === step);
-    await this.runSteps(selectedSteps, decision.event, config, new LocalStepStarter(this.output), command);
+    await this.runSteps(selectedSteps, decision.event, config, new GithubOutputStepStarter(run.outputPath), command);
   }
 
   private async decideGithubEvent(run: GithubActionsRun, config: ProjectConfig, command: Command): Promise<RoutingDecision | undefined> {

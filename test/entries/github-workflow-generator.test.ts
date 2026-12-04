@@ -14,6 +14,7 @@ interface WorkflowDispatchInput {
 interface WorkflowStep {
   readonly name?: string;
   readonly id?: string;
+  readonly if?: string;
   readonly env?: Readonly<Record<string, string>>;
   readonly uses?: string;
   readonly run?: string;
@@ -26,6 +27,7 @@ interface WorkflowJob {
   readonly if?: string;
   readonly strategy?: { readonly "fail-fast": boolean; readonly matrix: { readonly step: string } };
   readonly concurrency?: { readonly group: string; readonly "cancel-in-progress": boolean };
+  readonly permissions?: Readonly<Record<string, string>>;
   readonly "timeout-minutes": number;
   readonly outputs?: Readonly<Record<string, string>>;
   readonly steps: readonly WorkflowStep[];
@@ -286,5 +288,39 @@ describe("GithubWorkflowGenerator.generate GitHub tokens", () => {
 
     const [runStep] = WorkflowSteps.mentioning(workflow.jobs.run, "entry github --run");
     assert.equal(runStep?.env?.GH_TOKEN, "${{ matrix.step == 'gate' && secrets.THIN_FACTORY_REVIEWER_TOKEN || matrix.step != 'gate' && secrets.THIN_FACTORY_BUILDER_TOKEN || '' }}");
+  });
+});
+
+describe("GithubWorkflowGenerator.generate follow-up Step start", () => {
+  it("lets only the run job dispatch workflows, besides reading contents and PRs", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    assert.deepEqual(workflow.jobs.run.permissions, { actions: "write", contents: "read", "pull-requests": "read" });
+    assert.equal(workflow.jobs.route.permissions, undefined);
+    assert.deepEqual(workflow.permissions, { contents: "read", "pull-requests": "read" });
+  });
+
+  it("dispatches the Step the run wrote to its outputs on the default branch, even after a failed agent", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    const [runStep] = WorkflowSteps.mentioning(workflow.jobs.run, "entry github --run");
+    const [startStep] = WorkflowSteps.mentioning(workflow.jobs.run, "gh workflow run");
+    assert.equal(runStep?.id, "run");
+    assert.equal(startStep?.name, "Start the follow-up Step");
+    assert.equal(startStep.if, "${{ !cancelled() && steps.run.outputs.start_step != '' }}");
+    assert.equal(startStep.run, 'gh workflow run thin-factory.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f step="$START_STEP" ${START_ISSUE:+-f "issue=$START_ISSUE"}');
+    assert.deepEqual(startStep.env, {
+      GH_TOKEN: "${{ github.token }}",
+      DEFAULT_BRANCH: "${{ github.event.repository.default_branch || github.ref_name }}",
+      START_STEP: "${{ steps.run.outputs.start_step }}",
+      START_ISSUE: "${{ steps.run.outputs.start_issue }}",
+    });
+  });
+
+  it("keeps the run's own token out of the Step run, where the agent runs", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    const [runStep] = WorkflowSteps.mentioning(workflow.jobs.run, "entry github --run");
+    assert.doesNotMatch(JSON.stringify(runStep?.env), /github\.token/);
   });
 });

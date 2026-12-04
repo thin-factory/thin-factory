@@ -15,7 +15,7 @@ The round modes:
 
 | Mode | Meaning | You |
 | --- | --- | --- |
-| `normal` | an earlier round may have failed, and more remain | judge the PR. A fail sends it back for a fix Build |
+| `normal` | an earlier round may have failed, and more remain | judge the PR. A fail sends it back for a fix Build, which the Thin Factory starts after this run |
 | `final` | this is the last round | judge the PR. A fail gives up |
 | `exhausted` | every round has failed | give up without judging |
 
