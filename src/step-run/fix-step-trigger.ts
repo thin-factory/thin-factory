@@ -1,4 +1,6 @@
 import type { StepStarter, StepStartRequest } from "../entries/step-starter.ts";
+import { CapsGuard } from "../guards/caps-guard.ts";
+import type { CapsSnapshotReader } from "../guards/caps-snapshot-reader.ts";
 import { PickGuard } from "../guards/pick-guard.ts";
 import { ThinFactoryBranch } from "../routing/thin-factory-branch.ts";
 import type { ThinFactoryEvent } from "../routing/thin-factory-event.ts";
@@ -6,11 +8,16 @@ import type { TrackerIssueStatusReader } from "../tracker/tracker-issue-status-r
 import type { TrackerStatusCounter } from "../tracker/tracker-status-counter.ts";
 import type { StepRunContext } from "./step-runner.ts";
 
-export type FixTriggerDecision = { readonly kind: "none-due" } | { readonly kind: "off" } | { readonly kind: "start"; readonly issue?: string };
+export type FixTriggerDecision =
+  | { readonly kind: "none-due" }
+  | { readonly kind: "off" }
+  | { readonly kind: "waiting"; readonly reason: string }
+  | { readonly kind: "start"; readonly issue?: string };
 
 type FixStartDecision = Extract<FixTriggerDecision, { readonly kind: "start" }>;
 
 export interface FixStepTriggerCollaborators {
+  readonly capsSnapshotReader: CapsSnapshotReader;
   readonly statusCounter: TrackerStatusCounter;
   readonly issueStatusReader: TrackerIssueStatusReader;
   readonly stepStarter: StepStarter;
@@ -36,6 +43,8 @@ export class FixStepTrigger {
     if (needsFixCount === 0) return { kind: "none-due" };
     const areAutomaticFixesOff = context.config.caps.maxFixBuildsPerDay === 0;
     if (areAutomaticFixesOff) return { kind: "off" };
+    const fixCapsVerdict = CapsGuard.beforePick(await this.collaborators.capsSnapshotReader.read(), context.config.caps, FixStepTrigger.FIX_STEP);
+    if (fixCapsVerdict.kind === "idle") return { kind: "waiting", reason: fixCapsVerdict.reason };
     const issue = await this.needsFixIssueOf(context.event);
     if (issue === undefined) return { kind: "start" };
     return { kind: "start", issue };
