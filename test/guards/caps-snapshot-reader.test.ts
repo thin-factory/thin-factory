@@ -30,12 +30,12 @@ class StubStatusCounter implements TrackerStatusCounter {
 }
 
 describe("CapsSnapshotReader.read", () => {
-  it("counts Issues In Progress and in Fixing as Builds running, apart from those In Review", async () => {
+  it("counts only Issues In Progress as Builds running, apart from those in Fixing or In Review", async () => {
     const statusCounter = new StubStatusCounter({ issuesIn: { "In Progress": 1, Fixing: 2, "In Review": 4, Todo: 8 } });
 
     const snapshot = await new CapsSnapshotReader(statusCounter, () => NOW).read();
 
-    assert.equal(snapshot.buildingCount, 3);
+    assert.equal(snapshot.buildingCount, 1);
     assert.equal(snapshot.inReviewCount, 4);
   });
 
