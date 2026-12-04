@@ -192,6 +192,12 @@ export class ThinFactoryCommandLine {
       if (ThinFactoryCommandLine.didAgentRun(outcome)) await fixStepTrigger.trigger(context);
       return this.exitCodeOfGate(outcome, command);
     }
+    if (step === "owner-decision") {
+      const fixStepTrigger = ThinFactoryCommandLine.fixStepTriggerOf(step, context, stepStarter, command);
+      const outcome = await stepRunner.run(step, context);
+      if (ThinFactoryCommandLine.didAgentRun(outcome)) await fixStepTrigger.trigger(context);
+      return ThinFactoryCommandLine.exitCodeOf(outcome, command);
+    }
     if (!ThinFactoryCommandLine.isBuildStep(step)) return ThinFactoryCommandLine.exitCodeOf(await stepRunner.run(step, context), command);
     const buildStepRunner = ThinFactoryCommandLine.buildStepRunnerOf(step, stepRunner, context, command);
     return this.exitCodeOfBuild(step, await buildStepRunner.run(context, step), command);
