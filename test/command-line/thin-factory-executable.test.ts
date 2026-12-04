@@ -510,6 +510,33 @@ describe("bin/thin-factory entry github", () => {
     }
   });
 
+  it("still writes the due fix to GITHUB_OUTPUT when the due Build check fails, and exits with 1 naming the failure", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_OWNER}${CONFIG_WITH_TRACKER}${CONFIG_WITH_CONTINUOUS_BUILDS}`);
+    const outputFile = await GithubActionsRun.outputFile();
+    const linearAnswers = {
+      ...ONE_ISSUE_TO_FIX,
+      "IssuesByStatus:Todo": { errors: [{ message: "Linear is down" }] },
+      IssueStatus: { data: { issue: { identifier: "KUD-42", state: { name: "Needs Fix" } } } },
+    };
+
+    const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "owner-decision"], {
+      workingDirectory: projectDirectory,
+      environment: {
+        PATH: harnessStub.searchPath(),
+        ...GithubActionsRun.REPOSITORY_AND_TOKEN,
+        ...ProviderPreloads.environmentOf({}, linearAnswers),
+        GITHUB_EVENT_NAME: "pull_request_review",
+        GITHUB_EVENT_PATH: GithubActionsRun.PULL_REQUEST_REVIEW_EVENT_PATH,
+        GITHUB_OUTPUT: outputFile,
+      },
+    });
+
+    assert.equal(outcome.exitCode, 1, outcome.stderr);
+    assert.match(outcome.stderr, /^error: build due check failed: Linear answered .* with errors: Linear is down$/m);
+    assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"fix","issue":"KUD-42"}]\n');
+  });
+
   it("posts the waiting Status Line on the PR and writes no fix due when max_fix_builds_per_day is reached", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_OWNER}${CONFIG_FOR_GATE}caps: { max_fix_builds_per_day: 1 }\n`);
