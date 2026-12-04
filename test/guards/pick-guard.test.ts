@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { PickGuard, type PickCandidate } from "../../src/guards/pick-guard.ts";
+import { PickGuard } from "../../src/guards/pick-guard.ts";
+import type { PickCandidate } from "../../src/tracker/tracker-pick-reader.ts";
 
 class PickCandidates {
   static todo(identifier: string, changes: Partial<PickCandidate> = {}): PickCandidate {
