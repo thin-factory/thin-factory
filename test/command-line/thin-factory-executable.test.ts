@@ -433,6 +433,41 @@ describe("bin/thin-factory entry github", () => {
     }
   });
 
+  it("posts the waiting Status Line on the PR and writes no fix due when max_fix_builds_per_day is reached", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_OWNER}${CONFIG_FOR_GATE}caps: { max_fix_builds_per_day: 1 }\n`);
+    const outputFile = await GithubActionsRun.outputFile();
+    const requestLogPath = path.join(path.dirname(outputFile), "github-requests");
+    await writeFile(requestLogPath, "");
+    const moveIntoFixingNow = { history: { nodes: [{ createdAt: new Date().toISOString(), toState: { name: "Fixing" } }] } };
+    const movesIntoFixing = { data: { issues: { nodes: [moveIntoFixingNow], pageInfo: { hasNextPage: false, endCursor: null } } } };
+    const linearAnswers = { ...ONE_ISSUE_TO_FIX, MovesIntoStatusSince: movesIntoFixing, IssueStatus: { data: { issue: { identifier: "KUD-42", state: { name: "Needs Fix" } } } } };
+    const githubAnswers = { "POST /repos/mohasarc/sandbox/issues/57/comments": { id: 1 } };
+
+    const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "owner-decision"], {
+      workingDirectory: projectDirectory,
+      environment: {
+        PATH: harnessStub.searchPath(),
+        ...GithubActionsRun.REPOSITORY_AND_TOKEN,
+        ...ProviderPreloads.environmentOf(githubAnswers, linearAnswers),
+        ...GithubApiPreload.recordingTo(requestLogPath),
+        GITHUB_EVENT_NAME: "pull_request_review",
+        GITHUB_EVENT_PATH: GithubActionsRun.PULL_REQUEST_REVIEW_EVENT_PATH,
+        GITHUB_OUTPUT: outputFile,
+      },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(await readFile(outputFile, "utf8"), "");
+    assert.deepEqual(await GithubApiPreload.recordedRequests(requestLogPath), [
+      {
+        method: "POST",
+        path: "/repos/mohasarc/sandbox/issues/57/comments",
+        body: { body: "Thin Factory · Fix Build waiting: max_fix_builds_per_day reached (1/1), resumes after 00:00 UTC" },
+      },
+    ]);
+  });
+
   it("names a failed PR lookup in one line, without a stack trace, and writes no Step list", async () => {
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_OWNER);
     const issueCommentEventPath = fileURLToPath(new URL("../fixtures/github-events/issue-comment.json", import.meta.url));
