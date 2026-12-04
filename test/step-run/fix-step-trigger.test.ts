@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import type { StepStarter, StepStartRequest } from "../../src/entries/step-starter.ts";
+import { CapsSnapshotReader } from "../../src/guards/caps-snapshot-reader.ts";
 import type { ThinFactoryEvent } from "../../src/routing/thin-factory-event.ts";
 import { FixStepTrigger } from "../../src/step-run/fix-step-trigger.ts";
 import type { StepRunContext } from "../../src/step-run/step-runner.ts";
@@ -11,6 +12,8 @@ import { ConfiguredProject } from "../support/configured-project.ts";
 
 const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
+const NOW = new Date("2026-12-02T09:30:00.000Z");
+
 const GATE_SWEEP: ThinFactoryEvent = { kind: "main.moved" };
 
 const CHANGES_REQUESTED: ThinFactoryEvent = { kind: "pr.review", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "mohasarc", state: "changes_requested" };
@@ -18,16 +21,19 @@ const CHANGES_REQUESTED: ThinFactoryEvent = { kind: "pr.review", pullRequest: { 
 class StubStatusCounter implements TrackerStatusCounter {
   private readonly issueCounts: ReadonlyMap<string, number>;
 
-  constructor(counts: { readonly issuesIn?: Readonly<Record<string, number>> }) {
+  private readonly moveCounts: ReadonlyMap<string, number>;
+
+  constructor(counts: { readonly issuesIn?: Readonly<Record<string, number>>; readonly movesInto?: Readonly<Record<string, number>> }) {
     this.issueCounts = new Map(Object.entries(counts.issuesIn ?? {}));
+    this.moveCounts = new Map(Object.entries(counts.movesInto ?? {}));
   }
 
   countIssuesIn(status: string): Promise<number> {
     return Promise.resolve(this.issueCounts.get(status) ?? 0);
   }
 
-  countMovesIntoSince(): Promise<number> {
-    return Promise.resolve(0);
+  countMovesIntoSince(status: string): Promise<number> {
+    return Promise.resolve(this.moveCounts.get(status) ?? 0);
   }
 }
 
@@ -62,8 +68,10 @@ interface FixTriggerFacts {
 
 class FixTrigger {
   static of(facts: FixTriggerFacts): FixStepTrigger {
+    const statusCounter = facts.statusCounter ?? ONE_ISSUE_IN_NEEDS_FIX;
     return new FixStepTrigger({
-      statusCounter: facts.statusCounter ?? ONE_ISSUE_IN_NEEDS_FIX,
+      capsSnapshotReader: new CapsSnapshotReader(statusCounter, () => NOW),
+      statusCounter,
       issueStatusReader: facts.issueStatusReader ?? new StubIssueStatusReader(),
       stepStarter: facts.stepStarter,
     });
@@ -92,6 +100,16 @@ describe("FixStepTrigger.trigger", () => {
     const decision = await FixTrigger.of({ stepStarter }).trigger(await FixTrigger.context(GATE_SWEEP, "caps: { max_fix_builds_per_day: 0 }\n"));
 
     assert.deepEqual(decision, { kind: "off" });
+    assert.deepEqual(stepStarter.requests, []);
+  });
+
+  it("decides the fix waits and starts nothing once max_fix_builds_per_day fixes started today", async () => {
+    const stepStarter = new RecordingStepStarter();
+    const statusCounter = new StubStatusCounter({ issuesIn: { "Needs Fix": 1 }, movesInto: { Fixing: 10 } });
+
+    const decision = await FixTrigger.of({ statusCounter, stepStarter }).trigger(await FixTrigger.context(CHANGES_REQUESTED));
+
+    assert.deepEqual(decision, { kind: "waiting", reason: "max_fix_builds_per_day reached (10/10)" });
     assert.deepEqual(stepStarter.requests, []);
   });
 
