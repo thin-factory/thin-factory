@@ -235,7 +235,17 @@ export class ThinFactoryCommandLine {
     }
     const buildStepRunner = ThinFactoryCommandLine.buildStepRunnerOf(step, stepRunner, context, command);
     const outcome = await buildStepRunner.run(context, step, stepRun.claimedBuilds);
-    return { exitCode: this.exitCodeOfBuild(step, outcome, command), startRequests: ThinFactoryCommandLine.buildStartRequestsOf(step, outcome) };
+    const claimedBuildStartRequests = ThinFactoryCommandLine.buildStartRequestsOf(step, outcome);
+    const dueBuildStartRequests = await ThinFactoryCommandLine.dueBuildStartRequestsAfterBuild(step, outcome, context, command);
+    return { exitCode: this.exitCodeOfBuild(step, outcome, command), startRequests: [...claimedBuildStartRequests, ...dueBuildStartRequests] };
+  }
+
+  private static async dueBuildStartRequestsAfterBuild(step: BuildStepName, outcome: BuildRunOutcome, context: StepRunContext, command: Command): Promise<readonly StepStartRequest[]> {
+    const didBuildCallEnd = step === "build" && outcome.kind === "built";
+    if (!didBuildCallEnd) return [];
+    const buildStepTrigger = ThinFactoryCommandLine.buildStepTriggerOf(step, context, command);
+    if (buildStepTrigger === undefined) return [];
+    return BuildStepTrigger.startRequestsOf(await buildStepTrigger.decide(context.config));
   }
 
   private static buildStartRequestsOf(step: BuildStepName, outcome: BuildRunOutcome): readonly StepStartRequest[] {
