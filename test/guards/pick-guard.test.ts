@@ -22,12 +22,18 @@ describe("PickGuard.firstEligible for the build Step", () => {
     assert.deepEqual(result, { kind: "picked", candidate, claimStatus: "In Progress", rejections: [] });
   });
 
-  it("picks a Needs Fix Issue, claiming it into Fixing", () => {
-    const candidate = PickCandidates.needsFix("KUD-7");
+  it("rejects a Needs Fix Issue, naming its status, and picks the next", () => {
+    const needsFix = PickCandidates.needsFix("KUD-7");
+    const todo = PickCandidates.todo("KUD-5");
 
-    const result = PickGuard.firstEligible([candidate], "build");
+    const result = PickGuard.firstEligible([needsFix, todo], "build");
 
-    assert.deepEqual(result, { kind: "picked", candidate, claimStatus: "Fixing", rejections: [] });
+    assert.deepEqual(result, {
+      kind: "picked",
+      candidate: todo,
+      claimStatus: "In Progress",
+      rejections: [{ identifier: "KUD-7", reason: "not in Todo (Needs Fix)" }],
+    });
   });
 
   it("picks the first eligible Issue in the agent's order", () => {
@@ -45,7 +51,7 @@ describe("PickGuard.firstEligible for the build Step", () => {
     assert.deepEqual(result, { kind: "idle", rejections: [] });
   });
 
-  it("rejects an Issue in neither Todo nor Needs Fix, naming its status, and picks the next", () => {
+  it("rejects an Issue not in Todo, naming its status, and picks the next", () => {
     const inProgress = PickCandidates.todo("KUD-3", { statusName: "In Progress" });
     const todo = PickCandidates.todo("KUD-5");
 
@@ -55,7 +61,7 @@ describe("PickGuard.firstEligible for the build Step", () => {
       kind: "picked",
       candidate: todo,
       claimStatus: "In Progress",
-      rejections: [{ identifier: "KUD-3", reason: "not in Todo or Needs Fix (In Progress)" }],
+      rejections: [{ identifier: "KUD-3", reason: "not in Todo (In Progress)" }],
     });
   });
 
@@ -64,7 +70,7 @@ describe("PickGuard.firstEligible for the build Step", () => {
 
     const result = PickGuard.firstEligible([fixing], "build");
 
-    assert.deepEqual(result, { kind: "idle", rejections: [{ identifier: "KUD-7", reason: "not in Todo or Needs Fix (Fixing)" }] });
+    assert.deepEqual(result, { kind: "idle", rejections: [{ identifier: "KUD-7", reason: "not in Todo (Fixing)" }] });
   });
 
   it("rejects a Held Issue and picks the next", () => {

@@ -37,7 +37,7 @@ class PickCandidates {
   }
 }
 
-const BELOW_EVERY_CAP: CapsSnapshot = { buildingCount: 0, fixingCount: 0, inReviewCount: 0, buildsStartedToday: 0, fixBuildsStartedToday: 0 };
+const BELOW_EVERY_CAP: CapsSnapshot = { inProgressCount: 0, fixingCount: 0, inReviewCount: 0, buildsStartedToday: 0, fixBuildsStartedToday: 0 };
 
 class StubCapsSnapshotReader extends CapsSnapshotReader {
   private readonly snapshots: readonly CapsSnapshot[];
@@ -128,15 +128,15 @@ describe("BuildStepRunner.run for the build Step", () => {
     assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: KUD-5$/m);
   });
 
-  it("claims a picked Needs Fix Issue into Fixing before the build call", async () => {
-    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
-    const pickReader = new StubPickReader([PickCandidates.needsFix("KUD-7")]);
+  it("claims the Todo Issue into In Progress past a Needs Fix one ranked first", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7", "KUD-5"] });
+    const pickReader = new StubPickReader([PickCandidates.needsFix("KUD-7"), PickCandidates.todo("KUD-5")]);
     const issueClaim = new RecordingIssueClaim(harnessStub);
 
     await BuildRun.runnerOf(pickReader, issueClaim).run(await BuildRun.context(harnessStub), "build");
 
-    assert.deepEqual(issueClaim.claims, [{ issueId: "id-KUD-7", statusName: "Fixing", afterBuildCall: false }]);
-    assert.match((await harnessStub.recordedBuildInput()) ?? "", /^- claimed Issue: KUD-7$/m);
+    assert.deepEqual(issueClaim.claims, [{ issueId: "id-KUD-5", statusName: "In Progress", afterBuildCall: false }]);
+    assert.match((await harnessStub.recordedBuildInput()) ?? "", /^- claimed Issue: KUD-5$/m);
   });
 
   it("idles without claiming or building when no picked Issue is eligible, naming each rejection", async () => {
@@ -196,7 +196,7 @@ describe("BuildStepRunner.run for the build Step", () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"] });
     const pickReader = new StubPickReader([PickCandidates.todo("KUD-5")]);
     const issueClaim = new RecordingIssueClaim(harnessStub);
-    const capsSnapshotReader = new StubCapsSnapshotReader(BELOW_EVERY_CAP, { ...BELOW_EVERY_CAP, buildingCount: 1 });
+    const capsSnapshotReader = new StubCapsSnapshotReader(BELOW_EVERY_CAP, { ...BELOW_EVERY_CAP, inProgressCount: 1 });
 
     const outcome = await BuildRun.runnerOf(pickReader, issueClaim, capsSnapshotReader).run(await BuildRun.context(harnessStub), "build");
 

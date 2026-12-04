@@ -5,7 +5,7 @@ import type { CapsConfig } from "../../src/project-config/project-config.ts";
 
 const CAPS: CapsConfig = { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3, maxFixing: 1, maxFixBuildsPerDay: 10 };
 
-const BELOW_EVERY_CAP: CapsSnapshot = { buildingCount: 0, fixingCount: 0, inReviewCount: 2, buildsStartedToday: 2, fixBuildsStartedToday: 0 };
+const BELOW_EVERY_CAP: CapsSnapshot = { inProgressCount: 0, fixingCount: 0, inReviewCount: 2, buildsStartedToday: 2, fixBuildsStartedToday: 0 };
 
 describe("CapsGuard.beforePick for the build Step", () => {
   it("passes below max_in_review and max_builds_per_day", () => {
@@ -24,8 +24,14 @@ describe("CapsGuard.beforePick for the build Step", () => {
     assert.deepEqual(CapsGuard.beforePick(snapshot, CAPS, "build"), { kind: "idle", reason: "max_builds_per_day reached (4/3)" });
   });
 
+  it("ignores fix Builds started today", () => {
+    const snapshot = { ...BELOW_EVERY_CAP, buildsStartedToday: 2, fixBuildsStartedToday: 3 };
+
+    assert.deepEqual(CapsGuard.beforePick(snapshot, CAPS, "build"), { kind: "within" });
+  });
+
   it("leaves max_building to the check after the pick call", () => {
-    const snapshot = { ...BELOW_EVERY_CAP, buildingCount: 1 };
+    const snapshot = { ...BELOW_EVERY_CAP, inProgressCount: 1 };
 
     assert.deepEqual(CapsGuard.beforePick(snapshot, CAPS, "build"), { kind: "within" });
   });
@@ -37,9 +43,15 @@ describe("CapsGuard.afterPick for the build Step", () => {
   });
 
   it("idles at max_building, naming the cap and its counts", () => {
-    const snapshot = { ...BELOW_EVERY_CAP, buildingCount: 1 };
+    const snapshot = { ...BELOW_EVERY_CAP, inProgressCount: 1 };
 
     assert.deepEqual(CapsGuard.afterPick(snapshot, CAPS, "build"), { kind: "idle", reason: "max_building reached (1/1)" });
+  });
+
+  it("ignores Issues in Fixing", () => {
+    const snapshot = { ...BELOW_EVERY_CAP, inProgressCount: 0, fixingCount: 1 };
+
+    assert.deepEqual(CapsGuard.afterPick(snapshot, CAPS, "build"), { kind: "within" });
   });
 });
 
@@ -51,7 +63,7 @@ describe("CapsGuard.afterPick for the fix Step", () => {
   });
 
   it("ignores max_building", () => {
-    const snapshot = { ...BELOW_EVERY_CAP, buildingCount: 1 };
+    const snapshot = { ...BELOW_EVERY_CAP, inProgressCount: 1 };
 
     assert.deepEqual(CapsGuard.afterPick(snapshot, CAPS, "fix"), { kind: "within" });
   });

@@ -23,7 +23,7 @@ Each Thin Factory status is the team's workflow state with exactly that name, st
 | 9 | Canceled | `Canceled` | canceled | `#95a2b3` |
 
 - **Order** is relative. A state's `position` sits between those of its neighbours in the table, and other team states may sit in between. Linear fills a started state's circle by its position among the started states, so the order sets the icons.
-- **Statuses the guards read by name** (`src/guards/pick-guard.ts`, `src/guards/caps-snapshot-reader.ts`, `src/step-run/gate-step-runner.ts`): a Build picks from Todo and Needs Fix and claims into In Progress and Fixing, a Fix Build picks only from Needs Fix and claims into Fixing, `max_building` counts Issues In Progress and Fixing, `max_builds_per_day` counts moves into In Progress and Fixing, `max_fixing` counts Issues in Fixing, `max_fix_builds_per_day` counts moves into Fixing, `max_in_review` counts In Review, and the Gate judges only a PR whose Issue is In Review. A misnamed state yields no pick, a count of 0, or a skipped Gate, without any error.
+- **Statuses the guards read by name** (`src/guards/pick-guard.ts`, `src/guards/caps-snapshot-reader.ts`, `src/step-run/gate-step-runner.ts`): a Build picks only from Todo and claims into In Progress, a Fix Build picks only from Needs Fix and claims into Fixing, `max_building` counts only Issues In Progress, `max_builds_per_day` counts only moves into In Progress, `max_fixing` counts Issues in Fixing, `max_fix_builds_per_day` counts moves into Fixing, `max_in_review` counts In Review, and the Gate judges only a PR whose Issue is In Review. A misnamed state yields no pick, a count of 0, or a skipped Gate, without any error.
 
 Ignore Issues in any other workflow state.
 
