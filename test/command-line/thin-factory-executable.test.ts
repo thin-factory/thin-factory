@@ -580,6 +580,20 @@ describe("bin/thin-factory run", () => {
     assert.equal(outcome.stdout, "event dispatch (fix) → fix\nfix: idle, nothing picked\n");
   });
 
+  it("idles the fix Build without any agent call when no Issue is in Needs Fix or Fixing", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
+
+    const outcome = await ThinFactoryExecutable.run(["run", "fix"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf({ IssuesByStatus: NO_ISSUES, MovesIntoStatusSince: NO_ISSUES }) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (fix) → fix\nfix: idle, nothing in Needs Fix or Fixing\n");
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+  });
+
   it("idles the fix Build at max_fix_builds_per_day before any agent call, naming the cap", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
     const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_TRACKER}caps: { max_fix_builds_per_day: 1 }\n`);

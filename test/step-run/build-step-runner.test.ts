@@ -27,6 +27,27 @@ class UnreachableStatusCounter implements TrackerStatusCounter {
   }
 }
 
+class StubStatusCounter implements TrackerStatusCounter {
+  readonly countedStatuses: string[] = [];
+
+  private readonly issueCounts: Readonly<Record<string, number>>;
+
+  constructor(issueCounts: Readonly<Record<string, number>>) {
+    this.issueCounts = issueCounts;
+  }
+
+  countIssuesIn(status: string): Promise<number> {
+    this.countedStatuses.push(status);
+    return Promise.resolve(this.issueCounts[status] ?? 0);
+  }
+
+  countMovesIntoSince(): Promise<number> {
+    return Promise.reject(new Error("the test reads caps through stubs"));
+  }
+}
+
+const ONE_NEEDS_FIX_ISSUE = { "Needs Fix": 1 };
+
 class PickCandidates {
   static todo(identifier: string, changes: Partial<PickCandidate> = {}): PickCandidate {
     return { identifier, issueId: `id-${identifier}`, statusName: "Todo", labelNames: [], blockers: [], subIssueCount: 0, ...changes };
@@ -107,9 +128,10 @@ class BuildRun {
   static runnerOf(
     pickReader: TrackerPickReader,
     issueClaim: TrackerIssueClaim,
-    capsSnapshotReader: CapsSnapshotReader = new StubCapsSnapshotReader(BELOW_EVERY_CAP),
+    trackerReaders: { readonly capsSnapshotReader?: CapsSnapshotReader; readonly statusCounter?: TrackerStatusCounter } = {},
   ): BuildStepRunner {
-    return new BuildStepRunner({ stepRunner: new StepRunner(new AgentRunner(new ProcessRunner())), capsSnapshotReader, pickReader, issueClaim });
+    const { capsSnapshotReader = new StubCapsSnapshotReader(BELOW_EVERY_CAP), statusCounter = new StubStatusCounter(ONE_NEEDS_FIX_ISSUE) } = trackerReaders;
+    return new BuildStepRunner({ stepRunner: new StepRunner(new AgentRunner(new ProcessRunner())), capsSnapshotReader, statusCounter, pickReader, issueClaim });
   }
 }
 
@@ -184,7 +206,7 @@ describe("BuildStepRunner.run for the build Step", () => {
     const issueClaim = new RecordingIssueClaim(harnessStub);
     const capsSnapshotReader = new StubCapsSnapshotReader({ ...BELOW_EVERY_CAP, inReviewCount: 3 });
 
-    const outcome = await BuildRun.runnerOf(pickReader, issueClaim, capsSnapshotReader).run(await BuildRun.context(harnessStub), "build");
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim, { capsSnapshotReader }).run(await BuildRun.context(harnessStub), "build");
 
     assert.deepEqual(outcome, { kind: "idle", reason: "max_in_review reached (3/3)" });
     assert.equal(await harnessStub.recordedPickInput(), undefined);
@@ -198,7 +220,7 @@ describe("BuildStepRunner.run for the build Step", () => {
     const issueClaim = new RecordingIssueClaim(harnessStub);
     const capsSnapshotReader = new StubCapsSnapshotReader(BELOW_EVERY_CAP, { ...BELOW_EVERY_CAP, inProgressCount: 1 });
 
-    const outcome = await BuildRun.runnerOf(pickReader, issueClaim, capsSnapshotReader).run(await BuildRun.context(harnessStub), "build");
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim, { capsSnapshotReader }).run(await BuildRun.context(harnessStub), "build");
 
     assert.deepEqual(outcome, { kind: "idle", reason: "max_building reached (1/1)" });
     assert.match((await harnessStub.recordedPickInput()) ?? "", /^Build call: pick$/m);
@@ -214,6 +236,16 @@ describe("BuildStepRunner.run for the build Step", () => {
 
     await assert.rejects(run, /did not move Issue id-KUD-5 to In Progress/);
     assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
+
+  it("runs the pick call without counting Needs Fix", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: [] });
+    const statusCounter = new StubStatusCounter({});
+
+    const outcome = await BuildRun.runnerOf(new StubPickReader([]), new RecordingIssueClaim(harnessStub), { statusCounter }).run(await BuildRun.context(harnessStub), "build");
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "nothing picked" });
+    assert.deepEqual(statusCounter.countedStatuses, []);
   });
 
   it("names picked identifiers Linear doesn't return for the team when it idles", async () => {
@@ -249,7 +281,7 @@ describe("BuildStepRunner.run for the fix Step", () => {
     const issueClaim = new RecordingIssueClaim(harnessStub);
     const capsSnapshotReader = new StubCapsSnapshotReader({ ...BELOW_EVERY_CAP, fixBuildsStartedToday: 10 });
 
-    const outcome = await BuildRun.runnerOf(pickReader, issueClaim, capsSnapshotReader).run(await BuildRun.context(harnessStub), "fix");
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim, { capsSnapshotReader }).run(await BuildRun.context(harnessStub), "fix");
 
     assert.deepEqual(outcome, { kind: "idle", reason: "max_fix_builds_per_day reached (10/10)" });
     assert.equal(await harnessStub.recordedPickInput(), undefined);
@@ -262,9 +294,35 @@ describe("BuildStepRunner.run for the fix Step", () => {
     const issueClaim = new RecordingIssueClaim(harnessStub);
     const capsSnapshotReader = new StubCapsSnapshotReader({ ...BELOW_EVERY_CAP, inReviewCount: 3 });
 
-    const outcome = await BuildRun.runnerOf(pickReader, issueClaim, capsSnapshotReader).run(await BuildRun.context(harnessStub), "fix");
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim, { capsSnapshotReader }).run(await BuildRun.context(harnessStub), "fix");
 
     assert.deepEqual(outcome, { kind: "built", identifier: "KUD-7", agentOutcome: { kind: "succeeded" } });
+  });
+
+  it("idles before the pick call when no Issue is in Needs Fix or Fixing, without any agent call", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+    const statusCounter = new StubStatusCounter({});
+
+    const outcome = await BuildRun.runnerOf(new StubPickReader([]), issueClaim, { statusCounter }).run(await BuildRun.context(harnessStub), "fix");
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "nothing in Needs Fix or Fixing" });
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.deepEqual(issueClaim.claims, []);
+  });
+
+  it("runs the pick call with an Issue in Fixing and none in Needs Fix, so its orphan is returned", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: [] });
+    const capsSnapshotReader = new StubCapsSnapshotReader({ ...BELOW_EVERY_CAP, fixingCount: 1 }, BELOW_EVERY_CAP);
+    const statusCounter = new StubStatusCounter({});
+
+    const outcome = await BuildRun.runnerOf(new StubPickReader([]), new RecordingIssueClaim(harnessStub), { capsSnapshotReader, statusCounter }).run(
+      await BuildRun.context(harnessStub),
+      "fix",
+    );
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "nothing picked" });
+    assert.match((await harnessStub.recordedPickInput()) ?? "", /^Build call: pick\n- picks from: Needs Fix$/m);
   });
 
   it("idles after the pick call at max_fixing, without claiming or building", async () => {
@@ -273,7 +331,7 @@ describe("BuildStepRunner.run for the fix Step", () => {
     const issueClaim = new RecordingIssueClaim(harnessStub);
     const capsSnapshotReader = new StubCapsSnapshotReader(BELOW_EVERY_CAP, { ...BELOW_EVERY_CAP, fixingCount: 1 });
 
-    const outcome = await BuildRun.runnerOf(pickReader, issueClaim, capsSnapshotReader).run(await BuildRun.context(harnessStub), "fix");
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim, { capsSnapshotReader }).run(await BuildRun.context(harnessStub), "fix");
 
     assert.deepEqual(outcome, { kind: "idle", reason: "max_fixing reached (1/1)" });
     assert.match((await harnessStub.recordedPickInput()) ?? "", /^Build call: pick\n- picks from: Needs Fix$/m);
