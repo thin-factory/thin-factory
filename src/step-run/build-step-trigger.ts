@@ -15,6 +15,8 @@ export interface BuildStepTriggerCollaborators {
 export class BuildStepTrigger {
   private static readonly BUILD_STEP = "build";
 
+  private static readonly CONTINUOUS_STRATEGY = "continuous";
+
   private readonly collaborators: BuildStepTriggerCollaborators;
 
   constructor(collaborators: BuildStepTriggerCollaborators) {
@@ -22,12 +24,12 @@ export class BuildStepTrigger {
   }
 
   static startsBuildsBetweenTicks(config: ProjectConfig): boolean {
-    return config.buildStrategy === "continuous";
+    return config.buildStrategy === BuildStepTrigger.CONTINUOUS_STRATEGY;
   }
 
   static startRequestsOf(decision: BuildTriggerDecision): readonly StepStartRequest[] {
     if (decision.kind !== "start") return [];
-    return [{ step: BuildStepTrigger.BUILD_STEP }];
+    return [{ step: BuildStepTrigger.BUILD_STEP, buildStrategy: BuildStepTrigger.CONTINUOUS_STRATEGY }];
   }
 
   async decide(config: ProjectConfig): Promise<BuildTriggerDecision> {
