@@ -347,6 +347,42 @@ describe("BuildStepRunner.run for the build Step when claimed Builds start separ
     assert.deepEqual(issueClaim.movedIssueIds, ["id-KUD-1"]);
     assert.equal(await harnessStub.recordedBuildInput(), undefined);
   });
+
+  it("claims and builds only the first eligible pick when claimed Builds are built here, whatever the free slots", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-1", "KUD-2"] });
+    const pickReader = new StubPickReader([PickCandidates.todo("KUD-1"), PickCandidates.todo("KUD-2")]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+    const context = BuildRun.withCaps(await BuildRun.context(harnessStub), { maxBuilding: 2 });
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim).run(context, "build", "built-here");
+
+    assert.deepEqual(outcome, { kind: "built", identifier: "KUD-1", agentOutcome: { kind: "succeeded" } });
+    assert.deepEqual(issueClaim.claims, [{ issueId: "id-KUD-1", statusName: "In Progress", afterBuildCall: false }]);
+  });
+
+  it("claims and builds one Issue for the fix Step, whose Builds run one at a time", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7", "KUD-8"] });
+    const pickReader = new StubPickReader([PickCandidates.needsFix("KUD-7"), PickCandidates.needsFix("KUD-8")]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+    const context = BuildRun.withCaps(await BuildRun.context(harnessStub), { maxFixing: 2 });
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim).run(context, "fix", "started-separately");
+
+    assert.deepEqual(outcome, { kind: "built", identifier: "KUD-7", agentOutcome: { kind: "succeeded" } });
+    assert.deepEqual(issueClaim.claims, [{ issueId: "id-KUD-7", statusName: "Fixing", afterBuildCall: false }]);
+  });
+
+  it("fails without claiming any pick when the first claim fails", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-1", "KUD-2"] });
+    const pickReader = new StubPickReader([PickCandidates.todo("KUD-1"), PickCandidates.todo("KUD-2")]);
+    const issueClaim = new FailingIssueClaim("id-KUD-1");
+    const context = BuildRun.withCaps(await BuildRun.context(harnessStub), { maxBuilding: 2 });
+
+    const run = BuildRun.runnerOf(pickReader, issueClaim).run(context, "build", "started-separately");
+
+    await assert.rejects(run, /did not move Issue id-KUD-1 to In Progress/);
+    assert.deepEqual(issueClaim.movedIssueIds, []);
+  });
 });
 
 describe("BuildStepRunner.run for the build Step dispatched with an Issue", () => {
