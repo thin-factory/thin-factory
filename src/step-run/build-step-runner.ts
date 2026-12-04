@@ -70,8 +70,12 @@ export class BuildStepRunner {
     }
     const { candidate, claimStatus } = pickResult;
     await this.collaborators.issueClaim.moveTo(candidate.issueId, claimStatus);
-    const agentOutcome = await this.collaborators.stepRunner.run(step, context, { buildCall: { section: "build", issue: candidate.identifier } });
-    return { kind: "built", identifier: candidate.identifier, agentOutcome };
+    return this.buildClaimedIssue(context, step, candidate.identifier);
+  }
+
+  private async buildClaimedIssue(context: StepRunContext, step: BuildStepName, identifier: string): Promise<BuildRunOutcome> {
+    const agentOutcome = await this.collaborators.stepRunner.run(step, context, { buildCall: { section: "build", issue: identifier } });
+    return { kind: "built", identifier, agentOutcome };
   }
 
   private countNeedsFix(): Promise<number> {
