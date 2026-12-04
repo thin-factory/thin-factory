@@ -33,6 +33,14 @@ export class CapsGuard {
     return CapsGuard.firstReached([{ capName: "max_building", count: snapshot.inProgressCount, limit: caps.maxBuilding }]);
   }
 
+  static beforeClaimingNamedIssue(snapshot: CapsSnapshot, caps: CapsConfig): CapsVerdict {
+    return CapsGuard.firstReached([
+      { capName: "max_in_review", count: snapshot.inReviewCount, limit: caps.maxInReview },
+      { capName: "max_builds_per_day", count: snapshot.buildsStartedToday, limit: caps.maxBuildsPerDay },
+      { capName: "max_building", count: snapshot.inProgressCount, limit: caps.maxBuilding },
+    ]);
+  }
+
   private static firstReached(capCounts: readonly CapCount[]): CapsVerdict {
     const reachedCap = capCounts.find((capCount) => capCount.count >= capCount.limit);
     if (reachedCap === undefined) return { kind: "within" };

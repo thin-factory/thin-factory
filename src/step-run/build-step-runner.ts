@@ -54,6 +54,8 @@ export class BuildStepRunner {
   }
 
   private async claimAndBuild(context: StepRunContext, candidate: PickCandidate): Promise<BuildRunOutcome> {
+    const capsVerdict = CapsGuard.beforeClaimingNamedIssue(await this.collaborators.capsSnapshotReader.read(), context.config.caps);
+    if (capsVerdict.kind === "idle") return capsVerdict;
     const pickResult = PickGuard.firstEligible([candidate], "build");
     if (pickResult.kind === "idle") return { kind: "idle", reason: BuildStepRunner.idleReasonOf(pickResult.rejections) };
     await this.collaborators.issueClaim.moveTo(candidate.issueId, pickResult.claimStatus);
