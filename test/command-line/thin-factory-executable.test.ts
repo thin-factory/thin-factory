@@ -751,6 +751,20 @@ describe("bin/thin-factory run", () => {
     assert.equal(await harnessStub.recordedPickInput(), undefined);
   });
 
+  it("claims and builds one Issue locally, whatever max_building allows", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-1", "KUD-2"] });
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_TRACKER}caps: { max_building: 2 }\n`);
+
+    const outcome = await ThinFactoryExecutable.run(["run", "build"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf(BuildAnswers.claimingTodoIssues("KUD-1", "KUD-2")) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (build) → build\n");
+    assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: KUD-1$/m);
+  });
+
   it("refuses to run the Build without LINEAR_API_KEY or tracker.team, naming both, without calling an agent", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: [] });
     const projectDirectory = await ConfiguredProject.withoutConfig();

@@ -2,6 +2,8 @@ import type { CommandLineOutput } from "../command-line/thin-factory-command-lin
 import type { StepStarter, StepStartRequest } from "./step-starter.ts";
 
 export class LocalStepStarter implements StepStarter {
+  readonly startsSeparateRuns = false;
+
   private readonly output: CommandLineOutput;
 
   constructor(output: CommandLineOutput) {

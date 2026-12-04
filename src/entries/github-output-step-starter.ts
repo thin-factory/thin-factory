@@ -4,6 +4,8 @@ import type { StepStarter, StepStartRequest } from "./step-starter.ts";
 export class GithubOutputStepStarter implements StepStarter {
   static readonly START_REQUESTS_OUTPUT = "start_requests";
 
+  readonly startsSeparateRuns = true;
+
   private readonly outputFilePath: string;
 
   constructor(outputFilePath: string) {

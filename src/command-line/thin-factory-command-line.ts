@@ -19,7 +19,7 @@ import type { ProjectConfig } from "../project-config/project-config.ts";
 import { ProjectConfigLoader } from "../project-config/project-config-loader.ts";
 import { THIN_FACTORY_EVENT_KINDS, STEP_NAMES, type BuildStepName, type DispatchEvent, type ThinFactoryEvent, type ThinFactoryEventKind, type StepName } from "../routing/thin-factory-event.ts";
 import { Router, type RoleDirectory, type RoutingDecision } from "../routing/router.ts";
-import { BuildStepRunner, type BuildRunOutcome } from "../step-run/build-step-runner.ts";
+import { BuildStepRunner, type BuildRunOutcome, type ClaimedBuilds } from "../step-run/build-step-runner.ts";
 import { FixStepTrigger } from "../step-run/fix-step-trigger.ts";
 import { GateStepRunner, type GateRunOutcome } from "../step-run/gate-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../step-run/step-runner.ts";
@@ -38,6 +38,12 @@ interface StepRunResult {
   readonly startRequests: readonly StepStartRequest[];
 }
 
+interface StepRun {
+  readonly stepRunner: StepRunner;
+  readonly context: StepRunContext;
+  readonly claimedBuilds: ClaimedBuilds;
+}
+
 interface RunOptions {
   readonly issue?: string;
   readonly pr?: number;
@@ -47,6 +53,8 @@ export class ThinFactoryCommandLine {
   private static readonly SUCCESS_EXIT_CODE = 0;
 
   private static readonly TIMED_OUT_EXIT_CODE = 1;
+
+  private static readonly CLAIM_FAILED_EXIT_CODE = 1;
 
   private static readonly CONFIG_INVALID_EXIT_CODE = 1;
 
@@ -175,25 +183,32 @@ export class ThinFactoryCommandLine {
   private async runSteps(steps: readonly StepName[], event: ThinFactoryEvent, config: ProjectConfig, stepStarter: StepStarter, command: Command): Promise<void> {
     const stepRunner = new StepRunner(new AgentRunner(new ProcessRunner()));
     const context = { event, config, projectDirectory: process.cwd(), thinFactoryDirectory: ThinFactoryCommandLine.THIN_FACTORY_DIRECTORY, environment: process.env };
+    const claimedBuilds = ThinFactoryCommandLine.claimedBuildsOf(stepStarter);
     const stepRunResults: StepRunResult[] = [];
     for (const selectedStep of steps) {
-      stepRunResults.push(await this.runStep(selectedStep, stepRunner, context, command));
+      stepRunResults.push(await this.runStep(selectedStep, { stepRunner, context, claimedBuilds }, command));
     }
     await stepStarter.start(stepRunResults.flatMap((stepRunResult) => stepRunResult.startRequests));
     const firstFailedExitCode = stepRunResults.map((stepRunResult) => stepRunResult.exitCode).find((exitCode) => exitCode !== ThinFactoryCommandLine.SUCCESS_EXIT_CODE);
     if (firstFailedExitCode !== undefined) throw new CommanderError(firstFailedExitCode, "thinFactory.stepFailed", `${steps.join(", ")} failed`);
   }
 
-  private async runStep(step: StepName, stepRunner: StepRunner, context: StepRunContext, command: Command): Promise<StepRunResult> {
+  private static claimedBuildsOf(stepStarter: StepStarter): ClaimedBuilds {
+    if (stepStarter.startsSeparateRuns) return "started-separately";
+    return "built-here";
+  }
+
+  private async runStep(step: StepName, stepRun: StepRun, command: Command): Promise<StepRunResult> {
     try {
-      return await this.runGuardedStep(step, stepRunner, context, command);
+      return await this.runGuardedStep(step, stepRun, command);
     } catch (error) {
       if (error instanceof CommanderError) throw error;
       command.error(`error: ${ThinFactoryCommandLine.messageOf(error)}`, { code: "thinFactory.stepErrored" });
     }
   }
 
-  private async runGuardedStep(step: StepName, stepRunner: StepRunner, context: StepRunContext, command: Command): Promise<StepRunResult> {
+  private async runGuardedStep(step: StepName, stepRun: StepRun, command: Command): Promise<StepRunResult> {
+    const { stepRunner, context } = stepRun;
     if (step === "gate") {
       const gateStepRunner = ThinFactoryCommandLine.gateStepRunnerOf(stepRunner, context, command);
       const fixStepTrigger = ThinFactoryCommandLine.fixStepTriggerOf(step, context, command);
@@ -209,7 +224,19 @@ export class ThinFactoryCommandLine {
     }
     if (!ThinFactoryCommandLine.isBuildStep(step)) return { exitCode: ThinFactoryCommandLine.exitCodeOf(await stepRunner.run(step, context), command), startRequests: [] };
     const buildStepRunner = ThinFactoryCommandLine.buildStepRunnerOf(step, stepRunner, context, command);
-    return { exitCode: this.exitCodeOfBuild(step, await buildStepRunner.run(context, step, "built-here"), command), startRequests: [] };
+    const outcome = await buildStepRunner.run(context, step, stepRun.claimedBuilds);
+    return { exitCode: this.exitCodeOfBuild(step, outcome, command), startRequests: ThinFactoryCommandLine.buildStartRequestsOf(step, outcome) };
+  }
+
+  private static buildStartRequestsOf(step: BuildStepName, outcome: BuildRunOutcome): readonly StepStartRequest[] {
+    const claimedIdentifiers = ThinFactoryCommandLine.claimedIdentifiersOf(outcome);
+    return claimedIdentifiers.map((identifier) => ({ step, issue: identifier }));
+  }
+
+  private static claimedIdentifiersOf(outcome: BuildRunOutcome): readonly string[] {
+    if (outcome.kind === "claimed") return outcome.identifiers;
+    if (outcome.kind === "claim-failed") return outcome.claimedIdentifiers;
+    return [];
   }
 
   private static async fixStartRequestsAfter(outcome: GateRunOutcome, fixStepTrigger: FixStepTrigger, context: StepRunContext): Promise<readonly StepStartRequest[]> {
@@ -232,9 +259,20 @@ export class ThinFactoryCommandLine {
   }
 
   private exitCodeOfBuild(step: BuildStepName, outcome: BuildRunOutcome, command: Command): number {
-    if (outcome.kind === "built" || outcome.kind === "pick-failed") return ThinFactoryCommandLine.exitCodeOf(outcome.agentOutcome, command);
-    if (outcome.kind === "idle") this.output.write(`${step}: idle, ${outcome.reason}\n`);
-    return ThinFactoryCommandLine.SUCCESS_EXIT_CODE;
+    switch (outcome.kind) {
+      case "built":
+      case "pick-failed":
+        return ThinFactoryCommandLine.exitCodeOf(outcome.agentOutcome, command);
+      case "idle":
+        this.output.write(`${step}: idle, ${outcome.reason}\n`);
+        return ThinFactoryCommandLine.SUCCESS_EXIT_CODE;
+      case "claimed":
+        this.output.write(`${step}: claimed ${outcome.identifiers.join(", ")}\n`);
+        return ThinFactoryCommandLine.SUCCESS_EXIT_CODE;
+      case "claim-failed":
+        this.output.write(`${step}: claimed ${outcome.claimedIdentifiers.join(", ")}, failed to claim ${outcome.failedIdentifier}: ${outcome.reason}\n`);
+        return ThinFactoryCommandLine.CLAIM_FAILED_EXIT_CODE;
+    }
   }
 
   private static buildStepRunnerOf(step: BuildStepName, stepRunner: StepRunner, context: StepRunContext, command: Command): BuildStepRunner {
