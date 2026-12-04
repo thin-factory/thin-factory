@@ -30,10 +30,16 @@ describe("CapsGuard.beforePick for the build Step", () => {
     assert.deepEqual(CapsGuard.beforePick(snapshot, CAPS, "build"), { kind: "within" });
   });
 
-  it("leaves max_building to the check after the pick call", () => {
+  it("leaves In Progress Issues to the check after the pick call, which may return them as Orphaned Builds", () => {
     const snapshot = { ...BELOW_EVERY_CAP, inProgressCount: 1 };
 
     assert.deepEqual(CapsGuard.beforePick(snapshot, CAPS, "build"), { kind: "within" });
+  });
+
+  it("idles at a max_building of 0, naming the cap, so no Build starts", () => {
+    const capsWithoutBuilds = { ...CAPS, maxBuilding: 0 };
+
+    assert.deepEqual(CapsGuard.beforePick(BELOW_EVERY_CAP, capsWithoutBuilds, "build"), { kind: "idle", reason: "max_building reached (0/0)" });
   });
 });
 
