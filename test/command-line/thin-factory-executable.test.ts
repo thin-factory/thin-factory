@@ -196,6 +196,19 @@ class FixBuildAnswers {
   }
 }
 
+class BuildAnswers {
+  static claimingTodoIssues(...identifiers: readonly string[]): Readonly<Record<string, object>> {
+    const todoIssues = identifiers.map((identifier) => ({ id: `id-${identifier}`, identifier, state: { name: "Todo" }, labels: { nodes: [] }, inverseRelations: { nodes: [] }, children: { nodes: [] } }));
+    return {
+      IssuesByStatus: NO_ISSUES,
+      MovesIntoStatusSince: NO_ISSUES,
+      PickCandidates: { data: { issues: { nodes: todoIssues } } },
+      WorkflowStates: { data: { workflowStates: { nodes: [{ id: "state-in-progress" }] } } },
+      MoveIssue: { data: { issueUpdate: { success: true } } },
+    };
+  }
+}
+
 class ProviderPreloads {
   static environmentOf(githubAnswers: GithubPreloadAnswers, linearAnswers: LinearAnswers): NodeJS.ProcessEnv {
     const githubPreload = GithubApiPreload.environmentOf(githubAnswers);
@@ -466,6 +479,57 @@ describe("bin/thin-factory entry github", () => {
         body: { body: "Thin Factory · Fix Build waiting: max_fix_builds_per_day reached (1/1), resumes after 00:00 UTC" },
       },
     ]);
+  });
+
+  it("claims one Todo Issue per free Build slot on a build schedule and writes a build start request for each, without a build call", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-1", "KUD-2"] });
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_TRACKER}caps: { max_building: 2 }\n`);
+    const scheduleEventPath = path.join(projectDirectory, "build-schedule.json");
+    await writeFile(scheduleEventPath, JSON.stringify({ schedule: "0 * * * *" }));
+    const outputFile = await GithubActionsRun.outputFile();
+
+    const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "build"], {
+      workingDirectory: projectDirectory,
+      environment: {
+        PATH: harnessStub.searchPath(),
+        ...GithubActionsRun.REPOSITORY_AND_TOKEN,
+        ...ProviderPreloads.environmentOf({}, BuildAnswers.claimingTodoIssues("KUD-1", "KUD-2")),
+        GITHUB_EVENT_NAME: "schedule",
+        GITHUB_EVENT_PATH: scheduleEventPath,
+        GITHUB_OUTPUT: outputFile,
+      },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event schedule (build) → build\nbuild: claimed KUD-1, KUD-2\n");
+    assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"build","issue":"KUD-1"},{"step":"build","issue":"KUD-2"}]\n');
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
+
+  it("writes a build start request for each Issue claimed before a claim fails, and exits with 1 naming the failed claim", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-1", "KUD-2"] });
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_TRACKER}caps: { max_building: 2 }\n`);
+    const scheduleEventPath = path.join(projectDirectory, "build-schedule.json");
+    await writeFile(scheduleEventPath, JSON.stringify({ schedule: "0 * * * *" }));
+    const outputFile = await GithubActionsRun.outputFile();
+    const secondClaimFailing = { MoveIssue: [{ data: { issueUpdate: { success: true } } }, { data: { issueUpdate: { success: false } } }] };
+
+    const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "build"], {
+      workingDirectory: projectDirectory,
+      environment: {
+        PATH: harnessStub.searchPath(),
+        ...GithubActionsRun.REPOSITORY_AND_TOKEN,
+        ...ProviderPreloads.environmentOf({}, { ...BuildAnswers.claimingTodoIssues("KUD-1", "KUD-2"), ...secondClaimFailing }),
+        GITHUB_EVENT_NAME: "schedule",
+        GITHUB_EVENT_PATH: scheduleEventPath,
+        GITHUB_OUTPUT: outputFile,
+      },
+    });
+
+    assert.equal(outcome.exitCode, 1, outcome.stderr);
+    assert.equal(outcome.stdout, "event schedule (build) → build\nbuild: claimed KUD-1, failed to claim KUD-2: Linear did not move Issue id-KUD-2 to In Progress\n");
+    assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"build","issue":"KUD-1"}]\n');
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
   });
 
   it("names a failed PR lookup in one line, without a stack trace, and writes no Step list", async () => {
