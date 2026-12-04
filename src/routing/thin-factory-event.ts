@@ -2,6 +2,8 @@ export const STEP_NAMES = ["triage", "build", "fix", "gate", "owner-decision"] a
 
 export type StepName = (typeof STEP_NAMES)[number];
 
+export type BuildStepName = Extract<StepName, "build" | "fix">;
+
 export const THIN_FACTORY_EVENT_KINDS = [
   "schedule",
   "dispatch",

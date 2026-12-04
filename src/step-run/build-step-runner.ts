@@ -55,7 +55,7 @@ export class BuildStepRunner {
     if (capsAfterPick.kind === "idle") return capsAfterPick;
     const pickedIdentifiers = await PickFile.read(pickFilePath);
     const candidates = await this.collaborators.pickReader.read(pickedIdentifiers);
-    const pickResult = PickGuard.firstEligible(candidates);
+    const pickResult = PickGuard.firstEligible(candidates, "build");
     if (pickResult.kind === "idle") {
       const rejections = BuildStepRunner.rejectionsInPickOrder(pickedIdentifiers, candidates, pickResult.rejections);
       return { kind: "idle", reason: BuildStepRunner.idleReasonOf(rejections) };

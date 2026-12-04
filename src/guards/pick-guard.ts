@@ -1,3 +1,4 @@
+import type { BuildStepName } from "../routing/thin-factory-event.ts";
 import type { PickCandidate } from "../tracker/tracker-pick-reader.ts";
 
 export interface PickRejection {
@@ -20,17 +21,21 @@ export class PickGuard {
 
   static readonly HELD_LABEL = "owner-held";
 
-  private static readonly CLAIM_STATUS_BY_PICK_STATUS: ReadonlyMap<string, string> = new Map([
-    [PickGuard.TODO_STATUS, PickGuard.IN_PROGRESS_STATUS],
-    [PickGuard.NEEDS_FIX_STATUS, PickGuard.FIXING_STATUS],
-  ]);
+  private static readonly CLAIM_STATUS_BY_PICK_STATUS_OF_STEP: Readonly<Record<BuildStepName, ReadonlyMap<string, string>>> = {
+    build: new Map([
+      [PickGuard.TODO_STATUS, PickGuard.IN_PROGRESS_STATUS],
+      [PickGuard.NEEDS_FIX_STATUS, PickGuard.FIXING_STATUS],
+    ]),
+    fix: new Map([[PickGuard.NEEDS_FIX_STATUS, PickGuard.FIXING_STATUS]]),
+  };
 
-  static firstEligible(candidates: readonly PickCandidate[]): PickResult {
+  static firstEligible(candidates: readonly PickCandidate[], step: BuildStepName): PickResult {
+    const claimStatusByPickStatus = PickGuard.CLAIM_STATUS_BY_PICK_STATUS_OF_STEP[step];
     const rejections: PickRejection[] = [];
     for (const candidate of candidates) {
-      const claimStatus = PickGuard.CLAIM_STATUS_BY_PICK_STATUS.get(candidate.statusName);
+      const claimStatus = claimStatusByPickStatus.get(candidate.statusName);
       if (claimStatus === undefined) {
-        rejections.push({ identifier: candidate.identifier, reason: `not in ${PickGuard.pickStatusesInWords()} (${candidate.statusName})` });
+        rejections.push({ identifier: candidate.identifier, reason: `not in ${PickGuard.pickStatusesInWords(claimStatusByPickStatus)} (${candidate.statusName})` });
         continue;
       }
       const reason = PickGuard.rejectionReasonOf(candidate);
@@ -40,8 +45,8 @@ export class PickGuard {
     return { kind: "idle", rejections };
   }
 
-  private static pickStatusesInWords(): string {
-    return [...PickGuard.CLAIM_STATUS_BY_PICK_STATUS.keys()].join(" or ");
+  private static pickStatusesInWords(claimStatusByPickStatus: ReadonlyMap<string, string>): string {
+    return [...claimStatusByPickStatus.keys()].join(" or ");
   }
 
   private static rejectionReasonOf(candidate: PickCandidate): string | undefined {
