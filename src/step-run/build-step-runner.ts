@@ -4,9 +4,9 @@ import path from "node:path";
 import type { AgentRunOutcome } from "../agent-run/agent-runner.ts";
 import { CapsGuard } from "../guards/caps-guard.ts";
 import type { LinearCapsSnapshotReader } from "../guards/linear-caps-snapshot-reader.ts";
-import type { LinearIssueClaim } from "../guards/linear-issue-claim.ts";
-import type { LinearPickSnapshotReader } from "../guards/linear-pick-snapshot-reader.ts";
 import { PickGuard, type PickCandidate, type PickRejection } from "../guards/pick-guard.ts";
+import type { LinearIssueClaim } from "../tracker/linear/linear-issue-claim.ts";
+import type { LinearPickSnapshotReader } from "../tracker/linear/linear-pick-snapshot-reader.ts";
 import { PickFile } from "./pick-file.ts";
 import type { StepRunContext, StepRunner } from "./step-runner.ts";
 

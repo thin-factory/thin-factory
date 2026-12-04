@@ -1,9 +1,9 @@
 import type { AgentRunOutcome } from "../agent-run/agent-runner.ts";
 import type { GithubGateRoundReader } from "../guards/github-gate-round-reader.ts";
 import type { GithubPullRequestHeadReader, GateHeadFacts } from "../guards/github-pull-request-head-reader.ts";
-import type { LinearIssueStatusReader } from "../guards/linear-issue-status-reader.ts";
 import { GateRoundGuard } from "../guards/gate-round-guard.ts";
 import type { ThinFactoryEvent } from "../routing/thin-factory-event.ts";
+import type { LinearIssueStatusReader } from "../tracker/linear/linear-issue-status-reader.ts";
 import type { StepRunContext, StepRunner } from "./step-runner.ts";
 
 export interface GateStepRunnerCollaborators {

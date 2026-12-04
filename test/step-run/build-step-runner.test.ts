@@ -5,12 +5,12 @@ import { AgentRunner } from "../../src/agent-run/agent-runner.ts";
 import { ProcessRunner } from "../../src/agent-run/process-runner.ts";
 import type { CapsSnapshot } from "../../src/guards/caps-guard.ts";
 import { LinearCapsSnapshotReader } from "../../src/guards/linear-caps-snapshot-reader.ts";
-import { LinearGuardClient } from "../../src/guards/linear-guard-client.ts";
-import { LinearIssueClaim } from "../../src/guards/linear-issue-claim.ts";
-import { LinearPickSnapshotReader } from "../../src/guards/linear-pick-snapshot-reader.ts";
 import type { PickCandidate } from "../../src/guards/pick-guard.ts";
 import { BuildStepRunner } from "../../src/step-run/build-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../../src/step-run/step-runner.ts";
+import { LinearGuardClient } from "../../src/tracker/linear/linear-guard-client.ts";
+import { LinearIssueClaim } from "../../src/tracker/linear/linear-issue-claim.ts";
+import { LinearPickSnapshotReader } from "../../src/tracker/linear/linear-pick-snapshot-reader.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
 import { HarnessStub } from "../support/harness-stub.ts";
 

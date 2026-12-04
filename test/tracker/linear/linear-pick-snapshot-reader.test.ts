@@ -2,15 +2,15 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
-import { LinearGuardClient } from "../../src/guards/linear-guard-client.ts";
-import { LinearPickSnapshotReader } from "../../src/guards/linear-pick-snapshot-reader.ts";
-import { LinearApiStub } from "../support/linear-api-stub.ts";
+import { LinearGuardClient } from "../../../src/tracker/linear/linear-guard-client.ts";
+import { LinearPickSnapshotReader } from "../../../src/tracker/linear/linear-pick-snapshot-reader.ts";
+import { LinearApiStub } from "../../support/linear-api-stub.ts";
 
-const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
+const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../../..", import.meta.url));
 
 class LinearFixture {
   static async read(fileName: string): Promise<object> {
-    return JSON.parse(await readFile(new URL(`../fixtures/linear-api/${fileName}`, import.meta.url), "utf8")) as object;
+    return JSON.parse(await readFile(new URL(`../../fixtures/linear-api/${fileName}`, import.meta.url), "utf8")) as object;
   }
 }
 
@@ -48,7 +48,7 @@ describe("LinearPickSnapshotReader.read", () => {
   it("asks Linear for the picked Issues of the Project's team with the pick-candidate guard query", async () => {
     const linearApi = LinearApiStub.answering(await LinearFixture.read("pick-candidates.json"));
     const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
-    const pickCandidateQuery = await readFile(new URL("../../providers/linear/guard-queries/pick-candidate.graphql", import.meta.url), "utf8");
+    const pickCandidateQuery = await readFile(new URL("../../../providers/linear/guard-queries/pick-candidate.graphql", import.meta.url), "utf8");
 
     await new LinearPickSnapshotReader(client, "KUD").read(["KUD-4", "OPS-7", "KUD-3"]);
 

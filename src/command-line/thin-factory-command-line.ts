@@ -10,10 +10,6 @@ import { GithubGateRoundReader } from "../guards/github-gate-round-reader.ts";
 import { GithubGuardClient } from "../guards/github-guard-client.ts";
 import { GithubPullRequestHeadReader } from "../guards/github-pull-request-head-reader.ts";
 import { LinearCapsSnapshotReader } from "../guards/linear-caps-snapshot-reader.ts";
-import { LinearGuardClient } from "../guards/linear-guard-client.ts";
-import { LinearIssueClaim } from "../guards/linear-issue-claim.ts";
-import { LinearIssueStatusReader } from "../guards/linear-issue-status-reader.ts";
-import { LinearPickSnapshotReader } from "../guards/linear-pick-snapshot-reader.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
 import { ProjectConfigLoader } from "../project-config/project-config-loader.ts";
 import { THIN_FACTORY_EVENT_KINDS, STEP_NAMES, type DispatchEvent, type ThinFactoryEvent, type ThinFactoryEventKind, type StepName } from "../routing/thin-factory-event.ts";
@@ -21,6 +17,10 @@ import { Router, type RoleDirectory, type RoutingDecision } from "../routing/rou
 import { BuildStepRunner, type BuildRunOutcome } from "../step-run/build-step-runner.ts";
 import { GateStepRunner, type GateRunOutcome } from "../step-run/gate-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../step-run/step-runner.ts";
+import { LinearGuardClient } from "../tracker/linear/linear-guard-client.ts";
+import { LinearIssueClaim } from "../tracker/linear/linear-issue-claim.ts";
+import { LinearIssueStatusReader } from "../tracker/linear/linear-issue-status-reader.ts";
+import { LinearPickSnapshotReader } from "../tracker/linear/linear-pick-snapshot-reader.ts";
 
 export interface CommandLineOutput {
   write(text: string): void;

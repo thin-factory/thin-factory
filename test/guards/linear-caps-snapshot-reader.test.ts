@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import { LinearCapsSnapshotReader } from "../../src/guards/linear-caps-snapshot-reader.ts";
-import { LinearGuardClient } from "../../src/guards/linear-guard-client.ts";
+import { LinearGuardClient } from "../../src/tracker/linear/linear-guard-client.ts";
 import { LinearApiStub } from "../support/linear-api-stub.ts";
 
 const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));

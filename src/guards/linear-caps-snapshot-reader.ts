@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { CapsSnapshot } from "./caps-guard.ts";
-import type { LinearGuardClient } from "./linear-guard-client.ts";
+import type { LinearGuardClient } from "../tracker/linear/linear-guard-client.ts";
 import { PickGuard } from "./pick-guard.ts";
 
 export interface LinearCapsSnapshotReaderOptions {

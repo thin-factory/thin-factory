@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
-import { LinearGuardClient } from "../../src/guards/linear-guard-client.ts";
-import { LinearIssueStatusReader } from "../../src/guards/linear-issue-status-reader.ts";
-import { LinearApiStub } from "../support/linear-api-stub.ts";
+import { LinearGuardClient } from "../../../src/tracker/linear/linear-guard-client.ts";
+import { LinearIssueStatusReader } from "../../../src/tracker/linear/linear-issue-status-reader.ts";
+import { LinearApiStub } from "../../support/linear-api-stub.ts";
 
-const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
+const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../../..", import.meta.url));
 
 describe("LinearIssueStatusReader.statusOf", () => {
   it("reads the status name of the Issue with the identifier", async () => {
@@ -18,7 +18,7 @@ describe("LinearIssueStatusReader.statusOf", () => {
     assert.equal(status, "In Review");
     assert.deepEqual(
       linearApi.requests.map((request) => request.body),
-      [{ query: await readFile(new URL("../../providers/linear/guard-queries/issue-status.graphql", import.meta.url), "utf8"), variables: { identifier: "KUD-42" } }],
+      [{ query: await readFile(new URL("../../../providers/linear/guard-queries/issue-status.graphql", import.meta.url), "utf8"), variables: { identifier: "KUD-42" } }],
     );
   });
 });
