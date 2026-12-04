@@ -46,6 +46,8 @@ const ONE_FAILED_GATE_ROUND = {
 
 const NO_ISSUES = { data: { issues: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } };
 
+const NOTHING_TO_FIX = { IssuesByStatus: NO_ISSUES, MovesIntoStatusSince: NO_ISSUES };
+
 const ONE_ISSUE = { data: { issues: { nodes: [{ id: "id-KUD-7" }], pageInfo: { hasNextPage: false, endCursor: null } } } };
 
 interface ThinFactoryExecutableRun {
@@ -205,7 +207,7 @@ class ProviderPreloads {
 
 class GateProviders {
   static environmentOf(githubAnswers: GithubPreloadAnswers, issueStatus = "In Review"): NodeJS.ProcessEnv {
-    const linearAnswers = { IssueStatus: { data: { issue: { identifier: "KUD-42", state: { name: issueStatus } } } } };
+    const linearAnswers = { IssueStatus: { data: { issue: { identifier: "KUD-42", state: { name: issueStatus } } } }, ...NOTHING_TO_FIX };
     return { ...ProviderPreloads.environmentOf(githubAnswers, linearAnswers), GH_TOKEN: "reviewer-token" };
   }
 }
@@ -315,7 +317,7 @@ describe("bin/thin-factory entry github", () => {
 
   it("runs the Owner Decision for an Owner's comment on a Thin Factory PR, stating the PR number in the agent's prompt", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_OWNER);
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_OWNER}${CONFIG_WITH_TRACKER}`);
     const issueCommentEventPath = fileURLToPath(new URL("../fixtures/github-events/issue-comment.json", import.meta.url));
     const githubAnswers = { "/repos/mohasarc/sandbox/pulls/57": { head: { ref: "thin-factory/KUD-42", repo: { full_name: "mohasarc/sandbox" } } } };
 
@@ -324,7 +326,7 @@ describe("bin/thin-factory entry github", () => {
       environment: {
         PATH: harnessStub.searchPath(),
         ...GithubActionsRun.REPOSITORY_AND_TOKEN,
-        ...GithubApiPreload.environmentOf(githubAnswers),
+        ...ProviderPreloads.environmentOf(githubAnswers, NOTHING_TO_FIX),
         GITHUB_EVENT_NAME: "issue_comment",
         GITHUB_EVENT_PATH: issueCommentEventPath,
         GITHUB_OUTPUT: await GithubActionsRun.outputFile(),
@@ -429,11 +431,11 @@ describe("bin/thin-factory run", () => {
 
   it("runs the Owner Decision agent with its Kit for the PR named by --pr", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const projectDirectory = await ConfiguredProject.withoutConfig();
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
 
     const outcome = await ThinFactoryExecutable.run(["run", "owner-decision", "--pr", "57"], {
       workingDirectory: projectDirectory,
-      environment: { PATH: harnessStub.searchPath() },
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf(NOTHING_TO_FIX) },
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
