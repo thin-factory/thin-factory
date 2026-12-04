@@ -35,7 +35,9 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 
 ### Build
 
-- One Build and one fix Build run at a time: the caps and the Orphaned Build rules assume it. GitHub Actions runs one of each at a time; a local `thin-factory run build` or `run fix` alongside one in GitHub Actions breaks that.
+- In GitHub Actions, up to `max_building` Builds run at once, each in its own `build <identifier>` run, and fix Builds run one at a time. A local `thin-factory run build` builds one Issue in its own process and has no run, so a `build` pick call in GitHub Actions meanwhile returns its Issue as an Orphaned Build. A local `run fix` alongside a fix Build in GitHub Actions breaks the one-at-a-time rule.
+- A `build` pick run and the Builds it starts wait in different concurrency groups (`thin-factory-build`, `thin-factory-build-<identifier>`). An Owner's dispatch of `build` for a Todo Issue isn't serialized with a pick run, so the two can claim one Build past `max_building`.
+- A `build` pick call runs while `max_building` is reached, unless it is 0, since it may return Orphaned Builds that free a slot. With every slot held by a running Build, it changes nothing and the run idles after it.
 - The Orphaned Build rules tell the two Steps' In Review Issues apart by the status the Issue last entered In Review from, whoever moved it.
 - A `fix` run with no Issue in Needs Fix or Fixing idles before its pick call. An In Review Issue that last entered In Review from Fixing and is an Orphaned Build waits until a `fix` run finds an Issue in one of them.
 - The claim is an unconditional move. An Owner moving an Issue by hand between the two Steps' pick guards can let both claim it; the later claim sets its status.
@@ -109,9 +111,9 @@ Every test runs against recorded answers. None of these has run against the real
 ### GitHub Actions
 
 - The `schedule` payload's `repository.default_branch`. The checkout falls back to `github.ref` without it.
-- The Gate's per-PR `concurrency.group` expression. No linter or real run has checked it.
+- The Gate's per-PR and the claimed Build's per-Issue `concurrency.group` expressions. No linter or real run has checked them.
 - The workflow's `run-name` built from `inputs` on a `workflow_dispatch` and from the PR title on a PR event, shown as each run's `display_title`.
-- The statuses GitHub gives a run waiting on a `concurrency` group, and the `status` filter on `actions/workflows/thin-factory.yml/runs` for `queued`, `in_progress`, `waiting`, `pending` and `requested`. A run waiting with a status outside them looks finished, and the pick call returns its Issue as an Orphaned Build.
+- The statuses GitHub gives a run waiting on a `concurrency` group, and the `status` filter on `actions/workflows/thin-factory.yml/runs` for `queued`, `in_progress`, `waiting`, `pending` and `requested`. A run waiting with a status outside them looks finished, and the `build` Step's pick call returns its Issue as an Orphaned Build.
 - `pull_request_review`'s `pull_request.number` and `workflow_run`'s `pull_requests[0].number`.
 - A push with the Builder's token starting the Project's CI and the Thin Factory workflow's `pull_request` run.
 - A finished run's `updated_at` changing only on a re-run.
