@@ -18,7 +18,10 @@ interface CapCount {
 }
 
 export class CapsGuard {
-  static beforePick(snapshot: CapsSnapshot, caps: CapsConfig): CapsVerdict {
+  static beforePick(snapshot: CapsSnapshot, caps: CapsConfig, step: BuildStepName): CapsVerdict {
+    if (step === "fix") {
+      return CapsGuard.firstReached([{ capName: "max_fix_builds_per_day", count: snapshot.fixBuildsStartedToday, limit: caps.maxFixBuildsPerDay }]);
+    }
     return CapsGuard.firstReached([
       { capName: "max_in_review", count: snapshot.inReviewCount, limit: caps.maxInReview },
       { capName: "max_builds_per_day", count: snapshot.buildsStartedToday, limit: caps.maxBuildsPerDay },

@@ -37,7 +37,7 @@ export class BuildStepRunner {
   }
 
   async run(context: StepRunContext, step: BuildStepName): Promise<BuildRunOutcome> {
-    const capsBeforePick = CapsGuard.beforePick(await this.collaborators.capsSnapshotReader.read(), context.config.caps);
+    const capsBeforePick = CapsGuard.beforePick(await this.collaborators.capsSnapshotReader.read(), context.config.caps, step);
     if (capsBeforePick.kind === "idle") return capsBeforePick;
     const pickDirectory = await mkdtemp(path.join(tmpdir(), "thin-factory-pick-"));
     try {
