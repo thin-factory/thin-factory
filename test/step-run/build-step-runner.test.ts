@@ -112,7 +112,7 @@ class BuildRun {
     issueClaim: LinearIssueClaim,
     capsSnapshotReader: LinearCapsSnapshotReader = new StubCapsSnapshotReader(BELOW_EVERY_CAP),
   ): BuildStepRunner {
-    return new BuildStepRunner({ stepRunner: new StepRunner(new AgentRunner(new ProcessRunner())), capsSnapshotReader, pickSnapshotReader, issueClaim });
+    return new BuildStepRunner({ stepRunner: new StepRunner(new AgentRunner(new ProcessRunner())), capsSnapshotReader, pickReader: pickSnapshotReader, issueClaim });
   }
 }
 

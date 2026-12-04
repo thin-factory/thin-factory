@@ -225,7 +225,7 @@ export class ThinFactoryCommandLine {
     return new BuildStepRunner({
       stepRunner,
       capsSnapshotReader: new LinearCapsSnapshotReader({ client, team, now: () => new Date() }),
-      pickSnapshotReader: new LinearPickSnapshotReader(client, team),
+      pickReader: new LinearPickSnapshotReader(client, team),
       issueClaim: new LinearIssueClaim(client, team),
     });
   }
