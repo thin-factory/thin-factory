@@ -19,14 +19,27 @@ export class GithubGuardClient {
 
   async get<TData>(repositoryPath: string, dataSchema: z.ZodType<TData>): Promise<TData> {
     const requestPath = `/repos/${this.options.repository}${repositoryPath}`;
-    const response = await this.options.fetchImplementation(`${GithubGuardClient.API_URL}${requestPath}`, {
-      headers: {
-        Accept: "application/vnd.github+json",
-        Authorization: `Bearer ${this.options.token}`,
-        "X-GitHub-Api-Version": GithubGuardClient.API_VERSION,
-      },
-    });
+    const response = await this.options.fetchImplementation(`${GithubGuardClient.API_URL}${requestPath}`, { headers: this.headers() });
     if (!response.ok) throw new Error(`GitHub answered GET ${requestPath} with ${String(response.status)}`);
     return dataSchema.parse(await response.json());
+  }
+
+  async post<TData>(repositoryPath: string, body: object, dataSchema: z.ZodType<TData>): Promise<TData> {
+    const requestPath = `/repos/${this.options.repository}${repositoryPath}`;
+    const response = await this.options.fetchImplementation(`${GithubGuardClient.API_URL}${requestPath}`, {
+      method: "POST",
+      headers: { ...this.headers(), "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error(`GitHub answered POST ${requestPath} with ${String(response.status)}`);
+    return dataSchema.parse(await response.json());
+  }
+
+  private headers(): Record<string, string> {
+    return {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${this.options.token}`,
+      "X-GitHub-Api-Version": GithubGuardClient.API_VERSION,
+    };
   }
 }
