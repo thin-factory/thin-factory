@@ -35,6 +35,7 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 
 - One Build and one fix Build run at a time: the caps and the Orphaned Build rules assume it. GitHub Actions runs one of each at a time; a local `thin-factory run build` or `run fix` alongside one in GitHub Actions breaks that.
 - The Orphaned Build rules tell the two Steps' In Review Issues apart by the status the Issue last entered In Review from, whoever moved it.
+- A `fix` run with no Issue in Needs Fix or Fixing idles before its pick call. An In Review Issue that last entered In Review from Fixing and is an Orphaned Build waits until a `fix` run finds an Issue in one of them.
 - The claim is an unconditional move. An Owner moving an Issue by hand between the two Steps' pick guards can let both claim it; the later claim sets its status.
 - Builds per day are the Issues' moves to In Progress since 00:00 UTC in Linear history, and fix Builds per day their moves to Fixing. Any move counts, the Owner's too, and only the first 50 history entries of an Issue are read.
 - The caps count Issues by the exact state names `providers/linear/mapping.md` lists for them. A state named otherwise counts 0, and its cap passes.
