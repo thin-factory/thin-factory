@@ -309,7 +309,7 @@ describe("bin/thin-factory entry github", () => {
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
     assert.equal(outcome.stdout, "event schedule (triage) → triage\n");
-    assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"build"}]\n');
+    assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"build","buildStrategy":"continuous"}]\n');
   });
 
   it("states the Issue the Owner dispatched in the agent's prompt", async () => {
@@ -483,7 +483,7 @@ describe("bin/thin-factory entry github", () => {
   it("writes the build due to GITHUB_OUTPUT after the Owner Decision on a merged PR under the continuous build_strategy, and none under scheduled", async () => {
     const mergedPullRequestEventPath = await GithubActionsRun.mergedPullRequestEventPath();
     const expectedOutputs = [
-      { buildStrategy: "continuous", output: 'start_requests=[{"step":"build"}]\n' },
+      { buildStrategy: "continuous", output: 'start_requests=[{"step":"build","buildStrategy":"continuous"}]\n' },
       { buildStrategy: "scheduled", output: "" },
     ];
 
@@ -574,7 +574,7 @@ describe("bin/thin-factory entry github", () => {
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"fix","issue":"KUD-42"},{"step":"build"}]\n');
+    assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"fix","issue":"KUD-42"},{"step":"build","buildStrategy":"continuous"}]\n');
   });
 
   it("claims one Todo Issue per free Build slot on a build schedule and writes a build start request for each, without a build call", async () => {
@@ -653,7 +653,7 @@ describe("bin/thin-factory entry github", () => {
 
       assert.equal(outcome.exitCode, buildExitCode, outcome.stderr);
       assert.match(await harnessStub.recordedInput(), /^Build call: build\n- claimed Issue: KUD-42$/m);
-      assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"build"}]\n', `build call exit code ${String(buildExitCode)}`);
+      assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"build","buildStrategy":"continuous"}]\n', `build call exit code ${String(buildExitCode)}`);
     }
   });
 

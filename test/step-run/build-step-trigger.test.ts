@@ -78,10 +78,10 @@ describe("BuildStepTrigger.decide", () => {
     assert.deepEqual(decision, { kind: "waiting", reason: "max_building reached (0/0)" });
   });
 
-  it("asks to start a build pick run when an Issue is in Todo and a Build slot is free", async () => {
+  it("asks to start a build pick run marked as started by the continuous build_strategy when an Issue is in Todo and a Build slot is free", async () => {
     const decision = await BuildTrigger.of(new StubStatusCounter({ issuesIn: ONE_ISSUE_IN_TODO })).decide(await BuildTrigger.config(CONTINUOUS));
 
     assert.deepEqual(decision, { kind: "start" });
-    assert.deepEqual(BuildStepTrigger.startRequestsOf(decision), [{ step: "build" }]);
+    assert.deepEqual(BuildStepTrigger.startRequestsOf(decision), [{ step: "build", buildStrategy: "continuous" }]);
   });
 });
