@@ -1,7 +1,8 @@
 import { z } from "zod";
+import type { TrackerIssueStatusReader } from "../tracker-issue-status-reader.ts";
 import type { LinearGuardClient } from "./linear-guard-client.ts";
 
-export class LinearIssueStatusReader {
+export class LinearIssueStatusReader implements TrackerIssueStatusReader {
   private static readonly ISSUE_STATUS_QUERY_FILE = "issue-status.graphql";
 
   private static readonly ISSUE_STATUS_SCHEMA = z.object({ issue: z.object({ state: z.object({ name: z.string() }) }) });

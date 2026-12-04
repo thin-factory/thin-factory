@@ -3,14 +3,14 @@ import type { GithubGateRoundReader } from "../guards/github-gate-round-reader.t
 import type { GithubPullRequestHeadReader, GateHeadFacts } from "../guards/github-pull-request-head-reader.ts";
 import { GateRoundGuard } from "../guards/gate-round-guard.ts";
 import type { ThinFactoryEvent } from "../routing/thin-factory-event.ts";
-import type { LinearIssueStatusReader } from "../tracker/linear/linear-issue-status-reader.ts";
+import type { TrackerIssueStatusReader } from "../tracker/tracker-issue-status-reader.ts";
 import type { StepRunContext, StepRunner } from "./step-runner.ts";
 
 export interface GateStepRunnerCollaborators {
   readonly stepRunner: StepRunner;
   readonly gateRoundReader: GithubGateRoundReader;
   readonly pullRequestHeadReader: GithubPullRequestHeadReader;
-  readonly issueStatusReader: LinearIssueStatusReader;
+  readonly issueStatusReader: TrackerIssueStatusReader;
 }
 
 type GateHold = { readonly kind: "waiting"; readonly reason: string } | { readonly kind: "skipped"; readonly reason: string };
