@@ -35,7 +35,7 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 
 - Builds run one at a time: the caps and the Orphaned Build rules assume it. GitHub Actions runs one Build at a time; a local `thin-factory run build` alongside a scheduled one breaks that.
 - Builds per day are the Issues' moves to In Progress or Fixing since 00:00 UTC in Linear history. Any move counts, the Owner's too, and only the first 50 history entries of an Issue are read.
-- The caps count Issues by the state names `In Progress`, `Fixing` and `In Review`. A state named otherwise counts 0, and its cap passes.
+- The caps count Issues by the exact state names `providers/linear/mapping.md` lists for them. A state named otherwise counts 0, and its cap passes.
 - A claim that fails after the pick guard passed leaves the Issue in Todo or Needs Fix. A Build that crashes leaves it In Progress or Fixing, and the next pick call returns it as an Orphaned Build.
 - An open PR whose head has no Thin Factory run (a `[skip ci]` commit, say) has no push time, so its Issue stays In Review until the default branch moves or the Owner moves it.
 - The push-time rule needs the clocks of Linear and GitHub to differ by less than the gap between a Build's In Review move and its push.
@@ -63,7 +63,7 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 
 - Upgrade replaces the whole `thin-factory.yml`. It shows the diff of a hand edit and asks first, but a yes drops the edit.
 - A Project whose config has `routes` keeps its own route table, so it doesn't get the target's route changes. Upgrade names them.
-- Upgrade changes no Linear status or label and no repository rule itself. Doctor, at its end, creates missing statuses and labels and the Thin Factory branch ruleset, and shows the rest.
+- Upgrade changes no Linear status or label and no repository rule itself. Doctor, at its end, creates missing statuses and labels, sets each listed status's color and order from `providers/linear/mapping.md`, creates the Thin Factory branch ruleset, and shows the rest.
 - A run already going when Upgrade pushes finishes on the pinned version. An open Thin Factory PR that the pinned version built is judged by the target's Gate from then on.
 
 ### Credentials (spec §7.7)
@@ -82,7 +82,7 @@ Every test runs against recorded answers. None of these has run against the real
 - A candidate's `inverseRelations` of type `blocks` as the Issues that block it, and its `children` as its Sub-Issues.
 - `history(first: 50)`: its order, and each entry's `createdAt`, `actor` and `toState`.
 - A team's `gitAutomationStates`.
-- `workflowStateCreate` needing a `color`, `issueLabelCreate`, and `issueCreate` with `labelIds`.
+- `workflowStateCreate` needing a `color` and taking a `position`, `workflowStateUpdate` with `color` and `position`, a state's `color` and `position` on read, `issueLabelCreate`, and `issueCreate` with `labelIds`.
 
 ### GitHub
 
