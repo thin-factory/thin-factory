@@ -128,15 +128,15 @@ describe("BuildStepRunner.run for the build Step", () => {
     assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: KUD-5$/m);
   });
 
-  it("claims a picked Needs Fix Issue into Fixing before the build call", async () => {
-    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
-    const pickReader = new StubPickReader([PickCandidates.needsFix("KUD-7")]);
+  it("claims the Todo Issue into In Progress past a Needs Fix one ranked first", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7", "KUD-5"] });
+    const pickReader = new StubPickReader([PickCandidates.needsFix("KUD-7"), PickCandidates.todo("KUD-5")]);
     const issueClaim = new RecordingIssueClaim(harnessStub);
 
     await BuildRun.runnerOf(pickReader, issueClaim).run(await BuildRun.context(harnessStub), "build");
 
-    assert.deepEqual(issueClaim.claims, [{ issueId: "id-KUD-7", statusName: "Fixing", afterBuildCall: false }]);
-    assert.match((await harnessStub.recordedBuildInput()) ?? "", /^- claimed Issue: KUD-7$/m);
+    assert.deepEqual(issueClaim.claims, [{ issueId: "id-KUD-5", statusName: "In Progress", afterBuildCall: false }]);
+    assert.match((await harnessStub.recordedBuildInput()) ?? "", /^- claimed Issue: KUD-5$/m);
   });
 
   it("idles without claiming or building when no picked Issue is eligible, naming each rejection", async () => {

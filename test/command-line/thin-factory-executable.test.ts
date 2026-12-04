@@ -534,6 +534,21 @@ describe("bin/thin-factory run", () => {
     assert.equal(await harnessStub.recordedPickInput(), undefined);
   });
 
+  it("idles the Build when the agent picks a Needs Fix Issue, leaving it to the fix Build", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
+    const linearAnswers = { IssuesByStatus: NO_ISSUES, MovesIntoStatusSince: NO_ISSUES, ...FixBuildAnswers.claimingNeedsFixIssue("KUD-7") };
+
+    const outcome = await ThinFactoryExecutable.run(["run", "build", "--issue", "KUD-7"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf(linearAnswers) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.match(outcome.stdout, /^build: idle, no eligible pick \(KUD-7 not in Todo \(Needs Fix\)\)$/m);
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
+
   it("runs a fix Build, claiming the picked Needs Fix Issue and running the build call for it", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
