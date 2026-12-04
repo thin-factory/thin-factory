@@ -14,6 +14,7 @@ describe("ProjectConfigLoader.load", () => {
     assert.deepEqual(config.schedules, { triage: "0 6 * * *", build: "0 * * * *", fix: "30 * * * *" });
     assert.deepEqual(config.harness.default, { harness: "claude-code" });
     assert.deepEqual(config.harness.perStep, {});
+    assert.equal(config.buildStrategy, "scheduled");
     assert.equal(config.statusLines, true);
     assert.equal(config.agentTimeoutMinutes, 60);
     assert.deepEqual(config.owners, []);
@@ -83,6 +84,19 @@ describe("ProjectConfigLoader.load", () => {
 
     assert.ok(!result.valid, "the config is invalid");
     assert.match(result.problems.join("\n"), /^caps\.max_fix_builds_per_day: /m);
+  });
+
+  it("takes a continuous build_strategy", async () => {
+    const config = await ConfiguredProject.validConfigOf(await ConfiguredProject.withConfig("build_strategy: continuous\n"));
+
+    assert.equal(config.buildStrategy, "continuous");
+  });
+
+  it("reports a build_strategy that is neither scheduled nor continuous by its path", async () => {
+    const result = await ProjectConfigLoader.load(await ConfiguredProject.withConfig("build_strategy: eager\n"));
+
+    assert.ok(!result.valid, "the config is invalid");
+    assert.match(result.problems.join("\n"), /^build_strategy: /m);
   });
 
   it("reports a key of the wrong type by its path", async () => {

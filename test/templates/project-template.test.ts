@@ -12,6 +12,7 @@ describe("templates/project/.thin-factory/config.yml", () => {
 
     assert.equal(templateConfig.tracker?.provider, "linear");
     assert.deepEqual(templateConfig.caps, defaultConfig.caps);
+    assert.equal(templateConfig.buildStrategy, defaultConfig.buildStrategy);
     assert.deepEqual(templateConfig.schedules, defaultConfig.schedules);
     assert.deepEqual(templateConfig.harness, defaultConfig.harness);
     assert.equal(templateConfig.statusLines, defaultConfig.statusLines);
