@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { CapsGuard, type CapsSnapshot } from "../../src/guards/caps-guard.ts";
 import type { CapsConfig } from "../../src/project-config/project-config.ts";
 
-const CAPS: CapsConfig = { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3 };
+const CAPS: CapsConfig = { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3, maxFixing: 1 };
 
 const BELOW_EVERY_CAP: CapsSnapshot = { buildingCount: 0, inReviewCount: 2, buildsStartedToday: 2 };
 
