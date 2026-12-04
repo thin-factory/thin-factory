@@ -37,7 +37,7 @@ class PickCandidates {
   }
 }
 
-const BELOW_EVERY_CAP: CapsSnapshot = { buildingCount: 0, inReviewCount: 0, buildsStartedToday: 0 };
+const BELOW_EVERY_CAP: CapsSnapshot = { buildingCount: 0, fixingCount: 0, inReviewCount: 0, buildsStartedToday: 0 };
 
 class StubCapsSnapshotReader extends CapsSnapshotReader {
   private readonly snapshots: readonly CapsSnapshot[];

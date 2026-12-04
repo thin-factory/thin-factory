@@ -39,6 +39,14 @@ describe("CapsSnapshotReader.read", () => {
     assert.equal(snapshot.inReviewCount, 4);
   });
 
+  it("counts Issues in Fixing as fix Builds running", async () => {
+    const statusCounter = new StubStatusCounter({ issuesIn: { "In Progress": 1, Fixing: 2, "Needs Fix": 4 } });
+
+    const snapshot = await new CapsSnapshotReader(statusCounter, () => NOW).read();
+
+    assert.equal(snapshot.fixingCount, 2);
+  });
+
   it("counts moves into In Progress or Fixing since 00:00 UTC as Builds started today", async () => {
     const statusCounter = new StubStatusCounter({ movesInto: { "In Progress": 2, Fixing: 1, "In Review": 5 } });
 

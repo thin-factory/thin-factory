@@ -5,7 +5,7 @@ import type { CapsConfig } from "../../src/project-config/project-config.ts";
 
 const CAPS: CapsConfig = { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3, maxFixing: 1 };
 
-const BELOW_EVERY_CAP: CapsSnapshot = { buildingCount: 0, inReviewCount: 2, buildsStartedToday: 2 };
+const BELOW_EVERY_CAP: CapsSnapshot = { buildingCount: 0, fixingCount: 0, inReviewCount: 2, buildsStartedToday: 2 };
 
 describe("CapsGuard.beforePick", () => {
   it("passes below max_in_review and max_builds_per_day", () => {
