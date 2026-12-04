@@ -471,7 +471,7 @@ describe("bin/thin-factory run", () => {
 
     const outcome = await ThinFactoryExecutable.run(["run", "build"], {
       workingDirectory: projectDirectory,
-      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf({ IssuesByStatus: NO_ISSUES, BuildsStartedToday: NO_ISSUES }) },
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf({ IssuesByStatus: NO_ISSUES, MovesIntoStatusSince: NO_ISSUES }) },
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
@@ -483,7 +483,7 @@ describe("bin/thin-factory run", () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"] });
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
     const threeIssues = { data: { issues: { nodes: [{ id: "a" }, { id: "b" }, { id: "c" }], pageInfo: { hasNextPage: false, endCursor: null } } } };
-    const linearAnswers = { IssuesByStatus: threeIssues, BuildsStartedToday: NO_ISSUES };
+    const linearAnswers = { IssuesByStatus: threeIssues, MovesIntoStatusSince: NO_ISSUES };
 
     const outcome = await ThinFactoryExecutable.run(["run", "build"], {
       workingDirectory: projectDirectory,
@@ -515,7 +515,7 @@ describe("bin/thin-factory run", () => {
 
     const outcome = await ThinFactoryExecutable.run(["run", "build"], {
       workingDirectory: projectDirectory,
-      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "", ...LinearApiPreload.environmentOf({ IssuesByStatus: NO_ISSUES, BuildsStartedToday: NO_ISSUES }) },
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "", ...LinearApiPreload.environmentOf({ IssuesByStatus: NO_ISSUES, MovesIntoStatusSince: NO_ISSUES }) },
     });
 
     assert.notEqual(outcome.exitCode, 0);
