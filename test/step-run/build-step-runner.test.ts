@@ -5,6 +5,7 @@ import { AgentRunner } from "../../src/agent-run/agent-runner.ts";
 import { ProcessRunner } from "../../src/agent-run/process-runner.ts";
 import type { CapsSnapshot } from "../../src/guards/caps-guard.ts";
 import { CapsSnapshotReader } from "../../src/guards/caps-snapshot-reader.ts";
+import type { BuildStepName } from "../../src/routing/thin-factory-event.ts";
 import { BuildStepRunner } from "../../src/step-run/build-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../../src/step-run/step-runner.ts";
 import type { TrackerIssueClaim } from "../../src/tracker/tracker-issue-claim.ts";
@@ -56,6 +57,10 @@ class PickCandidates {
   static needsFix(identifier: string): PickCandidate {
     return PickCandidates.todo(identifier, { statusName: "Needs Fix" });
   }
+
+  static inProgress(identifier: string): PickCandidate {
+    return PickCandidates.todo(identifier, { statusName: "In Progress" });
+  }
 }
 
 const BELOW_EVERY_CAP: CapsSnapshot = { inProgressCount: 0, fixingCount: 0, inReviewCount: 0, buildsStartedToday: 0, fixBuildsStartedToday: 0 };
@@ -63,7 +68,7 @@ const BELOW_EVERY_CAP: CapsSnapshot = { inProgressCount: 0, fixingCount: 0, inRe
 class StubCapsSnapshotReader extends CapsSnapshotReader {
   private readonly snapshots: readonly CapsSnapshot[];
 
-  private readCount = 0;
+  readCount = 0;
 
   constructor(...snapshots: readonly CapsSnapshot[]) {
     super(new UnreachableStatusCounter(), () => new Date());
@@ -123,6 +128,10 @@ class BuildRun {
       environment: { PATH: harnessStub.searchPath() },
       config: await ConfiguredProject.validConfigOf(projectDirectory),
     };
+  }
+
+  static async dispatchedContext(harnessStub: HarnessStub, step: BuildStepName, issue: string): Promise<StepRunContext> {
+    return { ...(await BuildRun.context(harnessStub)), event: { kind: "dispatch", step, issue } };
   }
 
   static runnerOf(
@@ -256,6 +265,34 @@ describe("BuildStepRunner.run for the build Step", () => {
     const outcome = await BuildRun.runnerOf(pickReader, issueClaim).run(await BuildRun.context(harnessStub), "build");
 
     assert.deepEqual(outcome, { kind: "idle", reason: "no eligible pick (kud-5 not found in the team, KUD-3 held, OPS-7 not found in the team)" });
+  });
+});
+
+describe("BuildStepRunner.run for the build Step dispatched with an Issue", () => {
+  it("runs only the build call for the In Progress Issue, without reading caps or claiming", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"] });
+    const pickReader = new StubPickReader([PickCandidates.inProgress("KUD-42")]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+    const capsSnapshotReader = new StubCapsSnapshotReader(BELOW_EVERY_CAP);
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim, { capsSnapshotReader }).run(await BuildRun.dispatchedContext(harnessStub, "build", "KUD-42"), "build");
+
+    assert.deepEqual(outcome, { kind: "built", identifier: "KUD-42", agentOutcome: { kind: "succeeded" } });
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.equal(capsSnapshotReader.readCount, 0);
+    assert.deepEqual(issueClaim.claims, []);
+    assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: KUD-42$/m);
+  });
+
+  it("leaves the fix Step dispatched with an Issue to its pick call", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
+    const pickReader = new StubPickReader([PickCandidates.needsFix("KUD-7")]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim).run(await BuildRun.dispatchedContext(harnessStub, "fix", "KUD-7"), "fix");
+
+    assert.deepEqual(outcome, { kind: "built", identifier: "KUD-7", agentOutcome: { kind: "succeeded" } });
+    assert.match((await harnessStub.recordedPickInput()) ?? "", /^Build call: pick\n- picks from: Needs Fix$/m);
   });
 });
 
