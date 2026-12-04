@@ -30,7 +30,7 @@ export class CapsGuard {
 
   static afterPick(snapshot: CapsSnapshot, caps: CapsConfig, step: BuildStepName): CapsVerdict {
     if (step === "fix") return CapsGuard.firstReached([{ capName: "max_fixing", count: snapshot.fixingCount, limit: caps.maxFixing }]);
-    return CapsGuard.firstReached([{ capName: "max_building", count: snapshot.inProgressCount, limit: caps.maxBuilding }]);
+    return CapsGuard.firstReached(CapsGuard.buildCapCountsOf(snapshot, caps));
   }
 
   static beforeClaimingNamedIssue(snapshot: CapsSnapshot, caps: CapsConfig): CapsVerdict {
@@ -39,7 +39,7 @@ export class CapsGuard {
 
   private static buildCapCountsOf(snapshot: CapsSnapshot, caps: CapsConfig): readonly CapCount[] {
     return [
-      { capName: "max_in_review", count: snapshot.inReviewCount, limit: caps.maxInReview },
+      { capName: "max_in_review", count: snapshot.inReviewCount + snapshot.inProgressCount, limit: caps.maxInReview },
       { capName: "max_builds_per_day", count: snapshot.buildsStartedToday, limit: caps.maxBuildsPerDay },
       { capName: "max_building", count: snapshot.inProgressCount, limit: caps.maxBuilding },
     ];
