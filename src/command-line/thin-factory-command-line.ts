@@ -6,6 +6,8 @@ import { GithubActionsEntry, type GithubActionsRun, type GithubNativeEvent } fro
 import { GithubPullRequestLookup } from "../entries/github-pull-request-lookup.ts";
 import { GithubWorkflowGenerator, type PinnedProjectConfig } from "../entries/github-workflow-generator.ts";
 import { LocalEntry, type LocalEventOptions } from "../entries/local-entry.ts";
+import { LocalStepStarter } from "../entries/local-step-starter.ts";
+import type { StepStarter } from "../entries/step-starter.ts";
 import { GithubGateRoundReader } from "../guards/github-gate-round-reader.ts";
 import { GithubGuardClient } from "../guards/github-guard-client.ts";
 import { GithubPullRequestHeadReader } from "../guards/github-pull-request-head-reader.ts";
@@ -15,6 +17,7 @@ import { ProjectConfigLoader } from "../project-config/project-config-loader.ts"
 import { THIN_FACTORY_EVENT_KINDS, STEP_NAMES, type BuildStepName, type DispatchEvent, type ThinFactoryEvent, type ThinFactoryEventKind, type StepName } from "../routing/thin-factory-event.ts";
 import { Router, type RoleDirectory, type RoutingDecision } from "../routing/router.ts";
 import { BuildStepRunner, type BuildRunOutcome } from "../step-run/build-step-runner.ts";
+import { FixStepTrigger } from "../step-run/fix-step-trigger.ts";
 import { GateStepRunner, type GateRunOutcome } from "../step-run/gate-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../step-run/step-runner.ts";
 import { LinearTracker } from "../tracker/linear/linear-tracker.ts";
@@ -126,7 +129,7 @@ export class ThinFactoryCommandLine {
     const decision = await this.decideGithubEvent(run, config, command);
     if (decision === undefined) return;
     const selectedSteps = decision.steps.filter((selectedStep) => selectedStep === step);
-    await this.runSteps(selectedSteps, decision.event, config, command);
+    await this.runSteps(selectedSteps, decision.event, config, new LocalStepStarter(this.output), command);
   }
 
   private async decideGithubEvent(run: GithubActionsRun, config: ProjectConfig, command: Command): Promise<RoutingDecision | undefined> {
@@ -158,37 +161,44 @@ export class ThinFactoryCommandLine {
   private async runDispatchedStep(event: DispatchEvent, config: ProjectConfig, command: Command): Promise<void> {
     const decision = ThinFactoryCommandLine.routerOf(config).select(event);
     this.output.write(`${decision.describe()}\n`);
-    await this.runSteps(decision.steps, event, config, command);
+    await this.runSteps(decision.steps, event, config, new LocalStepStarter(this.output), command);
   }
 
-  private async runSteps(steps: readonly StepName[], event: ThinFactoryEvent, config: ProjectConfig, command: Command): Promise<void> {
+  private async runSteps(steps: readonly StepName[], event: ThinFactoryEvent, config: ProjectConfig, stepStarter: StepStarter, command: Command): Promise<void> {
     const stepRunner = new StepRunner(new AgentRunner(new ProcessRunner()));
     const context = { event, config, projectDirectory: process.cwd(), thinFactoryDirectory: ThinFactoryCommandLine.THIN_FACTORY_DIRECTORY, environment: process.env };
     const exitCodes: number[] = [];
     for (const selectedStep of steps) {
-      exitCodes.push(await this.runStep(selectedStep, stepRunner, context, command));
+      exitCodes.push(await this.runStep(selectedStep, stepRunner, context, stepStarter, command));
     }
     const firstFailedExitCode = exitCodes.find((exitCode) => exitCode !== ThinFactoryCommandLine.SUCCESS_EXIT_CODE);
     if (firstFailedExitCode !== undefined) throw new CommanderError(firstFailedExitCode, "thinFactory.stepFailed", `${steps.join(", ")} failed`);
   }
 
-  private async runStep(step: StepName, stepRunner: StepRunner, context: StepRunContext, command: Command): Promise<number> {
+  private async runStep(step: StepName, stepRunner: StepRunner, context: StepRunContext, stepStarter: StepStarter, command: Command): Promise<number> {
     try {
-      return await this.runGuardedStep(step, stepRunner, context, command);
+      return await this.runGuardedStep(step, stepRunner, context, stepStarter, command);
     } catch (error) {
       if (error instanceof CommanderError) throw error;
       command.error(`error: ${ThinFactoryCommandLine.messageOf(error)}`, { code: "thinFactory.stepErrored" });
     }
   }
 
-  private async runGuardedStep(step: StepName, stepRunner: StepRunner, context: StepRunContext, command: Command): Promise<number> {
+  private async runGuardedStep(step: StepName, stepRunner: StepRunner, context: StepRunContext, stepStarter: StepStarter, command: Command): Promise<number> {
     if (step === "gate") {
       const gateStepRunner = ThinFactoryCommandLine.gateStepRunnerOf(stepRunner, context, command);
-      return this.exitCodeOfGate(await gateStepRunner.run(context), command);
+      const fixStepTrigger = ThinFactoryCommandLine.fixStepTriggerOf(step, context, stepStarter, command);
+      const outcome = await gateStepRunner.run(context);
+      if (ThinFactoryCommandLine.didAgentRun(outcome)) await fixStepTrigger.trigger(context);
+      return this.exitCodeOfGate(outcome, command);
     }
     if (!ThinFactoryCommandLine.isBuildStep(step)) return ThinFactoryCommandLine.exitCodeOf(await stepRunner.run(step, context), command);
     const buildStepRunner = ThinFactoryCommandLine.buildStepRunnerOf(step, stepRunner, context, command);
     return this.exitCodeOfBuild(step, await buildStepRunner.run(context, step), command);
+  }
+
+  private static didAgentRun(outcome: GateRunOutcome): boolean {
+    return outcome.kind === "succeeded" || outcome.kind === "failed" || outcome.kind === "timed-out";
   }
 
   private static isBuildStep(step: StepName): step is BuildStepName {
@@ -217,6 +227,18 @@ export class ThinFactoryCommandLine {
       statusCounter: tracker.statusCounter,
       pickReader: tracker.pickReader,
       issueClaim: tracker.issueClaim,
+    });
+  }
+
+  private static fixStepTriggerOf(step: StepName, context: StepRunContext, stepStarter: StepStarter, command: Command): FixStepTrigger {
+    const trackerResult = LinearTracker.of(context.config, context.environment, context.thinFactoryDirectory);
+    if (!trackerResult.configured) command.error(`error: ${step} needs ${trackerResult.missingSettings.join(", ")}`, { code: "thinFactory.trackerUnconfigured" });
+    const { tracker } = trackerResult;
+    return new FixStepTrigger({
+      capsSnapshotReader: new CapsSnapshotReader(tracker.statusCounter, () => new Date()),
+      statusCounter: tracker.statusCounter,
+      issueStatusReader: tracker.issueStatusReader,
+      stepStarter,
     });
   }
 
