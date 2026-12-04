@@ -132,6 +132,26 @@ describe("KitPrompt.compose Kit files", () => {
   });
 });
 
+describe("KitPrompt.compose fix Step", () => {
+  it("gives the fix Step agent the Build Kit and the Project's Build Overlay", async () => {
+    const thinFactoryDirectory = await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/build/build.md", "kits/build/pick.md", "providers/linear/usage.md", "providers/github/usage.md"]);
+    const projectDirectory = await KitFixture.directoryWith([".thin-factory/steps/build.md", ".thin-factory/steps/fix.md"]);
+    const facts = { event: { kind: "dispatch", step: "fix" }, statusLines: true } as const;
+
+    const prompt = await KitPrompt.compose("fix", { thinFactoryDirectory, projectDirectory, trackerProvider: "linear", codeHostProvider: "github" }, facts);
+
+    assert.match(prompt, /^You are the Thin Factory's fix Step agent\./);
+    assert.deepEqual(KitFixture.listedFiles(prompt), [
+      path.join(thinFactoryDirectory, "kits/shared/step-agent.md"),
+      path.join(thinFactoryDirectory, "kits/build/build.md"),
+      path.join(thinFactoryDirectory, "kits/build/pick.md"),
+      path.join(thinFactoryDirectory, "providers/linear/usage.md"),
+      path.join(thinFactoryDirectory, "providers/github/usage.md"),
+      path.join(projectDirectory, ".thin-factory/steps/build.md"),
+    ]);
+  });
+});
+
 describe("KitPrompt.compose missing Project files", () => {
   it("leaves out the Project files that don't exist", async () => {
     const sources = await KitFixture.triageSources();
