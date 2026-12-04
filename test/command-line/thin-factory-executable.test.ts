@@ -205,9 +205,15 @@ class ProviderPreloads {
   }
 }
 
+interface GateLinearFacts {
+  readonly issueStatus?: string;
+  readonly linearAnswers?: LinearAnswers;
+}
+
 class GateProviders {
-  static environmentOf(githubAnswers: GithubPreloadAnswers, issueStatus = "In Review"): NodeJS.ProcessEnv {
-    const linearAnswers = { IssueStatus: { data: { issue: { identifier: "KUD-42", state: { name: issueStatus } } } }, ...NOTHING_TO_FIX };
+  static environmentOf(githubAnswers: GithubPreloadAnswers, facts: GateLinearFacts = {}): NodeJS.ProcessEnv {
+    const issueStatusAnswer = { IssueStatus: { data: { issue: { identifier: "KUD-42", state: { name: facts.issueStatus ?? "In Review" } } } } };
+    const linearAnswers = { ...issueStatusAnswer, ...NOTHING_TO_FIX, ...facts.linearAnswers };
     return { ...ProviderPreloads.environmentOf(githubAnswers, linearAnswers), GH_TOKEN: "reviewer-token" };
   }
 }
@@ -673,7 +679,7 @@ describe("bin/thin-factory run", () => {
 
     const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
       workingDirectory: projectDirectory,
-      environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(ONE_FAILED_GATE_ROUND, "In Progress") },
+      environment: { PATH: harnessStub.searchPath(), ...GateProviders.environmentOf(ONE_FAILED_GATE_ROUND, { issueStatus: "In Progress" }) },
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
