@@ -454,6 +454,33 @@ describe("bin/thin-factory run", () => {
     assert.match(recordedInput, /^- pullRequestNumber: 57$/m);
   });
 
+  it("prints the fix due after the Owner Decision agent leaves an Issue in Needs Fix", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
+
+    const outcome = await ThinFactoryExecutable.run(["run", "owner-decision", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf(ONE_ISSUE_TO_FIX) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (owner-decision) → owner-decision\nfix due: thin-factory run fix\n");
+  });
+
+  it("refuses to run the Owner Decision without LINEAR_API_KEY or tracker.team, naming both, without calling an agent", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withoutConfig();
+
+    const outcome = await ThinFactoryExecutable.run(["run", "owner-decision", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath() },
+    });
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /owner-decision needs LINEAR_API_KEY, tracker\.team$/m);
+    await assert.rejects(harnessStub.recordedInput());
+  });
+
   it("states the Issue named by --issue in the agent's prompt", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withoutConfig();
