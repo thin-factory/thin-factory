@@ -46,6 +46,8 @@ const ONE_FAILED_GATE_ROUND = {
 
 const NO_ISSUES = { data: { issues: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } };
 
+const ONE_ISSUE = { data: { issues: { nodes: [{ id: "id-KUD-7" }], pageInfo: { hasNextPage: false, endCursor: null } } } };
+
 interface ThinFactoryExecutableRun {
   readonly workingDirectory: string;
   readonly environment: NodeJS.ProcessEnv;
@@ -552,7 +554,7 @@ describe("bin/thin-factory run", () => {
   it("runs a fix Build, claiming the picked Needs Fix Issue and running the build call for it", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
-    const linearAnswers = { IssuesByStatus: NO_ISSUES, MovesIntoStatusSince: NO_ISSUES, ...FixBuildAnswers.claimingNeedsFixIssue("KUD-7") };
+    const linearAnswers = { IssuesByStatus: NO_ISSUES, "IssuesByStatus:Needs Fix": ONE_ISSUE, MovesIntoStatusSince: NO_ISSUES, ...FixBuildAnswers.claimingNeedsFixIssue("KUD-7") };
 
     const outcome = await ThinFactoryExecutable.run(["run", "fix"], {
       workingDirectory: projectDirectory,
@@ -571,7 +573,7 @@ describe("bin/thin-factory run", () => {
 
     const outcome = await ThinFactoryExecutable.run(["run", "fix"], {
       workingDirectory: projectDirectory,
-      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf({ IssuesByStatus: NO_ISSUES, MovesIntoStatusSince: NO_ISSUES }) },
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf({ IssuesByStatus: NO_ISSUES, "IssuesByStatus:Needs Fix": ONE_ISSUE, MovesIntoStatusSince: NO_ISSUES }) },
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);

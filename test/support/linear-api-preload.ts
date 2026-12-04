@@ -28,9 +28,10 @@ export class LinearApiPreload {
 
   private static answerOf(answers: LinearAnswers, init: RequestInit | undefined): Response {
     const bodyText = typeof init?.body === "string" ? init.body : "{}";
-    const { query } = JSON.parse(bodyText) as { readonly query?: string };
+    const { query, variables } = JSON.parse(bodyText) as { readonly query?: string; readonly variables?: { readonly status?: unknown } };
     const operationName = LinearApiPreload.OPERATION_NAME_PATTERN.exec(query ?? "")?.[1] ?? "";
-    const answer = answers[operationName];
+    const statusAnswer = typeof variables?.status === "string" ? answers[`${operationName}:${variables.status}`] : undefined;
+    const answer = statusAnswer ?? answers[operationName];
     if (answer === undefined) return Response.json({ errors: [{ message: `the Linear stub has no answer for ${operationName}` }] });
     return Response.json(answer);
   }
