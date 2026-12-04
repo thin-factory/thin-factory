@@ -50,7 +50,7 @@ export class BuildStepRunner {
   private async runInPickDirectory(context: StepRunContext, step: BuildStepName, pickDirectory: string): Promise<BuildRunOutcome> {
     const pickFilePath = path.join(pickDirectory, BuildStepRunner.PICK_FILE_NAME);
     const pickContext = { ...context, environment: { ...context.environment, [BuildStepRunner.PICK_FILE_VARIABLE]: pickFilePath } };
-    const pickOutcome = await this.collaborators.stepRunner.run(step, pickContext, { buildCall: { section: "pick" } });
+    const pickOutcome = await this.collaborators.stepRunner.run(step, pickContext, { buildCall: { section: "pick", pickStatus: PickGuard.pickStatusOf(step) } });
     if (pickOutcome.kind !== "succeeded") return { kind: "pick-failed", agentOutcome: pickOutcome };
     const capsAfterPick = CapsGuard.afterPick(await this.collaborators.capsSnapshotReader.read(), context.config.caps);
     if (capsAfterPick.kind === "idle") return capsAfterPick;

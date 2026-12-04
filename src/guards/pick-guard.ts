@@ -29,6 +29,15 @@ export class PickGuard {
     fix: new Map([[PickGuard.NEEDS_FIX_STATUS, PickGuard.FIXING_STATUS]]),
   };
 
+  private static readonly PICK_STATUS_OF_STEP: Readonly<Record<BuildStepName, string>> = {
+    build: PickGuard.TODO_STATUS,
+    fix: PickGuard.NEEDS_FIX_STATUS,
+  };
+
+  static pickStatusOf(step: BuildStepName): string {
+    return PickGuard.PICK_STATUS_OF_STEP[step];
+  }
+
   static firstEligible(candidates: readonly PickCandidate[], step: BuildStepName): PickResult {
     const claimStatusByPickStatus = PickGuard.CLAIM_STATUS_BY_PICK_STATUS_OF_STEP[step];
     const rejections: PickRejection[] = [];

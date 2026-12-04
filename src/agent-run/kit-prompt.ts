@@ -10,7 +10,7 @@ export interface KitPromptSources {
   readonly codeHostProvider: string;
 }
 
-export type BuildCall = { readonly section: "pick" } | { readonly section: "build"; readonly issue: string };
+export type BuildCall = { readonly section: "pick"; readonly pickStatus: string } | { readonly section: "build"; readonly issue: string };
 
 export interface StepCallFacts {
   readonly buildCall?: BuildCall;
@@ -109,7 +109,7 @@ export class KitPrompt {
 
   private static buildCallSections(buildCall: BuildCall | undefined): string[] {
     if (buildCall === undefined) return [];
-    if (buildCall.section === "pick") return ["Build call: pick"];
+    if (buildCall.section === "pick") return [`Build call: pick\n- picks from: ${buildCall.pickStatus}`];
     return [`Build call: build\n- claimed Issue: ${buildCall.issue}`];
   }
 
