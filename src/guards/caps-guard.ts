@@ -20,6 +20,8 @@ interface CapCount {
 export class CapsGuard {
   private static readonly NO_ISSUES = 0;
 
+  private static readonly NO_FREE_BUILD_SLOTS = 0;
+
   static beforePick(snapshot: CapsSnapshot, caps: CapsConfig, step: BuildStepName): CapsVerdict {
     if (step === "fix") {
       return CapsGuard.firstReached([{ capName: "max_fix_builds_per_day", count: snapshot.fixBuildsStartedToday, limit: caps.maxFixBuildsPerDay }]);
@@ -35,6 +37,11 @@ export class CapsGuard {
 
   static beforeClaimingNamedIssue(snapshot: CapsSnapshot, caps: CapsConfig): CapsVerdict {
     return CapsGuard.firstReached(CapsGuard.buildCapCountsOf(snapshot, caps));
+  }
+
+  static freeBuildSlots(snapshot: CapsSnapshot, caps: CapsConfig): number {
+    const headrooms = CapsGuard.buildCapCountsOf(snapshot, caps).map((capCount) => capCount.limit - capCount.count);
+    return Math.max(CapsGuard.NO_FREE_BUILD_SLOTS, Math.min(...headrooms));
   }
 
   private static buildCapCountsOf(snapshot: CapsSnapshot, caps: CapsConfig): readonly CapCount[] {

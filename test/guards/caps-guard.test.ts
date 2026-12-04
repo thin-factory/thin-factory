@@ -136,3 +136,35 @@ describe("CapsGuard.beforeClaimingNamedIssue", () => {
     assert.deepEqual(CapsGuard.beforeClaimingNamedIssue(snapshot, { ...CAPS, maxBuilding: 2 }), { kind: "idle", reason: "max_in_review reached (3/3)" });
   });
 });
+
+describe("CapsGuard.freeBuildSlots", () => {
+  const ROOMY_CAPS = { ...CAPS, maxBuilding: 3, maxInReview: 5, maxBuildsPerDay: 6 };
+
+  it("leaves a slot per Build max_building still allows when it is the tightest cap", () => {
+    const snapshot = { ...BELOW_EVERY_CAP, inProgressCount: 1, inReviewCount: 0, buildsStartedToday: 0 };
+
+    assert.equal(CapsGuard.freeBuildSlots(snapshot, ROOMY_CAPS), 2);
+  });
+
+  it("leaves only the room max_in_review has after In Review and In Progress Issues", () => {
+    const snapshot = { ...BELOW_EVERY_CAP, inProgressCount: 1, inReviewCount: 3, buildsStartedToday: 0 };
+
+    assert.equal(CapsGuard.freeBuildSlots(snapshot, ROOMY_CAPS), 1);
+  });
+
+  it("leaves only the Builds max_builds_per_day still allows today", () => {
+    const snapshot = { ...BELOW_EVERY_CAP, inProgressCount: 0, inReviewCount: 0, buildsStartedToday: 5 };
+
+    assert.equal(CapsGuard.freeBuildSlots(snapshot, ROOMY_CAPS), 1);
+  });
+
+  it("leaves no slot, never fewer, past a cap", () => {
+    const snapshot = { ...BELOW_EVERY_CAP, inProgressCount: 0, inReviewCount: 0, buildsStartedToday: 8 };
+
+    assert.equal(CapsGuard.freeBuildSlots(snapshot, ROOMY_CAPS), 0);
+  });
+
+  it("leaves no slot at a max_building of 0", () => {
+    assert.equal(CapsGuard.freeBuildSlots({ ...BELOW_EVERY_CAP, inReviewCount: 0, buildsStartedToday: 0 }, { ...ROOMY_CAPS, maxBuilding: 0 }), 0);
+  });
+});
