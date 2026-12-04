@@ -1,4 +1,4 @@
-query BuildsStartedToday($team: String!, $since: DateTimeOrDuration!, $first: Int!, $historyFirst: Int!, $after: String) {
+query MovesIntoStatusSince($team: String!, $since: DateTimeOrDuration!, $first: Int!, $historyFirst: Int!, $after: String) {
   issues(filter: { team: { key: { eq: $team } }, updatedAt: { gte: $since } }, first: $first, after: $after) {
     nodes {
       history(first: $historyFirst) {

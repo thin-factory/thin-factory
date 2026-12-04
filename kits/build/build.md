@@ -20,6 +20,8 @@ Then write one Status Line, `Thin Factory · Build started` (`kits/shared/status
 | open | **fix**: the Gate failed it, or the Owner asked for changes or moved it to Needs Fix by hand. The Thin Factory claimed it into Fixing, or into In Progress when the Owner moved it to Todo by hand | the existing branch, checked out from GitHub |
 | none open, one or more closed without merging | **reimplement**: the Owner asked for a redo, or moved the Issue back to Todo after the Gate gave up or after a reject. Address every Owner note on the Issue | a new branch from the latest default branch, never the old PR's commits |
 
+A `fix` Step claims an Issue from Needs Fix into Fixing even when it finds no open PR, for example after the Owner closed it. Choose the kind by the table all the same: it is then a fresh or reimplement Build.
+
 For a fresh or reimplement Build, when `thin-factory/<identifier>` still exists on GitHub and no open PR uses it, delete it first with `git push origin --delete thin-factory/<identifier>`. Never force-push over it.
 
 ## 3. Implement with work-to-prs

@@ -62,7 +62,7 @@ Go through every key of `templates/project/.thin-factory/config.yml`, in its ord
 | `code_host` | `github` with the repository from step 1 | where the code and PRs live |
 | `owners` | the logins from step 2 | whose word decides |
 | `identities` | the logins from step 2 | who builds and who reviews |
-| `harness` | the template's `default`, and no Step of its own | the Harness each Step runs on: `default`, or one per Step (`triage`, `build`, `gate`, `owner-decision`) with an optional model. The Harnesses the Thin Factory knows are the names in `src/agent-run/harness-invocation.ts` |
+| `harness` | the template's `default`, and no Step of its own | the Harness each Step runs on: `default`, or one per Step (`triage`, `build`, `gate`, `owner-decision`) with an optional model. The `fix` Step runs on `build`'s. The Harnesses the Thin Factory knows are the names in `src/agent-run/harness-invocation.ts` |
 | `check_commands` | the commands from step 1 | what every Build must pass |
 | `ci_workflows` | the workflows from step 1, without the filtered ones | the workflows the Gate waits for. Empty: the Gate runs when a Thin Factory PR opens |
 | `caps` | `max_building` 1, `max_in_review` 3, `max_builds_per_day` 3, `max_gate_rounds` 3 | how much the Thin Factory has in flight, and how often the Gate may fail a PR before it gives up |

@@ -11,6 +11,9 @@
   step: build
   when: { step: build }
 - on: dispatch
+  step: fix
+  when: { step: fix }
+- on: dispatch
   step: gate
   when: { step: gate }
 - on: dispatch

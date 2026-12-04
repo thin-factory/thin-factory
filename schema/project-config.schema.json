@@ -245,6 +245,7 @@
             "enum": [
               "triage",
               "build",
+              "fix",
               "gate",
               "owner-decision"
             ]
@@ -261,6 +262,7 @@
                 "enum": [
                   "triage",
                   "build",
+                  "fix",
                   "gate",
                   "owner-decision"
                 ]

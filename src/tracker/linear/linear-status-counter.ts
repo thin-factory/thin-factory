@@ -13,7 +13,7 @@ export class LinearStatusCounter implements TrackerStatusCounter {
 
   private static readonly ISSUES_BY_STATUS_QUERY_FILE = "issues-by-status.graphql";
 
-  private static readonly BUILDS_STARTED_TODAY_QUERY_FILE = "builds-started-today.graphql";
+  private static readonly MOVES_INTO_STATUS_SINCE_QUERY_FILE = "moves-into-status-since.graphql";
 
   private static readonly HISTORY_ENTRY_SCHEMA = z.object({ createdAt: z.iso.datetime(), toState: z.object({ name: z.string() }).nullable() });
 
@@ -35,7 +35,7 @@ export class LinearStatusCounter implements TrackerStatusCounter {
 
   async countMovesIntoSince(status: string, since: Date): Promise<number> {
     const updatedIssues = await this.allIssuesOf(
-      LinearStatusCounter.BUILDS_STARTED_TODAY_QUERY_FILE,
+      LinearStatusCounter.MOVES_INTO_STATUS_SINCE_QUERY_FILE,
       { team: this.team, since: since.toISOString(), historyFirst: LinearStatusCounter.HISTORY_PAGE_SIZE },
       LinearStatusCounter.UPDATED_ISSUE_SCHEMA,
     );

@@ -78,6 +78,7 @@ describe("GithubWorkflowGenerator.generate triggers", () => {
 
     const inputs = workflow.on.workflow_dispatch.inputs;
     assert.deepEqual(inputs.step.options, STEP_NAMES);
+    assert.ok(inputs.step.options.includes("fix"), "the dispatch offers the fix Step");
     assert.equal(inputs.step.type, "choice");
     assert.equal(inputs.step.required, true);
     assert.equal(inputs.issue.type, "string");

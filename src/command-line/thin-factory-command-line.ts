@@ -12,7 +12,7 @@ import { GithubPullRequestHeadReader } from "../guards/github-pull-request-head-
 import { CapsSnapshotReader } from "../guards/caps-snapshot-reader.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
 import { ProjectConfigLoader } from "../project-config/project-config-loader.ts";
-import { THIN_FACTORY_EVENT_KINDS, STEP_NAMES, type DispatchEvent, type ThinFactoryEvent, type ThinFactoryEventKind, type StepName } from "../routing/thin-factory-event.ts";
+import { THIN_FACTORY_EVENT_KINDS, STEP_NAMES, type BuildStepName, type DispatchEvent, type ThinFactoryEvent, type ThinFactoryEventKind, type StepName } from "../routing/thin-factory-event.ts";
 import { Router, type RoleDirectory, type RoutingDecision } from "../routing/router.ts";
 import { BuildStepRunner, type BuildRunOutcome } from "../step-run/build-step-runner.ts";
 import { GateStepRunner, type GateRunOutcome } from "../step-run/gate-step-runner.ts";
@@ -186,9 +186,13 @@ export class ThinFactoryCommandLine {
       const gateStepRunner = ThinFactoryCommandLine.gateStepRunnerOf(stepRunner, context, command);
       return this.exitCodeOfGate(await gateStepRunner.run(context), command);
     }
-    if (step !== "build") return ThinFactoryCommandLine.exitCodeOf(await stepRunner.run(step, context), command);
-    const buildStepRunner = ThinFactoryCommandLine.buildStepRunnerOf(stepRunner, context, command);
-    return this.exitCodeOfBuild(await buildStepRunner.run(context), command);
+    if (!ThinFactoryCommandLine.isBuildStep(step)) return ThinFactoryCommandLine.exitCodeOf(await stepRunner.run(step, context), command);
+    const buildStepRunner = ThinFactoryCommandLine.buildStepRunnerOf(step, stepRunner, context, command);
+    return this.exitCodeOfBuild(step, await buildStepRunner.run(context, step), command);
+  }
+
+  private static isBuildStep(step: StepName): step is BuildStepName {
+    return step === "build" || step === "fix";
   }
 
   private exitCodeOfGate(outcome: GateRunOutcome, command: Command): number {
@@ -197,15 +201,15 @@ export class ThinFactoryCommandLine {
     return ThinFactoryCommandLine.SUCCESS_EXIT_CODE;
   }
 
-  private exitCodeOfBuild(outcome: BuildRunOutcome, command: Command): number {
+  private exitCodeOfBuild(step: BuildStepName, outcome: BuildRunOutcome, command: Command): number {
     if (outcome.kind !== "idle") return ThinFactoryCommandLine.exitCodeOf(outcome.agentOutcome, command);
-    this.output.write(`build: idle, ${outcome.reason}\n`);
+    this.output.write(`${step}: idle, ${outcome.reason}\n`);
     return ThinFactoryCommandLine.SUCCESS_EXIT_CODE;
   }
 
-  private static buildStepRunnerOf(stepRunner: StepRunner, context: StepRunContext, command: Command): BuildStepRunner {
+  private static buildStepRunnerOf(step: BuildStepName, stepRunner: StepRunner, context: StepRunContext, command: Command): BuildStepRunner {
     const trackerResult = LinearTracker.of(context.config, context.environment, context.thinFactoryDirectory);
-    if (!trackerResult.configured) command.error(`error: build needs ${trackerResult.missingSettings.join(", ")}`, { code: "thinFactory.buildUnconfigured" });
+    if (!trackerResult.configured) command.error(`error: ${step} needs ${trackerResult.missingSettings.join(", ")}`, { code: "thinFactory.buildUnconfigured" });
     const { tracker } = trackerResult;
     return new BuildStepRunner({
       stepRunner,

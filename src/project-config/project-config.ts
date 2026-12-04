@@ -10,6 +10,8 @@ export interface CapsConfig {
 }
 
 export class HarnessConfig {
+  private static readonly HARNESS_STEP_OF: Readonly<Partial<Record<StepName, StepName>>> = { fix: "build" };
+
   readonly default: HarnessSelection;
   readonly perStep: Partial<Record<StepName, HarnessSelection>>;
 
@@ -19,7 +21,7 @@ export class HarnessConfig {
   }
 
   harnessFor(step: StepName): HarnessSelection {
-    return this.perStep[step] ?? this.default;
+    return this.perStep[HarnessConfig.HARNESS_STEP_OF[step] ?? step] ?? this.default;
   }
 }
 
