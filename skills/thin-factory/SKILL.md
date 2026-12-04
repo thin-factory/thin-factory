@@ -39,7 +39,7 @@ The Main Loop runs from the Thin Factory workflow in GitHub Actions. To see what
 - `node <thin-factory>/bin/thin-factory route <event> …` prints the Steps the event selects and runs nothing. `--help` lists each event's options.
 - `node <thin-factory>/bin/thin-factory run <triage|build|gate|owner-decision> [--issue KUD-42] [--pr 57]` runs that Step's agent on the Harness the config selects, which must be installed and logged in here. The Step needs what it gets in GitHub, in your environment: `LINEAR_API_KEY`, and in `GH_TOKEN` the Reviewer's token for `gate` or the Builder's for every other Step. Never your own token: the Step acts as its identity.
 
-Run `build` only while no scheduled Build is running. Builds assume they run one at a time.
+Run `build` only while no Build runs in GitHub Actions, and `fix` only while no fix Build does. Each assumes it runs one at a time.
 
 ## This file
 
