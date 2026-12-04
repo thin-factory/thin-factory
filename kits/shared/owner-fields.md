@@ -16,6 +16,6 @@ You may always fill a field that is empty.
 
 ## The Owner's moves
 
-- An Issue the Owner moved to Ready by hand is Ready, whatever the Ready bar says (`kits/shared/ready-bar.md`).
+- An Issue the Owner moved to Todo by hand counts as a Ready Issue, whatever the Ready bar says (`kits/shared/ready-bar.md`).
 - `owner-held` holds an Issue. Only the Owner adds or removes it.
 - Only the Owner promotes an Idea to Backlog.

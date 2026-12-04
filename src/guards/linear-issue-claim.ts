@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { LinearGuardClient } from "./linear-guard-client.ts";
 
 export class LinearIssueClaim {
-  static readonly BUILDING_STATUS = "Building";
+  static readonly IN_PROGRESS_STATUS = "In Progress";
 
   private static readonly WORKFLOW_STATES_QUERY_FILE = "workflow-states.graphql";
 
@@ -21,15 +21,15 @@ export class LinearIssueClaim {
     this.team = team;
   }
 
-  async moveToBuilding(issueId: string): Promise<void> {
+  async moveToInProgress(issueId: string): Promise<void> {
     const states = await this.client.query(
       LinearIssueClaim.WORKFLOW_STATES_QUERY_FILE,
-      { team: this.team, name: LinearIssueClaim.BUILDING_STATUS },
+      { team: this.team, name: LinearIssueClaim.IN_PROGRESS_STATUS },
       LinearIssueClaim.WORKFLOW_STATES_SCHEMA,
     );
-    const [buildingState] = states.workflowStates.nodes;
-    if (buildingState === undefined) throw new Error(`Linear team ${this.team} has no ${LinearIssueClaim.BUILDING_STATUS} state`);
-    const update = await this.client.query(LinearIssueClaim.MOVE_ISSUE_QUERY_FILE, { issueId, stateId: buildingState.id }, LinearIssueClaim.ISSUE_UPDATE_SCHEMA);
-    if (!update.issueUpdate.success) throw new Error(`Linear did not move Issue ${issueId} to ${LinearIssueClaim.BUILDING_STATUS}`);
+    const [inProgressState] = states.workflowStates.nodes;
+    if (inProgressState === undefined) throw new Error(`Linear team ${this.team} has no ${LinearIssueClaim.IN_PROGRESS_STATUS} state`);
+    const update = await this.client.query(LinearIssueClaim.MOVE_ISSUE_QUERY_FILE, { issueId, stateId: inProgressState.id }, LinearIssueClaim.ISSUE_UPDATE_SCHEMA);
+    if (!update.issueUpdate.success) throw new Error(`Linear did not move Issue ${issueId} to ${LinearIssueClaim.IN_PROGRESS_STATUS}`);
   }
 }

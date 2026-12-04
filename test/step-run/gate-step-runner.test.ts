@@ -211,11 +211,11 @@ describe("GateStepRunner.run", () => {
   it("skips the PR while its Issue isn't In Review, as during a fix Build, without counting rounds or calling the agent", async () => {
     const harnessStub = await HarnessStub.install(0);
     const gateRoundReader = new StubGateRoundReader(0);
-    const issueStatusReader = new StubIssueStatusReader("Building");
+    const issueStatusReader = new StubIssueStatusReader("In Progress");
 
     const outcome = await GateRun.runnerOf({ gateRoundReader, issueStatusReader }).run(await GateRun.context(harnessStub, CHECKS_COMPLETED));
 
-    assert.deepEqual(outcome, { kind: "skipped", reason: "KUD-42 is Building, not In Review" });
+    assert.deepEqual(outcome, { kind: "skipped", reason: "KUD-42 is In Progress, not In Review" });
     assert.deepEqual(issueStatusReader.readIdentifiers, ["KUD-42"]);
     assert.deepEqual(gateRoundReader.countedPullRequests, []);
     await assert.rejects(harnessStub.recordedInput());

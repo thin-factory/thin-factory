@@ -41,7 +41,7 @@ class CapsReading {
 }
 
 describe("LinearCapsSnapshotReader.read", () => {
-  it("counts the team's Issues in Building and in In Review by status name", async () => {
+  it("counts the team's Issues In Progress and In Review by status name", async () => {
     const linearApi = LinearApiStub.answering(IssuePage.of(1), IssuePage.of(3), NO_BUILDS_TODAY);
 
     const snapshot = await CapsReading.readerOf(linearApi).read();
@@ -52,7 +52,7 @@ describe("LinearCapsSnapshotReader.read", () => {
     assert.deepEqual(
       linearApi.requests.slice(0, 2).map((request) => request.body),
       [
-        { query: issuesByStatusQuery, variables: { team: "KUD", status: "Building", first: LinearCapsSnapshotReader.ISSUE_PAGE_SIZE, after: null } },
+        { query: issuesByStatusQuery, variables: { team: "KUD", status: "In Progress", first: LinearCapsSnapshotReader.ISSUE_PAGE_SIZE, after: null } },
         { query: issuesByStatusQuery, variables: { team: "KUD", status: "In Review", first: LinearCapsSnapshotReader.ISSUE_PAGE_SIZE, after: null } },
       ],
     );
@@ -64,10 +64,10 @@ describe("LinearCapsSnapshotReader.read", () => {
     const snapshot = await CapsReading.readerOf(linearApi).read();
 
     assert.equal(snapshot.buildingCount, 3);
-    assert.deepEqual(linearApi.requests[1]?.body.variables, { team: "KUD", status: "Building", first: LinearCapsSnapshotReader.ISSUE_PAGE_SIZE, after: "cursor-2" });
+    assert.deepEqual(linearApi.requests[1]?.body.variables, { team: "KUD", status: "In Progress", first: LinearCapsSnapshotReader.ISSUE_PAGE_SIZE, after: "cursor-2" });
   });
 
-  it("counts moves to Building since 00:00 UTC over the team's Issues updated since then", async () => {
+  it("counts moves to In Progress since 00:00 UTC over the team's Issues updated since then", async () => {
     const linearApi = LinearApiStub.answering(IssuePage.of(0), IssuePage.of(0), await LinearFixture.read("builds-started-today.json"));
 
     const snapshot = await CapsReading.readerOf(linearApi).read();

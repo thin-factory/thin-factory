@@ -14,8 +14,8 @@ Each Thin Factory status is the team's workflow state with exactly that name.
 | --- | --- | --- |
 | Idea | `Idea` | backlog |
 | Backlog | `Backlog` | backlog |
-| Ready | `Ready` | unstarted |
-| Building | `Building` | started |
+| Todo | `Todo` | unstarted |
+| In Progress | `In Progress` | started |
 | In Review | `In Review` | started |
 | Done | `Done` | completed |
 | Canceled | `Canceled` | canceled |

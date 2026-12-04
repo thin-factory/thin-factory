@@ -25,7 +25,7 @@ describe("LinearPickSnapshotReader.read", () => {
       {
         identifier: "KUD-4",
         issueId: "8b1f2c3d-0000-4000-8000-000000000004",
-        statusName: "Ready",
+        statusName: "Todo",
         labelNames: ["type:bug"],
         blockers: [
           { identifier: "KUD-1", finished: true },
@@ -37,7 +37,7 @@ describe("LinearPickSnapshotReader.read", () => {
       {
         identifier: "KUD-3",
         issueId: "8b1f2c3d-0000-4000-8000-000000000003",
-        statusName: "Ready",
+        statusName: "Todo",
         labelNames: ["type:feature", "owner-held"],
         blockers: [],
         subIssueCount: 0,
