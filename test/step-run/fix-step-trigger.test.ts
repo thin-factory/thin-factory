@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { describe, it } from "node:test";
+import type { StepStarter, StepStartRequest } from "../../src/entries/step-starter.ts";
+import type { ThinFactoryEvent } from "../../src/routing/thin-factory-event.ts";
+import { FixStepTrigger } from "../../src/step-run/fix-step-trigger.ts";
+import type { StepRunContext } from "../../src/step-run/step-runner.ts";
+import type { TrackerIssueStatusReader } from "../../src/tracker/tracker-issue-status-reader.ts";
+import { ConfiguredProject } from "../support/configured-project.ts";
+
+const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
+
+const GATE_SWEEP: ThinFactoryEvent = { kind: "main.moved" };
+
+const CHANGES_REQUESTED: ThinFactoryEvent = { kind: "pr.review", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, actor: "mohasarc", state: "changes_requested" };
+
+class StubIssueStatusReader implements TrackerIssueStatusReader {
+  private readonly statuses: ReadonlyMap<string, string>;
+
+  constructor(statuses: Readonly<Record<string, string>> = {}) {
+    this.statuses = new Map(Object.entries(statuses));
+  }
+
+  statusOf(identifier: string): Promise<string> {
+    return Promise.resolve(this.statuses.get(identifier) ?? "Todo");
+  }
+}
+
+class RecordingStepStarter implements StepStarter {
+  readonly requests: StepStartRequest[] = [];
+
+  start(request: StepStartRequest): Promise<void> {
+    this.requests.push(request);
+    return Promise.resolve();
+  }
+}
+
+interface FixTriggerFacts {
+  readonly issueStatusReader?: TrackerIssueStatusReader;
+  readonly stepStarter: StepStarter;
+}
+
+class FixTrigger {
+  static of(facts: FixTriggerFacts): FixStepTrigger {
+    return new FixStepTrigger({
+      issueStatusReader: facts.issueStatusReader ?? new StubIssueStatusReader(),
+      stepStarter: facts.stepStarter,
+    });
+  }
+
+  static async context(event: ThinFactoryEvent, configText = ""): Promise<StepRunContext> {
+    const projectDirectory = await ConfiguredProject.withConfig(configText);
+    return { event, projectDirectory, thinFactoryDirectory: THIN_FACTORY_DIRECTORY, environment: {}, config: await ConfiguredProject.validConfigOf(projectDirectory) };
+  }
+}
+
+describe("FixStepTrigger.trigger", () => {
+  it("starts the fix Step once, naming the event PR's Issue when it is in Needs Fix", async () => {
+    const stepStarter = new RecordingStepStarter();
+    const issueStatusReader = new StubIssueStatusReader({ "KUD-42": "Needs Fix" });
+
+    const decision = await FixTrigger.of({ issueStatusReader, stepStarter }).trigger(await FixTrigger.context(CHANGES_REQUESTED));
+
+    assert.deepEqual(decision, { kind: "start", issue: "KUD-42" });
+    assert.deepEqual(stepStarter.requests, [{ step: "fix", issue: "KUD-42" }]);
+  });
+
+  it("starts the fix Step without an Issue for an event with no PR, as a Gate sweep", async () => {
+    const stepStarter = new RecordingStepStarter();
+
+    const decision = await FixTrigger.of({ stepStarter }).trigger(await FixTrigger.context(GATE_SWEEP));
+
+    assert.deepEqual(decision, { kind: "start" });
+    assert.deepEqual(stepStarter.requests, [{ step: "fix" }]);
+  });
+
+  it("starts the fix Step without an Issue when the event PR's Issue is not in Needs Fix", async () => {
+    const stepStarter = new RecordingStepStarter();
+    const issueStatusReader = new StubIssueStatusReader({ "KUD-42": "In Review" });
+
+    const decision = await FixTrigger.of({ issueStatusReader, stepStarter }).trigger(await FixTrigger.context(CHANGES_REQUESTED));
+
+    assert.deepEqual(decision, { kind: "start" });
+    assert.deepEqual(stepStarter.requests, [{ step: "fix" }]);
+  });
+});
