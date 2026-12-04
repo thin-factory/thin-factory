@@ -4,12 +4,12 @@ import { describe, it } from "node:test";
 import { AgentRunner } from "../../src/agent-run/agent-runner.ts";
 import { ProcessRunner } from "../../src/agent-run/process-runner.ts";
 import type { CapsSnapshot } from "../../src/guards/caps-guard.ts";
-import { LinearCapsSnapshotReader } from "../../src/guards/linear-caps-snapshot-reader.ts";
+import { CapsSnapshotReader } from "../../src/guards/caps-snapshot-reader.ts";
 import { BuildStepRunner } from "../../src/step-run/build-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../../src/step-run/step-runner.ts";
-import { LinearGuardClient } from "../../src/tracker/linear/linear-guard-client.ts";
 import type { TrackerIssueClaim } from "../../src/tracker/tracker-issue-claim.ts";
 import type { PickCandidate, TrackerPickReader } from "../../src/tracker/tracker-pick-reader.ts";
+import type { TrackerStatusCounter } from "../../src/tracker/tracker-status-counter.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
 import { HarnessStub } from "../support/harness-stub.ts";
 
@@ -17,11 +17,15 @@ const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
 const FAILING_PICK_EXIT_CODE = 4;
 
-const UNREACHABLE_LINEAR_CLIENT = new LinearGuardClient({
-  apiKey: "unused",
-  fetchImplementation: () => Promise.reject(new Error("the test reads Linear through stubs")),
-  thinFactoryDirectory: THIN_FACTORY_DIRECTORY,
-});
+class UnreachableStatusCounter implements TrackerStatusCounter {
+  countIssuesIn(): Promise<number> {
+    return Promise.reject(new Error("the test reads caps through stubs"));
+  }
+
+  countMovesIntoSince(): Promise<number> {
+    return Promise.reject(new Error("the test reads caps through stubs"));
+  }
+}
 
 class PickCandidates {
   static todo(identifier: string, changes: Partial<PickCandidate> = {}): PickCandidate {
@@ -35,13 +39,13 @@ class PickCandidates {
 
 const BELOW_EVERY_CAP: CapsSnapshot = { buildingCount: 0, inReviewCount: 0, buildsStartedToday: 0 };
 
-class StubCapsSnapshotReader extends LinearCapsSnapshotReader {
+class StubCapsSnapshotReader extends CapsSnapshotReader {
   private readonly snapshots: readonly CapsSnapshot[];
 
   private readCount = 0;
 
   constructor(...snapshots: readonly CapsSnapshot[]) {
-    super({ client: UNREACHABLE_LINEAR_CLIENT, team: "KUD", now: () => new Date() });
+    super(new UnreachableStatusCounter(), () => new Date());
     this.snapshots = snapshots;
   }
 
@@ -103,7 +107,7 @@ class BuildRun {
   static runnerOf(
     pickReader: TrackerPickReader,
     issueClaim: TrackerIssueClaim,
-    capsSnapshotReader: LinearCapsSnapshotReader = new StubCapsSnapshotReader(BELOW_EVERY_CAP),
+    capsSnapshotReader: CapsSnapshotReader = new StubCapsSnapshotReader(BELOW_EVERY_CAP),
   ): BuildStepRunner {
     return new BuildStepRunner({ stepRunner: new StepRunner(new AgentRunner(new ProcessRunner())), capsSnapshotReader, pickReader, issueClaim });
   }

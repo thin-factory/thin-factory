@@ -9,7 +9,7 @@ import { LocalEntry, type LocalEventOptions } from "../entries/local-entry.ts";
 import { GithubGateRoundReader } from "../guards/github-gate-round-reader.ts";
 import { GithubGuardClient } from "../guards/github-guard-client.ts";
 import { GithubPullRequestHeadReader } from "../guards/github-pull-request-head-reader.ts";
-import { LinearCapsSnapshotReader } from "../guards/linear-caps-snapshot-reader.ts";
+import { CapsSnapshotReader } from "../guards/caps-snapshot-reader.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
 import { ProjectConfigLoader } from "../project-config/project-config-loader.ts";
 import { THIN_FACTORY_EVENT_KINDS, STEP_NAMES, type DispatchEvent, type ThinFactoryEvent, type ThinFactoryEventKind, type StepName } from "../routing/thin-factory-event.ts";
@@ -21,6 +21,7 @@ import { LinearGuardClient } from "../tracker/linear/linear-guard-client.ts";
 import { LinearIssueClaim } from "../tracker/linear/linear-issue-claim.ts";
 import { LinearIssueStatusReader } from "../tracker/linear/linear-issue-status-reader.ts";
 import { LinearPickSnapshotReader } from "../tracker/linear/linear-pick-snapshot-reader.ts";
+import { LinearStatusCounter } from "../tracker/linear/linear-status-counter.ts";
 
 export interface CommandLineOutput {
   write(text: string): void;
@@ -224,7 +225,7 @@ export class ThinFactoryCommandLine {
     const client = new LinearGuardClient({ apiKey, fetchImplementation: fetch, thinFactoryDirectory: context.thinFactoryDirectory });
     return new BuildStepRunner({
       stepRunner,
-      capsSnapshotReader: new LinearCapsSnapshotReader({ client, team, now: () => new Date() }),
+      capsSnapshotReader: new CapsSnapshotReader(new LinearStatusCounter(client, team), () => new Date()),
       pickReader: new LinearPickSnapshotReader(client, team),
       issueClaim: new LinearIssueClaim(client, team),
     });
