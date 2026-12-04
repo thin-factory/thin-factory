@@ -37,7 +37,7 @@ class PickCandidates {
   }
 }
 
-const BELOW_EVERY_CAP: CapsSnapshot = { buildingCount: 0, fixingCount: 0, inReviewCount: 0, buildsStartedToday: 0, fixBuildsStartedToday: 0 };
+const BELOW_EVERY_CAP: CapsSnapshot = { inProgressCount: 0, fixingCount: 0, inReviewCount: 0, buildsStartedToday: 0, fixBuildsStartedToday: 0 };
 
 class StubCapsSnapshotReader extends CapsSnapshotReader {
   private readonly snapshots: readonly CapsSnapshot[];
@@ -196,7 +196,7 @@ describe("BuildStepRunner.run for the build Step", () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"] });
     const pickReader = new StubPickReader([PickCandidates.todo("KUD-5")]);
     const issueClaim = new RecordingIssueClaim(harnessStub);
-    const capsSnapshotReader = new StubCapsSnapshotReader(BELOW_EVERY_CAP, { ...BELOW_EVERY_CAP, buildingCount: 1 });
+    const capsSnapshotReader = new StubCapsSnapshotReader(BELOW_EVERY_CAP, { ...BELOW_EVERY_CAP, inProgressCount: 1 });
 
     const outcome = await BuildRun.runnerOf(pickReader, issueClaim, capsSnapshotReader).run(await BuildRun.context(harnessStub), "build");
 

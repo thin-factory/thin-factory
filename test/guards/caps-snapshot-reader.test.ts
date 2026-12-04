@@ -35,7 +35,7 @@ describe("CapsSnapshotReader.read", () => {
 
     const snapshot = await new CapsSnapshotReader(statusCounter, () => NOW).read();
 
-    assert.equal(snapshot.buildingCount, 1);
+    assert.equal(snapshot.inProgressCount, 1);
     assert.equal(snapshot.inReviewCount, 4);
   });
 

@@ -21,7 +21,7 @@ export class CapsSnapshotReader {
     const utcMidnight = CapsSnapshotReader.utcMidnightOf(this.now());
     const buildsStartedToday = await this.statusCounter.countMovesIntoSince(PickGuard.IN_PROGRESS_STATUS, utcMidnight);
     const fixBuildsStartedToday = await this.statusCounter.countMovesIntoSince(PickGuard.FIXING_STATUS, utcMidnight);
-    return { buildingCount: inProgressCount, fixingCount, inReviewCount, buildsStartedToday, fixBuildsStartedToday };
+    return { inProgressCount, fixingCount, inReviewCount, buildsStartedToday, fixBuildsStartedToday };
   }
 
   private static utcMidnightOf(moment: Date): Date {
