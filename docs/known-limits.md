@@ -28,17 +28,18 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 - Each workflow in `ci_workflows` sends its own `checks.completed`, so a head with several CI workflows gets several Gate runs. They queue per PR, and the Thin Factory skips the ones that come after a result.
 - A Gate run without a PR (`main.moved`, a sweep) can overlap a PR's Gate run.
 - The Harness command line is installed from npm by exact version, without an integrity hash.
-- A Step never starts another Step. A fix Build after a failed Gate or a revise request waits until the Owner dispatches `fix`.
+- A Step never starts another Step. A fix Build after a failed Gate or a revise request waits for the next scheduled `fix` run, at :30 each hour by default (`schedules.fix`), or for the Owner to dispatch `fix`.
 - The agent timeout stops the agent process only, not the processes it started.
 
 ### Build
 
 - One Build and one fix Build run at a time: the caps and the Orphaned Build rules assume it. GitHub Actions runs one of each at a time; a local `thin-factory run build` or `run fix` alongside one in GitHub Actions breaks that.
 - The Orphaned Build rules tell the two Steps' In Review Issues apart by the status the Issue last entered In Review from, whoever moved it.
+- A `fix` run with no Issue in Needs Fix or Fixing idles before its pick call. An In Review Issue that last entered In Review from Fixing and is an Orphaned Build waits until a `fix` run finds an Issue in one of them.
 - The claim is an unconditional move. An Owner moving an Issue by hand between the two Steps' pick guards can let both claim it; the later claim sets its status.
 - Builds per day are the Issues' moves to In Progress since 00:00 UTC in Linear history, and fix Builds per day their moves to Fixing. Any move counts, the Owner's too, and only the first 50 history entries of an Issue are read.
 - The caps count Issues by the exact state names `providers/linear/mapping.md` lists for them. A state named otherwise counts 0, and its cap passes.
-- A claim that fails after the pick guard passed leaves the Issue in Todo or Needs Fix. A Build that crashes leaves it In Progress or Fixing, and the next pick call returns it as an Orphaned Build.
+- A claim that fails after the pick guard passed leaves the Issue in Todo or Needs Fix. A Build that crashes leaves it In Progress or Fixing, and the next pick call of its Step returns it as an Orphaned Build: `build` for In Progress, `fix` for Fixing.
 - An open PR whose head has no Thin Factory run (a `[skip ci]` commit, say) has no push time, so its Issue stays In Review until the default branch moves or the Owner moves it.
 - The push-time rule needs the clocks of Linear and GitHub to differ by less than the gap between a Build's In Review move and its push.
 - The Builder token can't push a change to `.github/workflows/`. An Issue that needs one stays with the Owner.

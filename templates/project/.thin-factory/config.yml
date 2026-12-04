@@ -12,5 +12,6 @@ caps: { max_building: 1, max_in_review: 3, max_builds_per_day: 3, max_gate_round
 schedules:
   triage: "0 6 * * *"
   build: "0 * * * *"
+  fix: "30 * * * *"
 status_lines: true
 agent_timeout_minutes: 60

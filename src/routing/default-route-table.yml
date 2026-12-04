@@ -4,6 +4,9 @@
 - on: schedule
   step: build
   when: { schedule: build }
+- on: schedule
+  step: fix
+  when: { schedule: fix }
 - on: dispatch
   step: triage
   when: { step: triage }

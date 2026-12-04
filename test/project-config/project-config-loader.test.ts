@@ -11,7 +11,7 @@ describe("ProjectConfigLoader.load", () => {
     const config = await ConfiguredProject.validConfigOf(projectDirectory);
 
     assert.deepEqual(config.caps, { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3, maxFixing: 1, maxFixBuildsPerDay: 10 });
-    assert.deepEqual(config.schedules, { triage: "0 6 * * *", build: "0 * * * *" });
+    assert.deepEqual(config.schedules, { triage: "0 6 * * *", build: "0 * * * *", fix: "30 * * * *" });
     assert.deepEqual(config.harness.default, { harness: "claude-code" });
     assert.deepEqual(config.harness.perStep, {});
     assert.equal(config.statusLines, true);

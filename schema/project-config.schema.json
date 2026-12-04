@@ -213,7 +213,8 @@
     "schedules": {
       "default": {
         "triage": "0 6 * * *",
-        "build": "0 * * * *"
+        "build": "0 * * * *",
+        "fix": "30 * * * *"
       },
       "type": "object",
       "propertyNames": {

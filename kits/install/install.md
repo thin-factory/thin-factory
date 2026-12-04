@@ -66,7 +66,7 @@ Go through every key of `templates/project/.thin-factory/config.yml`, in its ord
 | `check_commands` | the commands from step 1 | what every Build must pass |
 | `ci_workflows` | the workflows from step 1, without the filtered ones | the workflows the Gate waits for. Empty: the Gate runs when a Thin Factory PR opens |
 | `caps` | `max_building` 1, `max_in_review` 3, `max_builds_per_day` 3, `max_gate_rounds` 3, `max_fixing` 1, `max_fix_builds_per_day` 10 | how much the Thin Factory has in flight, and how often the Gate may fail a PR before it gives up. A Fix Build counts toward and is checked against only `max_fixing` and `max_fix_builds_per_day`. `max_fix_builds_per_day` 0 stops every Fix Build |
-| `schedules` | `triage` at `0 6 * * *`, `build` at `0 * * * *` (UTC) | when Triage and Build run |
+| `schedules` | `triage` at `0 6 * * *`, `build` at `0 * * * *`, `fix` at `30 * * * *` (UTC) | when Triage, Build and the fix Build run |
 | `status_lines` | `true` | one comment line per Step run |
 | `agent_timeout_minutes` | `60` | how long one agent call may run |
 | `routes` | left out, for the default route table (`src/routing/default-route-table.yml`) | which events start which Step. A `routes` key replaces the whole table |

@@ -67,6 +67,12 @@ describe("GithubWorkflowGenerator.generate notice", () => {
 });
 
 describe("GithubWorkflowGenerator.generate triggers", () => {
+  it("fires the default schedules, the fix Step's at :30 each hour", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    assert.deepEqual(workflow.on.schedule, [{ cron: "0 6 * * *" }, { cron: "0 * * * *" }, { cron: "30 * * * *" }]);
+  });
+
   it("fires one cron per schedule in the config", async () => {
     const workflow = await GeneratedWorkflowOf.config(`${PINNED_CONFIG}schedules: { triage: '0 6 * * *', build: '0 * * * *', nightly: '30 2 * * *' }\n`);
 
