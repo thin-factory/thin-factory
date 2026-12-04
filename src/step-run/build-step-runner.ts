@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AgentRunOutcome } from "../agent-run/agent-runner.ts";
 import { CapsGuard } from "../guards/caps-guard.ts";
-import type { LinearCapsSnapshotReader } from "../guards/linear-caps-snapshot-reader.ts";
+import type { CapsSnapshotReader } from "../guards/caps-snapshot-reader.ts";
 import { PickGuard, type PickRejection } from "../guards/pick-guard.ts";
 import type { TrackerIssueClaim } from "../tracker/tracker-issue-claim.ts";
 import type { PickCandidate, TrackerPickReader } from "../tracker/tracker-pick-reader.ts";
@@ -12,7 +12,7 @@ import type { StepRunContext, StepRunner } from "./step-runner.ts";
 
 export interface BuildStepRunnerCollaborators {
   readonly stepRunner: StepRunner;
-  readonly capsSnapshotReader: LinearCapsSnapshotReader;
+  readonly capsSnapshotReader: CapsSnapshotReader;
   readonly pickReader: TrackerPickReader;
   readonly issueClaim: TrackerIssueClaim;
 }
