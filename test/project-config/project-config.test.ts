@@ -12,4 +12,11 @@ describe("HarnessConfig.harnessFor", () => {
   it("returns the default Harness for a Step the config leaves out", () => {
     assert.deepEqual(harnessConfig.harnessFor("build"), { harness: "claude-code" });
   });
+
+  it("runs the fix Step on the build Step's Harness when the config names one, else on the default", () => {
+    const buildHarnessConfig = new HarnessConfig({ harness: "claude-code" }, { build: { harness: "codex", model: "gpt-5-codex" } });
+
+    assert.deepEqual(buildHarnessConfig.harnessFor("fix"), { harness: "codex", model: "gpt-5-codex" });
+    assert.deepEqual(harnessConfig.harnessFor("fix"), { harness: "claude-code" });
+  });
 });
