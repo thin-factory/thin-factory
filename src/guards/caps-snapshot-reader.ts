@@ -5,8 +5,6 @@ import { PickGuard } from "./pick-guard.ts";
 export class CapsSnapshotReader {
   private static readonly IN_REVIEW_STATUS = "In Review";
 
-  private static readonly RUNNING_BUILD_STATUSES: readonly string[] = [PickGuard.IN_PROGRESS_STATUS, PickGuard.FIXING_STATUS];
-
   private readonly statusCounter: TrackerStatusCounter;
 
   private readonly now: () => Date;
@@ -22,14 +20,10 @@ export class CapsSnapshotReader {
     const buildingCount = inProgressCount + fixingCount;
     const inReviewCount = await this.statusCounter.countIssuesIn(CapsSnapshotReader.IN_REVIEW_STATUS);
     const utcMidnight = CapsSnapshotReader.utcMidnightOf(this.now());
-    const buildsStartedToday = await CapsSnapshotReader.sumOverRunningBuildStatuses((status) => this.statusCounter.countMovesIntoSince(status, utcMidnight));
-    return { buildingCount, fixingCount, inReviewCount, buildsStartedToday };
-  }
-
-  private static async sumOverRunningBuildStatuses(countOf: (status: string) => Promise<number>): Promise<number> {
-    let sum = 0;
-    for (const status of CapsSnapshotReader.RUNNING_BUILD_STATUSES) sum += await countOf(status);
-    return sum;
+    const movesIntoInProgressToday = await this.statusCounter.countMovesIntoSince(PickGuard.IN_PROGRESS_STATUS, utcMidnight);
+    const fixBuildsStartedToday = await this.statusCounter.countMovesIntoSince(PickGuard.FIXING_STATUS, utcMidnight);
+    const buildsStartedToday = movesIntoInProgressToday + fixBuildsStartedToday;
+    return { buildingCount, fixingCount, inReviewCount, buildsStartedToday, fixBuildsStartedToday };
   }
 
   private static utcMidnightOf(moment: Date): Date {

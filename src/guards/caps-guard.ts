@@ -6,6 +6,7 @@ export interface CapsSnapshot {
   readonly fixingCount: number;
   readonly inReviewCount: number;
   readonly buildsStartedToday: number;
+  readonly fixBuildsStartedToday: number;
 }
 
 export type CapsVerdict = { readonly kind: "within" } | { readonly kind: "idle"; readonly reason: string };
