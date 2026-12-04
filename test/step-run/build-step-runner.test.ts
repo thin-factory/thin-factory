@@ -122,7 +122,7 @@ describe("BuildStepRunner.run for the build Step", () => {
     const outcome = await BuildRun.runnerOf(pickReader, issueClaim).run(await BuildRun.context(harnessStub), "build");
 
     assert.deepEqual(outcome, { kind: "built", identifier: "KUD-5", agentOutcome: { kind: "succeeded" } });
-    assert.match((await harnessStub.recordedPickInput()) ?? "", /^Build call: pick$/m);
+    assert.match((await harnessStub.recordedPickInput()) ?? "", /^Build call: pick\n- picks from: Todo$/m);
     assert.deepEqual(pickReader.readIdentifiers, [["KUD-3", "KUD-5"]]);
     assert.deepEqual(issueClaim.claims, [{ issueId: "id-KUD-5", statusName: "In Progress", afterBuildCall: false }]);
     assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: KUD-5$/m);
@@ -238,6 +238,7 @@ describe("BuildStepRunner.run for the fix Step", () => {
 
     assert.deepEqual(outcome, { kind: "built", identifier: "KUD-7", agentOutcome: { kind: "succeeded" } });
     assert.match((await harnessStub.recordedPickInput()) ?? "", /^You are the Thin Factory's fix Step agent\./);
+    assert.match((await harnessStub.recordedPickInput()) ?? "", /^Build call: pick\n- picks from: Needs Fix$/m);
     assert.deepEqual(issueClaim.claims, [{ issueId: "id-KUD-7", statusName: "Fixing", afterBuildCall: false }]);
     assert.match((await harnessStub.recordedBuildInput()) ?? "", /^You are the Thin Factory's fix Step agent\./);
   });
