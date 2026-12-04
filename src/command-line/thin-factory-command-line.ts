@@ -209,7 +209,7 @@ export class ThinFactoryCommandLine {
     }
     if (!ThinFactoryCommandLine.isBuildStep(step)) return { exitCode: ThinFactoryCommandLine.exitCodeOf(await stepRunner.run(step, context), command), startRequests: [] };
     const buildStepRunner = ThinFactoryCommandLine.buildStepRunnerOf(step, stepRunner, context, command);
-    return { exitCode: this.exitCodeOfBuild(step, await buildStepRunner.run(context, step), command), startRequests: [] };
+    return { exitCode: this.exitCodeOfBuild(step, await buildStepRunner.run(context, step, "built-here"), command), startRequests: [] };
   }
 
   private static async fixStartRequestsAfter(outcome: GateRunOutcome, fixStepTrigger: FixStepTrigger, context: StepRunContext): Promise<readonly StepStartRequest[]> {
@@ -232,8 +232,8 @@ export class ThinFactoryCommandLine {
   }
 
   private exitCodeOfBuild(step: BuildStepName, outcome: BuildRunOutcome, command: Command): number {
-    if (outcome.kind !== "idle") return ThinFactoryCommandLine.exitCodeOf(outcome.agentOutcome, command);
-    this.output.write(`${step}: idle, ${outcome.reason}\n`);
+    if (outcome.kind === "built" || outcome.kind === "pick-failed") return ThinFactoryCommandLine.exitCodeOf(outcome.agentOutcome, command);
+    if (outcome.kind === "idle") this.output.write(`${step}: idle, ${outcome.reason}\n`);
     return ThinFactoryCommandLine.SUCCESS_EXIT_CODE;
   }
 
