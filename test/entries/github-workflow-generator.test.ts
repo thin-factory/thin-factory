@@ -214,12 +214,13 @@ describe("GithubWorkflowGenerator.generate run job", () => {
     assert.deepEqual(run.strategy, { "fail-fast": false, matrix: { step: "${{ fromJSON(needs.route.outputs.steps) }}" } });
   });
 
-  it("lets one run per Step, and per PR for the Gate, go at a time, without cancelling the running one", async () => {
+  it("lets one run per Step, per Issue for a build dispatched with one, and per PR for the Gate, go at a time, without cancelling the running one", async () => {
     const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
 
+    const buildIssueSuffix = "matrix.step == 'build' && inputs.issue && format('-{0}', inputs.issue)";
     const pullRequestNumber = "(github.event.pull_request.number || github.event.issue.number || github.event.workflow_run.pull_requests[0].number)";
     assert.deepEqual(workflow.jobs.run.concurrency, {
-      group: `thin-factory-\${{ matrix.step }}\${{ matrix.step == 'gate' && ${pullRequestNumber} && format('-{0}', ${pullRequestNumber}) || '' }}`,
+      group: `thin-factory-\${{ matrix.step }}\${{ ${buildIssueSuffix} || matrix.step == 'gate' && ${pullRequestNumber} && format('-{0}', ${pullRequestNumber}) || '' }}`,
       "cancel-in-progress": false,
     });
   });
