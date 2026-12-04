@@ -177,6 +177,17 @@ class GithubActionsRun {
   }
 }
 
+class FixBuildAnswers {
+  static claimingNeedsFixIssue(identifier: string): Readonly<Record<string, object>> {
+    const needsFixIssue = { id: `id-${identifier}`, identifier, state: { name: "Needs Fix" }, labels: { nodes: [] }, inverseRelations: { nodes: [] }, children: { nodes: [] } };
+    return {
+      PickCandidates: { data: { issues: { nodes: [needsFixIssue] } } },
+      WorkflowStates: { data: { workflowStates: { nodes: [{ id: "state-fixing" }] } } },
+      MoveIssue: { data: { issueUpdate: { success: true } } },
+    };
+  }
+}
+
 class GateProviders {
   static environmentOf(githubAnswers: Readonly<Record<string, unknown>>, issueStatus = "In Review"): NodeJS.ProcessEnv {
     const githubPreload = GithubApiPreload.environmentOf(githubAnswers);
@@ -520,6 +531,49 @@ describe("bin/thin-factory run", () => {
 
     assert.notEqual(outcome.exitCode, 0);
     assert.match(outcome.stderr, /build needs LINEAR_API_KEY$/m);
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+  });
+
+  it("runs a fix Build, claiming the picked Needs Fix Issue and running the build call for it", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
+    const linearAnswers = { IssuesByStatus: NO_ISSUES, MovesIntoStatusSince: NO_ISSUES, ...FixBuildAnswers.claimingNeedsFixIssue("KUD-7") };
+
+    const outcome = await ThinFactoryExecutable.run(["run", "fix"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf(linearAnswers) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (fix) → fix\n");
+    assert.match((await harnessStub.recordedPickInput()) ?? "", /^Build call: pick\n- picks from: Needs Fix$/m);
+    assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: KUD-7$/m);
+  });
+
+  it("logs why the fix Build idles when the agent picks nothing", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: [] });
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
+
+    const outcome = await ThinFactoryExecutable.run(["run", "fix"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf({ IssuesByStatus: NO_ISSUES, MovesIntoStatusSince: NO_ISSUES }) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (fix) → fix\nfix: idle, nothing picked\n");
+  });
+
+  it("refuses to run the fix Build without LINEAR_API_KEY or tracker.team, naming both, without calling an agent", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: [] });
+    const projectDirectory = await ConfiguredProject.withoutConfig();
+
+    const outcome = await ThinFactoryExecutable.run(["run", "fix"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath() },
+    });
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /fix needs LINEAR_API_KEY, tracker\.team$/m);
     assert.equal(await harnessStub.recordedPickInput(), undefined);
   });
 
