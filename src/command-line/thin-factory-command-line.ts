@@ -9,11 +9,7 @@ import { LocalEntry, type LocalEventOptions } from "../entries/local-entry.ts";
 import { GithubGateRoundReader } from "../guards/github-gate-round-reader.ts";
 import { GithubGuardClient } from "../guards/github-guard-client.ts";
 import { GithubPullRequestHeadReader } from "../guards/github-pull-request-head-reader.ts";
-import { LinearCapsSnapshotReader } from "../guards/linear-caps-snapshot-reader.ts";
-import { LinearGuardClient } from "../guards/linear-guard-client.ts";
-import { LinearIssueClaim } from "../guards/linear-issue-claim.ts";
-import { LinearIssueStatusReader } from "../guards/linear-issue-status-reader.ts";
-import { LinearPickSnapshotReader } from "../guards/linear-pick-snapshot-reader.ts";
+import { CapsSnapshotReader } from "../guards/caps-snapshot-reader.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
 import { ProjectConfigLoader } from "../project-config/project-config-loader.ts";
 import { THIN_FACTORY_EVENT_KINDS, STEP_NAMES, type DispatchEvent, type ThinFactoryEvent, type ThinFactoryEventKind, type StepName } from "../routing/thin-factory-event.ts";
@@ -21,6 +17,7 @@ import { Router, type RoleDirectory, type RoutingDecision } from "../routing/rou
 import { BuildStepRunner, type BuildRunOutcome } from "../step-run/build-step-runner.ts";
 import { GateStepRunner, type GateRunOutcome } from "../step-run/gate-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../step-run/step-runner.ts";
+import { LinearTracker } from "../tracker/linear/linear-tracker.ts";
 
 export interface CommandLineOutput {
   write(text: string): void;
@@ -43,8 +40,6 @@ export class ThinFactoryCommandLine {
   private static readonly CONFIG_INVALID_EXIT_CODE = 1;
 
   private static readonly HARNESS_NOT_FOUND_EXIT_CODE = 1;
-
-  private static readonly LINEAR_API_KEY_VARIABLE = "LINEAR_API_KEY";
 
   private static readonly GITHUB_TOKEN_VARIABLE = "GH_TOKEN";
 
@@ -209,24 +204,14 @@ export class ThinFactoryCommandLine {
   }
 
   private static buildStepRunnerOf(stepRunner: StepRunner, context: StepRunContext, command: Command): BuildStepRunner {
-    const apiKeyValue = context.environment[ThinFactoryCommandLine.LINEAR_API_KEY_VARIABLE];
-    const apiKey = apiKeyValue === "" ? undefined : apiKeyValue;
-    const team = context.config.tracker?.team;
-    const isBuildConfigured = apiKey !== undefined && team !== undefined;
-    if (!isBuildConfigured) {
-      const settings = [
-        { name: ThinFactoryCommandLine.LINEAR_API_KEY_VARIABLE, isSet: apiKey !== undefined },
-        { name: "tracker.team", isSet: team !== undefined },
-      ];
-      const missingSettings = settings.filter((setting) => !setting.isSet).map((setting) => setting.name);
-      command.error(`error: build needs ${missingSettings.join(", ")}`, { code: "thinFactory.buildUnconfigured" });
-    }
-    const client = new LinearGuardClient({ apiKey, fetchImplementation: fetch, thinFactoryDirectory: context.thinFactoryDirectory });
+    const trackerResult = LinearTracker.of(context.config, context.environment, context.thinFactoryDirectory);
+    if (!trackerResult.configured) command.error(`error: build needs ${trackerResult.missingSettings.join(", ")}`, { code: "thinFactory.buildUnconfigured" });
+    const { tracker } = trackerResult;
     return new BuildStepRunner({
       stepRunner,
-      capsSnapshotReader: new LinearCapsSnapshotReader({ client, team, now: () => new Date() }),
-      pickSnapshotReader: new LinearPickSnapshotReader(client, team),
-      issueClaim: new LinearIssueClaim(client, team),
+      capsSnapshotReader: new CapsSnapshotReader(tracker.statusCounter, () => new Date()),
+      pickReader: tracker.pickReader,
+      issueClaim: tracker.issueClaim,
     });
   }
 
@@ -234,27 +219,24 @@ export class ThinFactoryCommandLine {
     const tokenValue = context.environment[ThinFactoryCommandLine.GITHUB_TOKEN_VARIABLE];
     const token = tokenValue === "" ? undefined : tokenValue;
     const repository = context.config.codeHost?.repository;
-    const apiKeyValue = context.environment[ThinFactoryCommandLine.LINEAR_API_KEY_VARIABLE];
-    const apiKey = apiKeyValue === "" ? undefined : apiKeyValue;
-    const team = context.config.tracker?.team;
-    const isGateConfigured = token !== undefined && repository !== undefined && apiKey !== undefined && team !== undefined;
+    const trackerResult = LinearTracker.of(context.config, context.environment, context.thinFactoryDirectory);
+    const isGateConfigured = token !== undefined && repository !== undefined && trackerResult.configured;
     if (!isGateConfigured) {
-      const settings = [
+      const codeHostSettings = [
         { name: ThinFactoryCommandLine.GITHUB_TOKEN_VARIABLE, isSet: token !== undefined },
         { name: "code_host.repository", isSet: repository !== undefined },
-        { name: ThinFactoryCommandLine.LINEAR_API_KEY_VARIABLE, isSet: apiKey !== undefined },
-        { name: "tracker.team", isSet: team !== undefined },
       ];
-      const missingSettings = settings.filter((setting) => !setting.isSet).map((setting) => setting.name);
+      const missingCodeHostSettings = codeHostSettings.filter((setting) => !setting.isSet).map((setting) => setting.name);
+      const missingTrackerSettings = trackerResult.configured ? [] : trackerResult.missingSettings;
+      const missingSettings = [...missingCodeHostSettings, ...missingTrackerSettings];
       command.error(`error: gate needs ${missingSettings.join(", ")}`, { code: "thinFactory.gateUnconfigured" });
     }
     const githubClient = new GithubGuardClient({ repository, token, fetchImplementation: fetch });
-    const linearClient = new LinearGuardClient({ apiKey, fetchImplementation: fetch, thinFactoryDirectory: context.thinFactoryDirectory });
     return new GateStepRunner({
       stepRunner,
       gateRoundReader: new GithubGateRoundReader(githubClient),
       pullRequestHeadReader: new GithubPullRequestHeadReader(githubClient),
-      issueStatusReader: new LinearIssueStatusReader(linearClient),
+      issueStatusReader: trackerResult.tracker.issueStatusReader,
     });
   }
 

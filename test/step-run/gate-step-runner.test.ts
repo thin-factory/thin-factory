@@ -6,11 +6,10 @@ import { ProcessRunner } from "../../src/agent-run/process-runner.ts";
 import { GithubGateRoundReader } from "../../src/guards/github-gate-round-reader.ts";
 import { GithubGuardClient } from "../../src/guards/github-guard-client.ts";
 import { GithubPullRequestHeadReader, type GateHeadFacts } from "../../src/guards/github-pull-request-head-reader.ts";
-import { LinearGuardClient } from "../../src/guards/linear-guard-client.ts";
-import { LinearIssueStatusReader } from "../../src/guards/linear-issue-status-reader.ts";
 import type { ThinFactoryEvent } from "../../src/routing/thin-factory-event.ts";
 import { GateStepRunner } from "../../src/step-run/gate-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../../src/step-run/step-runner.ts";
+import type { TrackerIssueStatusReader } from "../../src/tracker/tracker-issue-status-reader.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
 import { HarnessStub } from "../support/harness-stub.ts";
 
@@ -63,17 +62,16 @@ class StubPullRequestHeadReader extends GithubPullRequestHeadReader {
   }
 }
 
-class StubIssueStatusReader extends LinearIssueStatusReader {
+class StubIssueStatusReader implements TrackerIssueStatusReader {
   readonly readIdentifiers: string[] = [];
 
   private readonly status: string;
 
   constructor(status = "In Review") {
-    super(new LinearGuardClient({ apiKey: "unused", fetchImplementation: () => Promise.reject(new Error("the test reads Linear through stubs")), thinFactoryDirectory: THIN_FACTORY_DIRECTORY }));
     this.status = status;
   }
 
-  override statusOf(identifier: string): Promise<string> {
+  statusOf(identifier: string): Promise<string> {
     this.readIdentifiers.push(identifier);
     return Promise.resolve(this.status);
   }
@@ -82,7 +80,7 @@ class StubIssueStatusReader extends LinearIssueStatusReader {
 interface GateRunCollaborators {
   readonly gateRoundReader?: GithubGateRoundReader;
   readonly pullRequestHeadReader?: GithubPullRequestHeadReader;
-  readonly issueStatusReader?: LinearIssueStatusReader;
+  readonly issueStatusReader?: TrackerIssueStatusReader;
 }
 
 const CHECKS_COMPLETED: ThinFactoryEvent = { kind: "checks.completed", pullRequest: { number: 57, branch: "thin-factory/KUD-42" }, conclusion: "success" };

@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { LinearGuardClient } from "./linear-guard-client.ts";
-import type { BlockerSnapshot, PickCandidate } from "./pick-guard.ts";
+import type { BlockerSnapshot, PickCandidate, TrackerPickReader } from "../tracker-pick-reader.ts";
 
-export class LinearPickSnapshotReader {
+export class LinearPickSnapshotReader implements TrackerPickReader {
   private static readonly QUERY_FILE = "pick-candidate.graphql";
 
   private static readonly BLOCKS_RELATION = "blocks";

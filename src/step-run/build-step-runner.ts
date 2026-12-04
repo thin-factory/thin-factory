@@ -3,18 +3,18 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AgentRunOutcome } from "../agent-run/agent-runner.ts";
 import { CapsGuard } from "../guards/caps-guard.ts";
-import type { LinearCapsSnapshotReader } from "../guards/linear-caps-snapshot-reader.ts";
-import type { LinearIssueClaim } from "../guards/linear-issue-claim.ts";
-import type { LinearPickSnapshotReader } from "../guards/linear-pick-snapshot-reader.ts";
-import { PickGuard, type PickCandidate, type PickRejection } from "../guards/pick-guard.ts";
+import type { CapsSnapshotReader } from "../guards/caps-snapshot-reader.ts";
+import { PickGuard, type PickRejection } from "../guards/pick-guard.ts";
+import type { TrackerIssueClaim } from "../tracker/tracker-issue-claim.ts";
+import type { PickCandidate, TrackerPickReader } from "../tracker/tracker-pick-reader.ts";
 import { PickFile } from "./pick-file.ts";
 import type { StepRunContext, StepRunner } from "./step-runner.ts";
 
 export interface BuildStepRunnerCollaborators {
   readonly stepRunner: StepRunner;
-  readonly capsSnapshotReader: LinearCapsSnapshotReader;
-  readonly pickSnapshotReader: LinearPickSnapshotReader;
-  readonly issueClaim: LinearIssueClaim;
+  readonly capsSnapshotReader: CapsSnapshotReader;
+  readonly pickReader: TrackerPickReader;
+  readonly issueClaim: TrackerIssueClaim;
 }
 
 export type BuildRunOutcome =
@@ -54,7 +54,7 @@ export class BuildStepRunner {
     const capsAfterPick = CapsGuard.afterPick(await this.collaborators.capsSnapshotReader.read(), context.config.caps);
     if (capsAfterPick.kind === "idle") return capsAfterPick;
     const pickedIdentifiers = await PickFile.read(pickFilePath);
-    const candidates = await this.collaborators.pickSnapshotReader.read(pickedIdentifiers);
+    const candidates = await this.collaborators.pickReader.read(pickedIdentifiers);
     const pickResult = PickGuard.firstEligible(candidates);
     if (pickResult.kind === "idle") {
       const rejections = BuildStepRunner.rejectionsInPickOrder(pickedIdentifiers, candidates, pickResult.rejections);

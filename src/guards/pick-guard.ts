@@ -1,16 +1,4 @@
-export interface BlockerSnapshot {
-  readonly identifier: string;
-  readonly finished: boolean;
-}
-
-export interface PickCandidate {
-  readonly identifier: string;
-  readonly issueId: string;
-  readonly statusName: string;
-  readonly labelNames: readonly string[];
-  readonly blockers: readonly BlockerSnapshot[];
-  readonly subIssueCount: number;
-}
+import type { PickCandidate } from "../tracker/tracker-pick-reader.ts";
 
 export interface PickRejection {
   readonly identifier: string;

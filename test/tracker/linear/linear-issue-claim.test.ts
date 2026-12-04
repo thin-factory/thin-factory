@@ -2,17 +2,17 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
-import { LinearGuardClient } from "../../src/guards/linear-guard-client.ts";
-import { LinearIssueClaim } from "../../src/guards/linear-issue-claim.ts";
-import { LinearApiStub } from "../support/linear-api-stub.ts";
+import { LinearGuardClient } from "../../../src/tracker/linear/linear-guard-client.ts";
+import { LinearIssueClaim } from "../../../src/tracker/linear/linear-issue-claim.ts";
+import { LinearApiStub } from "../../support/linear-api-stub.ts";
 
-const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
+const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../../..", import.meta.url));
 
 const FIXING_STATE = { data: { workflowStates: { nodes: [{ id: "state-fixing" }] } } };
 
 class GuardQuery {
   static read(fileName: string): Promise<string> {
-    return readFile(new URL(`../../providers/linear/guard-queries/${fileName}`, import.meta.url), "utf8");
+    return readFile(new URL(`../../../providers/linear/guard-queries/${fileName}`, import.meta.url), "utf8");
   }
 }
 

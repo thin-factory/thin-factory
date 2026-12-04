@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { z } from "zod";
-import { LinearGuardClient } from "../../src/guards/linear-guard-client.ts";
-import { LinearApiStub } from "../support/linear-api-stub.ts";
+import { LinearGuardClient } from "../../../src/tracker/linear/linear-guard-client.ts";
+import { LinearApiStub } from "../../support/linear-api-stub.ts";
 
 const VIEWER_QUERY = "query Viewer { viewer { id } }\n";
 
