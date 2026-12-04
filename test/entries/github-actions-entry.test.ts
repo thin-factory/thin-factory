@@ -107,6 +107,16 @@ describe("GithubActionsEntry.toThinFactoryEvent for workflow_dispatch", () => {
     assert.deepEqual(event, { kind: "dispatch", step: "triage" });
   });
 
+  it("dispatches a build with the build_strategy of the run that started it", async () => {
+    const entry = await DefaultEntry.create();
+
+    const startedEvent = await entry.toThinFactoryEvent({ name: "workflow_dispatch", payload: { inputs: { step: "build", issue: "", build_strategy: "continuous" } } });
+    const ownerEvent = await entry.toThinFactoryEvent({ name: "workflow_dispatch", payload: { inputs: { step: "build", issue: "", build_strategy: "" } } });
+
+    assert.deepEqual(startedEvent, { kind: "dispatch", step: "build", buildStrategy: "continuous" });
+    assert.deepEqual(ownerEvent, { kind: "dispatch", step: "build" });
+  });
+
   it("converts no event for a Step that doesn't exist", async () => {
     const entry = await DefaultEntry.create();
 

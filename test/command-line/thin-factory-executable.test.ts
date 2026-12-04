@@ -657,6 +657,31 @@ describe("bin/thin-factory entry github", () => {
     }
   });
 
+  it("idles a build run the continuous build_strategy started, without any agent call, once the config says scheduled", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-1"] });
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_TRACKER}build_strategy: scheduled\n`);
+    const dispatchEventPath = path.join(projectDirectory, "workflow-dispatch.json");
+    await writeFile(dispatchEventPath, JSON.stringify({ inputs: { step: "build", issue: "", build_strategy: "continuous" } }));
+    const outputFile = await GithubActionsRun.outputFile();
+
+    const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "build"], {
+      workingDirectory: projectDirectory,
+      environment: {
+        PATH: harnessStub.searchPath(),
+        ...GithubActionsRun.REPOSITORY_AND_TOKEN,
+        ...ProviderPreloads.environmentOf({}, BuildAnswers.claimingTodoIssues("KUD-1")),
+        GITHUB_EVENT_NAME: "workflow_dispatch",
+        GITHUB_EVENT_PATH: dispatchEventPath,
+        GITHUB_OUTPUT: outputFile,
+      },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (build) → build\nbuild: idle, build_strategy is scheduled\n");
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.equal(await readFile(outputFile, "utf8"), "");
+  });
+
   it("names a failed PR lookup in one line, without a stack trace, and writes no Step list", async () => {
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_OWNER);
     const issueCommentEventPath = fileURLToPath(new URL("../fixtures/github-events/issue-comment.json", import.meta.url));
