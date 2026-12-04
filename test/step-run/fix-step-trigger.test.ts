@@ -86,6 +86,15 @@ describe("FixStepTrigger.trigger", () => {
     assert.deepEqual(stepStarter.requests, []);
   });
 
+  it("decides automatic fixes are off and starts nothing when max_fix_builds_per_day is 0", async () => {
+    const stepStarter = new RecordingStepStarter();
+
+    const decision = await FixTrigger.of({ stepStarter }).trigger(await FixTrigger.context(GATE_SWEEP, "caps: { max_fix_builds_per_day: 0 }\n"));
+
+    assert.deepEqual(decision, { kind: "off" });
+    assert.deepEqual(stepStarter.requests, []);
+  });
+
   it("starts the fix Step once, naming the event PR's Issue when it is in Needs Fix", async () => {
     const stepStarter = new RecordingStepStarter();
     const issueStatusReader = new StubIssueStatusReader({ "KUD-42": "Needs Fix" });
