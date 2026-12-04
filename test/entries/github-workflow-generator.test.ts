@@ -300,20 +300,27 @@ describe("GithubWorkflowGenerator.generate follow-up Step start", () => {
     assert.deepEqual(workflow.permissions, { contents: "read", "pull-requests": "read" });
   });
 
-  it("dispatches the Step the run wrote to its outputs on the default branch, even after a failed agent", async () => {
+  it("dispatches every Step the run wrote to its outputs, in order, on the default branch, even after a failed agent", async () => {
     const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
 
     const [runStep] = WorkflowSteps.mentioning(workflow.jobs.run, "entry github --run");
     const [startStep] = WorkflowSteps.mentioning(workflow.jobs.run, "gh workflow run");
     assert.equal(runStep?.id, "run");
-    assert.equal(startStep?.name, "Start the follow-up Step");
-    assert.equal(startStep.if, "${{ !cancelled() && steps.run.outputs.start_step != '' }}");
-    assert.equal(startStep.run, 'gh workflow run thin-factory.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f step="$START_STEP" ${START_ISSUE:+-f "issue=$START_ISSUE"}');
+    assert.equal(startStep?.name, "Start the follow-up Steps");
+    assert.equal(startStep.if, "${{ !cancelled() && steps.run.outputs.start_requests != '' }}");
+    assert.equal(
+      startStep.run,
+      [
+        "jq -r '.[] | [.step, .issue // \"\"] | @tsv' <<< \"$START_REQUESTS\" | while IFS=$'\\t' read -r step issue; do",
+        '  gh workflow run thin-factory.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f step="$step" ${issue:+-f "issue=$issue"}',
+        "done",
+        "",
+      ].join("\n"),
+    );
     assert.deepEqual(startStep.env, {
       GH_TOKEN: "${{ github.token }}",
       DEFAULT_BRANCH: "${{ github.event.repository.default_branch || github.ref_name }}",
-      START_STEP: "${{ steps.run.outputs.start_step }}",
-      START_ISSUE: "${{ steps.run.outputs.start_issue }}",
+      START_REQUESTS: "${{ steps.run.outputs.start_requests }}",
     });
   });
 
