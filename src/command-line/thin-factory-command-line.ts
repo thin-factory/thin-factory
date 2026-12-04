@@ -227,7 +227,12 @@ export class ThinFactoryCommandLine {
       const buildStartRequests = await ThinFactoryCommandLine.dueBuildStartRequestsAfter(outcome, buildStepTrigger, context);
       return { exitCode: ThinFactoryCommandLine.exitCodeOf(outcome, command), startRequests: [...fixStartRequests, ...buildStartRequests] };
     }
-    if (!ThinFactoryCommandLine.isBuildStep(step)) return { exitCode: ThinFactoryCommandLine.exitCodeOf(await stepRunner.run(step, context), command), startRequests: [] };
+    if (step === "triage") {
+      const buildStepTrigger = ThinFactoryCommandLine.buildStepTriggerOf(step, context, command);
+      const outcome = await stepRunner.run(step, context);
+      const startRequests = await ThinFactoryCommandLine.dueBuildStartRequestsAfter(outcome, buildStepTrigger, context);
+      return { exitCode: ThinFactoryCommandLine.exitCodeOf(outcome, command), startRequests };
+    }
     const buildStepRunner = ThinFactoryCommandLine.buildStepRunnerOf(step, stepRunner, context, command);
     const outcome = await buildStepRunner.run(context, step, stepRun.claimedBuilds);
     return { exitCode: this.exitCodeOfBuild(step, outcome, command), startRequests: ThinFactoryCommandLine.buildStartRequestsOf(step, outcome) };
@@ -257,10 +262,6 @@ export class ThinFactoryCommandLine {
 
   private static didAgentRun(outcome: GateRunOutcome): boolean {
     return outcome.kind === "succeeded" || outcome.kind === "failed" || outcome.kind === "timed-out";
-  }
-
-  private static isBuildStep(step: StepName): step is BuildStepName {
-    return step === "build" || step === "fix";
   }
 
   private exitCodeOfGate(outcome: GateRunOutcome, command: Command): number {
