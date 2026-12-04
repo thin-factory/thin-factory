@@ -10,7 +10,7 @@ describe("ProjectConfigLoader.load", () => {
 
     const config = await ConfiguredProject.validConfigOf(projectDirectory);
 
-    assert.deepEqual(config.caps, { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3, maxFixing: 1 });
+    assert.deepEqual(config.caps, { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3, maxFixing: 1, maxFixBuildsPerDay: 10 });
     assert.deepEqual(config.schedules, { triage: "0 6 * * *", build: "0 * * * *" });
     assert.deepEqual(config.harness.default, { harness: "claude-code" });
     assert.deepEqual(config.harness.perStep, {});
@@ -32,7 +32,7 @@ describe("ProjectConfigLoader.load", () => {
 
     const config = await ConfiguredProject.validConfigOf(projectDirectory);
 
-    assert.deepEqual(config.caps, { maxBuilding: 2, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3, maxFixing: 1 });
+    assert.deepEqual(config.caps, { maxBuilding: 2, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3, maxFixing: 1, maxFixBuildsPerDay: 10 });
     assert.equal(config.statusLines, false);
     assert.deepEqual(config.owners, ["mohasarc"]);
     assert.deepEqual(config.harness.perStep, { triage: { harness: "claude-code", model: "claude-haiku" } });
@@ -62,7 +62,7 @@ describe("ProjectConfigLoader.load", () => {
   it("takes caps.max_fixing from the config, keeping the other caps' defaults", async () => {
     const config = await ConfiguredProject.validConfigOf(await ConfiguredProject.withConfig("caps: { max_fixing: 2 }\n"));
 
-    assert.deepEqual(config.caps, { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3, maxFixing: 2 });
+    assert.deepEqual(config.caps, { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3, maxFixing: 2, maxFixBuildsPerDay: 10 });
   });
 
   it("reports a negative caps.max_fixing by its path", async () => {
@@ -70,6 +70,19 @@ describe("ProjectConfigLoader.load", () => {
 
     assert.ok(!result.valid, "the config is invalid");
     assert.match(result.problems.join("\n"), /^caps\.max_fixing: /m);
+  });
+
+  it("takes a caps.max_fix_builds_per_day of 0, keeping the other caps' defaults", async () => {
+    const config = await ConfiguredProject.validConfigOf(await ConfiguredProject.withConfig("caps: { max_fix_builds_per_day: 0 }\n"));
+
+    assert.deepEqual(config.caps, { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3, maxFixing: 1, maxFixBuildsPerDay: 0 });
+  });
+
+  it("reports a negative caps.max_fix_builds_per_day by its path", async () => {
+    const result = await ProjectConfigLoader.load(await ConfiguredProject.withConfig("caps: { max_fix_builds_per_day: -1 }\n"));
+
+    assert.ok(!result.valid, "the config is invalid");
+    assert.match(result.problems.join("\n"), /^caps\.max_fix_builds_per_day: /m);
   });
 
   it("reports a key of the wrong type by its path", async () => {
@@ -109,13 +122,13 @@ describe("ProjectConfigLoader.load", () => {
   it("returns the core defaults for an empty config file", async () => {
     const config = await ConfiguredProject.validConfigOf(await ConfiguredProject.withConfig(""));
 
-    assert.deepEqual(config.caps, { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3, maxFixing: 1 });
+    assert.deepEqual(config.caps, { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3, maxFixing: 1, maxFixBuildsPerDay: 10 });
   });
 
   it("returns the core defaults for a config file holding only comments", async () => {
     const config = await ConfiguredProject.validConfigOf(await ConfiguredProject.withConfig("# caps: { max_building: 2 }\n"));
 
-    assert.deepEqual(config.caps, { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3, maxFixing: 1 });
+    assert.deepEqual(config.caps, { maxBuilding: 1, maxInReview: 3, maxBuildsPerDay: 3, maxGateRounds: 3, maxFixing: 1, maxFixBuildsPerDay: 10 });
   });
 
   it("routes by the default route table when the config has no routes", async () => {
