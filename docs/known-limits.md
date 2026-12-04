@@ -34,9 +34,9 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 ### Build
 
 - Builds run one at a time: the caps and the Orphaned Build rules assume it. GitHub Actions runs one Build at a time; a local `thin-factory run build` alongside a scheduled one breaks that.
-- Builds per day are the Issues' moves to In Progress since 00:00 UTC in Linear history. Any move counts, the Owner's too, and only the first 50 history entries of an Issue are read.
-- The caps count Issues by the state names `In Progress` and `In Review`. A state named otherwise counts 0, and its cap passes.
-- A claim that fails after the pick guard passed leaves the Issue in Todo. A Build that crashes leaves it In Progress, and the next pick call returns it as an Orphaned Build.
+- Builds per day are the Issues' moves to In Progress or Fixing since 00:00 UTC in Linear history. Any move counts, the Owner's too, and only the first 50 history entries of an Issue are read.
+- The caps count Issues by the state names `In Progress`, `Fixing` and `In Review`. A state named otherwise counts 0, and its cap passes.
+- A claim that fails after the pick guard passed leaves the Issue in Todo or Needs Fix. A Build that crashes leaves it In Progress or Fixing, and the next pick call returns it as an Orphaned Build.
 - An open PR whose head has no Thin Factory run (a `[skip ci]` commit, say) has no push time, so its Issue stays In Review until the default branch moves or the Owner moves it.
 - The push-time rule needs the clocks of Linear and GitHub to differ by less than the gap between a Build's In Review move and its push.
 - The Builder token can't push a change to `.github/workflows/`. An Issue that needs one stays with the Owner.
@@ -49,7 +49,7 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 - When every round has failed, the Gate agent still runs, because giving up needs it.
 - In a Project without CI, `pr.opened` can start the Gate before the Build has attached its images. That costs a round.
 - A Build that dies after moving its Issue to In Review and before pushing leaves the Issue In Review with no new head. Nothing Gates it until the next push or a dispatch, and it holds an In Review slot.
-- An Owner note that arrives in the seconds between a Build's last read In Progress and its In Review move is addressed with the Issue In Review, so a `checks.completed` for the old head can Gate it.
+- An Owner note that arrives in the seconds between a Build's last read In Progress or Fixing and its In Review move is addressed with the Issue In Review, so a `checks.completed` for the old head can Gate it.
 - Install's push to the default branch is a `main.moved`, so it starts one Gate run. That run finds no Thin Factory PR and changes nothing.
 - An Owner's dispatch for a PR whose head the Gate already judged judges it again. A new failure adds a round.
 - `main.moved`, and a dispatch without a PR, only re-check mergeability. A PR that missed its Gate is gated by `thin-factory run gate --pr <number>` or by its next CI completion.

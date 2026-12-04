@@ -47,9 +47,9 @@ When you are unsure between asking for changes and a question, reply asking. A w
 
 The table assumes the Issue is In Review. Otherwise:
 
-- **In Progress**: a fix Build is running on the PR. Don't move the Issue, so the Build isn't disturbed:
-  - Asks for changes: post the Owner note Report only. The Build reads new Owner notes while the Issue is still In Progress, and once more just after it moves the Issue to In Review, and addresses them before it pushes (`kits/build/build.md`). Then read the Issue's status again. When it has moved to In Review meanwhile, the Build may have read the comments before your note arrived. When the PR's Decision Brief doesn't address the note's points, move the Issue to Todo, so the next fix Build picks the note up. When the Build was still addressing it, that next fix Build finds little left to do; a missed note would cost more.
-  - Closes, or the PR merged: act as the table says, now. A closed or merged PR is final, and the Build stops without pushing when it sees the Issue left In Progress or the PR closed.
+- **Fixing or In Progress**: a Build is running. With the PR open it is a fix Build, claimed into Fixing from Needs Fix, or into In Progress from Todo. Don't move the Issue, so the Build isn't disturbed:
+  - Asks for changes: post the Owner note Report only. The Build reads new Owner notes while the Issue is still in the status it was claimed into, and once more just after it moves the Issue to In Review, and addresses them before it pushes (`kits/build/build.md`). Then read the Issue's status again. When it has moved to In Review meanwhile, the Build may have read the comments before your note arrived. When the PR's Decision Brief doesn't address the note's points, move the Issue to Todo, so the next fix Build picks the note up. When the Build was still addressing it, that next fix Build finds little left to do; a missed note would cost more.
+  - Closes, or the PR merged: act as the table says, now. A closed or merged PR is final, and the Build stops without pushing when it sees the Issue left Fixing or In Progress, or the PR closed.
   - Approves, asks a question or is ambiguous: as the table says.
 - **Todo**: the Gate failed the PR, or the Owner already asked for changes. A request for changes adds an Owner note Report and leaves the Issue in Todo. A close moves it as the table says.
 - **Backlog**: the Thin Factory gave up on it (`needs-owner`). Act as the table says. A request for changes or a redo moves it to Todo, and the Owner's word is the Owner releasing it: remove `needs-owner`.

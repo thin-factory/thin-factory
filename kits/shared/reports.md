@@ -24,7 +24,7 @@ it to counting on the client.
 - **Gave up after N Gate rounds**: the Issue leaves the loop for the Owner.
 - **Owner note**: the Owner's reimplement or revise request, for the next Build.
 - **Triage suggestion**: a change Triage would make to a field the Owner set (`kits/shared/owner-fields.md`), or what an Issue still needs before it can be Ready.
-- **Orphaned Build**: an Issue a Build run left behind when it ended without finishing: In Progress, or In Review without the PR or push the Gate needs (`kits/build/pick.md`).
+- **Orphaned Build**: an Issue a Build run left behind when it ended without finishing: In Progress or Fixing, or In Review without the PR or push the Gate needs (`kits/build/pick.md`).
 
 ## Rules
 

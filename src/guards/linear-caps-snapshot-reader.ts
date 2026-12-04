@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { CapsSnapshot } from "./caps-guard.ts";
 import type { LinearGuardClient } from "./linear-guard-client.ts";
-import { LinearIssueClaim } from "./linear-issue-claim.ts";
+import { PickGuard } from "./pick-guard.ts";
 
 export interface LinearCapsSnapshotReaderOptions {
   readonly client: LinearGuardClient;
@@ -20,6 +20,8 @@ export class LinearCapsSnapshotReader {
 
   private static readonly IN_REVIEW_STATUS = "In Review";
 
+  private static readonly RUNNING_BUILD_STATUSES: readonly string[] = [PickGuard.IN_PROGRESS_STATUS, PickGuard.FIXING_STATUS];
+
   private static readonly ISSUES_BY_STATUS_QUERY_FILE = "issues-by-status.graphql";
 
   private static readonly BUILDS_STARTED_TODAY_QUERY_FILE = "builds-started-today.graphql";
@@ -35,7 +37,9 @@ export class LinearCapsSnapshotReader {
   }
 
   async read(): Promise<CapsSnapshot> {
-    const buildingCount = await this.countIssuesIn(LinearIssueClaim.IN_PROGRESS_STATUS);
+    const inProgressCount = await this.countIssuesIn(PickGuard.IN_PROGRESS_STATUS);
+    const fixingCount = await this.countIssuesIn(PickGuard.FIXING_STATUS);
+    const buildingCount = inProgressCount + fixingCount;
     const inReviewCount = await this.countIssuesIn(LinearCapsSnapshotReader.IN_REVIEW_STATUS);
     const buildsStartedToday = await this.countBuildsStartedToday();
     return { buildingCount, inReviewCount, buildsStartedToday };
@@ -73,8 +77,8 @@ export class LinearCapsSnapshotReader {
   }
 
   private static isBuildStartedSince(entry: z.infer<typeof LinearCapsSnapshotReader.HISTORY_ENTRY_SCHEMA>, since: Date): boolean {
-    const isMoveToInProgress = entry.toState?.name === LinearIssueClaim.IN_PROGRESS_STATUS;
-    return isMoveToInProgress && new Date(entry.createdAt) >= since;
+    const isClaimMove = LinearCapsSnapshotReader.RUNNING_BUILD_STATUSES.some((status) => entry.toState?.name === status);
+    return isClaimMove && new Date(entry.createdAt) >= since;
   }
 
   private static utcMidnightOf(moment: Date): Date {

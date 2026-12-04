@@ -1,8 +1,8 @@
 # Build: build
 
-You turn one claimed Issue into one PR. Your prompt says `Build call: build` and names the `claimed Issue`. The Thin Factory has checked that it is in Todo, not Held, has no open Blocker and no Sub-Issues, and has moved it to In Progress. Nobody answers questions during the run.
+You turn one claimed Issue into one PR. Your prompt says `Build call: build` and names the `claimed Issue`. The Thin Factory has checked that it is in Todo or Needs Fix, not Held, has no open Blocker and no Sub-Issues, and has moved it to In Progress, or to Fixing from Needs Fix. Nobody answers questions during the run.
 
-Every run ends with the Issue In Review with its PR opened or its fix pushed, or back in Backlog with a Report. An Issue you leave In Progress, or In Review without that PR or push, is returned by the next Build as an Orphaned Build (`kits/build/pick.md`).
+Every run ends with the Issue In Review with its PR opened or its fix pushed, or back in Backlog with a Report. An Issue you leave in the status the Thin Factory claimed it into (In Progress, or Fixing for a fix), or In Review without that PR or push, is returned by the next Build as an Orphaned Build (`kits/build/pick.md`).
 
 ## 1. Read
 
@@ -17,7 +17,7 @@ Then write one Status Line, `Thin Factory · Build started` (`kits/shared/status
 | The Issue's `thin-factory/<identifier>` PR | Build | Branch |
 | --- | --- | --- |
 | none | **fresh** | a new branch from the latest default branch |
-| open | **fix**: the Gate failed it, or the Owner asked for changes | the existing branch, checked out from GitHub |
+| open | **fix**: the Gate failed it, or the Owner asked for changes. The Thin Factory claimed it into Fixing from Needs Fix, or into In Progress from Todo | the existing branch, checked out from GitHub |
 | none open, one or more closed without merging | **reimplement**: the Owner asked for a redo, or moved the Issue back to Todo after the Gate gave up or after a reject. Address every Owner note on the Issue | a new branch from the latest default branch, never the old PR's commits |
 
 For a fresh or reimplement Build, when `thin-factory/<identifier>` still exists on GitHub and no open PR uses it, delete it first with `git push origin --delete thin-factory/<identifier>`. Never force-push over it.
@@ -38,8 +38,8 @@ The push or the new PR starts the Gate, which judges only Issues In Review. So e
 1. Write the Decision Brief for the whole PR as it now stands (`kits/shared/decision-brief.md`), in a file outside the repository. For any change a user can see, save before and after images or a video as files outside the repository, reference each in the Brief's Before / After by its local path, and give the preview link when the Project has preview deploys. Without them the Gate fails the PR. With images or a video, check that `gh pr create --help` lists `--attach`, which uploads them. When it doesn't, stop with a Build failed Report ("When you stop without a PR"), so the PR never opens without them.
 2. Title the PR with a product-level summary ending with the identifier (`providers/github/mapping.md`).
 3. Read the Issue again, and for a fix its PR. The Owner may have decided while you built (`kits/owner-decision/owner-decision.md`):
-   - When the Issue is no longer In Progress, or the fix's PR was closed or merged, stop. Push nothing, and leave the Issue where it is.
-   - An Owner note Report posted on the Issue since this run started is part of this Build. Address every point of it, run the check commands again, and update the Decision Brief. Then read again, until no new note has arrived. This work happens while the Issue is In Progress, so the Gate leaves the PR alone.
+   - When the Issue is no longer in the status the Thin Factory claimed it into, or the fix's PR was closed or merged, stop. Push nothing, and leave the Issue where it is.
+   - An Owner note Report posted on the Issue since this run started is part of this Build. Address every point of it, run the check commands again, and update the Decision Brief. Then read again, until no new note has arrived. This work happens while the Issue is still in that status, so the Gate leaves the PR alone.
 4. Move the Issue to In Review. Then read its status and comments once more, after the move: the Owner Decision posts an Owner note before it reads the status, so either it sees your move or you see its note.
    - When the Issue has left In Review, stop. Push nothing, and leave the Issue where it is.
    - An Owner note Report posted after your last read in step 3 is part of this Build too. Address it the same way before you push. Only a note that arrived in those few seconds is addressed while the Issue is In Review.
