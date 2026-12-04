@@ -290,6 +290,28 @@ describe("bin/thin-factory entry github", () => {
     assert.match(await harnessStub.recordedInput(), /^Thin Factory Event:\n- kind: schedule\n- schedule: triage$/m);
   });
 
+  it("writes the build due to GITHUB_OUTPUT after a Triage run under the continuous build_strategy", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_TRACKER}${CONFIG_WITH_CONTINUOUS_BUILDS}`);
+    const outputFile = await GithubActionsRun.outputFile();
+
+    const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "triage"], {
+      workingDirectory: projectDirectory,
+      environment: {
+        PATH: harnessStub.searchPath(),
+        ...GithubActionsRun.REPOSITORY_AND_TOKEN,
+        ...ProviderPreloads.environmentOf({}, ONE_ISSUE_IN_TODO),
+        GITHUB_EVENT_NAME: "schedule",
+        GITHUB_EVENT_PATH: GithubActionsRun.SCHEDULE_EVENT_PATH,
+        GITHUB_OUTPUT: outputFile,
+      },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event schedule (triage) → triage\n");
+    assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"build"}]\n');
+  });
+
   it("states the Issue the Owner dispatched in the agent's prompt", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withoutConfig();
@@ -695,6 +717,19 @@ describe("bin/thin-factory run", () => {
     assert.equal(outcome.stdout, "event dispatch (triage) → triage\n");
     const triageKit = path.join(THIN_FACTORY_DIRECTORY, "kits/triage/triage.md");
     assert.ok((await harnessStub.recordedInput()).includes(`. ${triageKit}\n`), "the prompt lists the Triage Kit");
+  });
+
+  it("prints the build due after a Triage run under the continuous build_strategy", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_TRACKER}${CONFIG_WITH_CONTINUOUS_BUILDS}`);
+
+    const outcome = await ThinFactoryExecutable.run(["run", "triage"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf(ONE_ISSUE_IN_TODO) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (triage) → triage\nbuild due: thin-factory run build\n");
   });
 
   it("runs the Owner Decision agent with its Kit for the PR named by --pr", async () => {
