@@ -49,7 +49,7 @@ describe("CapsGuard.afterPick for the build Step", () => {
   });
 
   it("idles at max_building, naming the cap and its counts", () => {
-    const snapshot = { ...BELOW_EVERY_CAP, inProgressCount: 1 };
+    const snapshot = { ...BELOW_EVERY_CAP, inProgressCount: 1, inReviewCount: 0 };
 
     assert.deepEqual(CapsGuard.afterPick(snapshot, CAPS, "build"), { kind: "idle", reason: "max_building reached (1/1)" });
   });
@@ -58,6 +58,18 @@ describe("CapsGuard.afterPick for the build Step", () => {
     const snapshot = { ...BELOW_EVERY_CAP, inProgressCount: 0, fixingCount: 1 };
 
     assert.deepEqual(CapsGuard.afterPick(snapshot, CAPS, "build"), { kind: "within" });
+  });
+
+  it("idles at max_in_review, counting In Progress Issues, which end In Review", () => {
+    const snapshot = { ...BELOW_EVERY_CAP, inProgressCount: 1, inReviewCount: 2 };
+
+    assert.deepEqual(CapsGuard.afterPick(snapshot, { ...CAPS, maxBuilding: 2 }, "build"), { kind: "idle", reason: "max_in_review reached (3/3)" });
+  });
+
+  it("idles at max_builds_per_day, naming the cap and its counts", () => {
+    const snapshot = { ...BELOW_EVERY_CAP, buildsStartedToday: 3 };
+
+    assert.deepEqual(CapsGuard.afterPick(snapshot, CAPS, "build"), { kind: "idle", reason: "max_builds_per_day reached (3/3)" });
   });
 });
 
@@ -113,8 +125,14 @@ describe("CapsGuard.beforeClaimingNamedIssue", () => {
   });
 
   it("idles at max_building, naming the cap and its counts", () => {
-    const snapshot = { ...BELOW_EVERY_CAP, inProgressCount: 1 };
+    const snapshot = { ...BELOW_EVERY_CAP, inProgressCount: 1, inReviewCount: 0 };
 
     assert.deepEqual(CapsGuard.beforeClaimingNamedIssue(snapshot, CAPS), { kind: "idle", reason: "max_building reached (1/1)" });
+  });
+
+  it("idles at max_in_review, counting In Progress Issues, which end In Review", () => {
+    const snapshot = { ...BELOW_EVERY_CAP, inProgressCount: 1, inReviewCount: 2 };
+
+    assert.deepEqual(CapsGuard.beforeClaimingNamedIssue(snapshot, { ...CAPS, maxBuilding: 2 }), { kind: "idle", reason: "max_in_review reached (3/3)" });
   });
 });
