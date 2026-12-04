@@ -19,9 +19,8 @@ export class CapsSnapshotReader {
     const fixingCount = await this.statusCounter.countIssuesIn(PickGuard.FIXING_STATUS);
     const inReviewCount = await this.statusCounter.countIssuesIn(CapsSnapshotReader.IN_REVIEW_STATUS);
     const utcMidnight = CapsSnapshotReader.utcMidnightOf(this.now());
-    const movesIntoInProgressToday = await this.statusCounter.countMovesIntoSince(PickGuard.IN_PROGRESS_STATUS, utcMidnight);
+    const buildsStartedToday = await this.statusCounter.countMovesIntoSince(PickGuard.IN_PROGRESS_STATUS, utcMidnight);
     const fixBuildsStartedToday = await this.statusCounter.countMovesIntoSince(PickGuard.FIXING_STATUS, utcMidnight);
-    const buildsStartedToday = movesIntoInProgressToday + fixBuildsStartedToday;
     return { buildingCount: inProgressCount, fixingCount, inReviewCount, buildsStartedToday, fixBuildsStartedToday };
   }
 
