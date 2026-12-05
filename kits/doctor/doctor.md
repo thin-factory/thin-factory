@@ -7,11 +7,11 @@ The Owner is present, but Doctor asks nothing until the result is shown. `<thin-
 ## Before you check
 
 1. When the Project has no `.thin-factory/`, the Thin Factory isn't installed. Say so, suggest Install, and stop. Check nothing else.
-2. Read `.thin-factory/config.yml`, the Overlay `.thin-factory/steps/doctor.md` and the Provider docs the config names (`providers/tracker/linear/`, `providers/code-host/github/`). The Overlay wins on conflict.
+2. Read `.thin-factory/config.yml`, the Overlay `.thin-factory/steps/doctor.md` and the Provider docs the config names: the Tracker's `providers/tracker/<tracker.provider>/mapping.md`, `providers/tracker/<tracker.provider>/usage.md` and `providers/tracker/<tracker.provider>/setup/doctor.md`, and `providers/code-host/github/`. The Overlay wins on conflict.
 
 ## Rules
 
-- Run every check, even after one fails. A check that depends on one that failed is `✗` naming that one, for example `✗ Statuses and labels → fix the Linear key first`.
+- Run every check, even after one fails. A check that depends on one that failed is `✗` naming that one, for example `✗ Statuses → fix the Tracker's access first`.
 - A check is `✓` only when its probe ran and passed. Never mark one `✓` from what a file says it should be.
 - Repair only what the check says you may repair, then run its probe again. A repair that passes is `↻ <what> → fixed`. Everything else that fails is `✗` with the exact next action for the Owner: what to do, where, and "then run Doctor again".
 - Never change `.thin-factory/project.md`, an Overlay or a value in `.thin-factory/config.yml`. Never create, rotate or print a secret. Never start a Step.
@@ -24,15 +24,15 @@ The Owner is present, but Doctor asks nothing until the result is shown. `<thin-
 | Check | Probe | When it fails |
 | --- | --- | --- |
 | Config valid | `node <thin-factory>/bin/thin-factory route schedule --schedule triage` exits 0. It validates `.thin-factory/config.yml` against the schema and names the bad key | `✗` quoting the error line |
-| Settings present | `tracker.team`, `code_host.repository`, `owners` (at least one login) and both `identities` are set. Builds, the Gate and the Owner Decision refuse to run without `tracker.team`, and the Gate also without `code_host.repository`; without `owners` no Owner word reaches the Owner Decision | `✗` naming each missing key and what it is for |
+| Settings present | `tracker`, the Tracker's required settings from its setup doc (`providers/tracker/<tracker.provider>/setup/doctor.md`, Required settings), `code_host.repository`, `owners` (at least one login) and both `identities` are set. Builds, the Gate and the Owner Decision refuse to run without the Tracker's settings, and the Gate also without `code_host.repository`; without `owners` no Owner word reaches the Owner Decision | `✗` naming each missing key and what it is for |
 | Version pinned | `thin_factory_version` is a full 40-character commit SHA that `git -C <thin-factory> cat-file -e "<thin_factory_version>^{commit}"` finds, or a release tag: `git -C <thin-factory> show-ref --verify refs/tags/<thin_factory_version>` succeeds. A branch name passes neither | `✗` naming the value and the latest release tag |
 | Schema file | `.thin-factory/config.schema.json` is byte for byte `schema/project-config.schema.json` in `<thin-factory>` | copy it over: `↻ fixed` |
 | Build strategy | `build_strategy` in `.thin-factory/config.yml`, `scheduled` when it is left out, and `schedules.build`. Show both: under `scheduled` a Build starts only when `schedules.build` fires; under `continuous` Builds also start after runs, and `schedules.build` is the sweep | `✗` when `schedules` has no `build`: name the strategy and what is lost, no Build at all under `scheduled`, no sweep under `continuous` |
 | Guard scripts run | `node <thin-factory>/bin/thin-factory route schedule --schedule build` exits 0 and prints `event schedule (build) → build`, and `route schedule --schedule fix` prints `event schedule (fix) → fix`. It runs the Router and loads the guards, with the pinned Thin Factory and this Node | `✗` quoting the error, with the Node version when it is below 24 |
 
-### Linear
+### Tracker
 
-Follow `providers/tracker/linear/setup/doctor.md`.
+Run the checks in `providers/tracker/<tracker.provider>/setup/doctor.md`, under Checks.
 
 ### GitHub
 
@@ -42,7 +42,7 @@ Use your own `gh` login, which must administer `code_host.repository`; when `gh 
 | --- | --- | --- |
 | Thin Factory workflow current | The default branch's `.github/workflows/thin-factory.yml` (`git fetch origin <default>`, then `git show origin/<default>:.github/workflows/thin-factory.yml`) equals the output of `node <thin-factory>/bin/thin-factory workflow github`. That also checks it runs the pinned `thin_factory_version` and that its schedules match `schedules` | write the generated file to `.github/workflows/thin-factory.yml` in the working tree, then report `✗ thin-factory.yml regenerated in the working tree → commit and push it to <default>, then run Doctor again`, naming what differed. It is a problem that needs the Owner: until it lands, the default branch runs the old file, and the Builder token can't push workflows |
 | Thin Factory workflow enabled | Its state is `active` | enable it: `↻ fixed` |
-| Secrets present | Every secret the generated workflow names is in the secret list: `THIN_FACTORY_BUILDER_TOKEN`, `THIN_FACTORY_REVIEWER_TOKEN`, `LINEAR_API_KEY`, `THIN_FACTORY_CORE_DEPLOY_KEY` and each selected Harness's credential | `✗` per missing name: create it under the repository's Actions secrets |
+| Secrets present | Every secret the generated workflow names is in the secret list: `THIN_FACTORY_BUILDER_TOKEN`, `THIN_FACTORY_REVIEWER_TOKEN`, `THIN_FACTORY_CORE_DEPLOY_KEY`, each secret the Tracker's setup doc names and each selected Harness's credential | `✗` per missing name: create it under the repository's Actions secrets |
 | Builder token | `GH_TOKEN=$THIN_FACTORY_BUILDER_TOKEN gh api user --jq .login` is `identities.builder`, the same token reads the Thin Factory workflow's runs (`gh api "repos/{repository}/actions/workflows/thin-factory.yml/runs?per_page=1"`), which the pick call needs to find Orphaned Builds, and the contents write probe gives `422` | `✗` naming the failed call: a new token with contents and pull requests write and actions read (`providers/code-host/github/usage.md` Token roles) |
 | Reviewer token | `GH_TOKEN=$THIN_FACTORY_REVIEWER_TOKEN gh api user --jq .login` is `identities.reviewer`, and the same token reads the Thin Factory workflow's runs and the default branch head's statuses | `✗` naming the failed call: a new token with commit statuses and pull requests write, contents and actions read |
 | Only the Reviewer sets statuses | The status write probe on the default branch's head gives `422` for the Reviewer token and `403` or `404` for the Builder token. Project workflows can't write statuses either: `default_workflow_permissions` is `read`, and no file in `.github/workflows/` grants `statuses: write` or `write-all`. Anyone else who can write statuses can forge `thin-factory/gate` | `✗` naming the token or workflow that can write them |

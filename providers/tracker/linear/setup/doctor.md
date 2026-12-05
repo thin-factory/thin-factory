@@ -1,4 +1,16 @@
-# Linear checks
+# Linear checks for Doctor
+
+Doctor follows this doc when the Project's Tracker is Linear (`kits/doctor/doctor.md`).
+
+## Required settings
+
+- `tracker.team`: the key of the Linear team the Thin Factory works in. Builds, Fix Builds, the Gate and the Owner Decision refuse to run without it.
+
+## Secrets
+
+- `LINEAR_API_KEY`: the Thin Factory's own Linear user's API key.
+
+## Checks
 
 Use `LINEAR_API_KEY` from your environment (`providers/tracker/linear/usage.md`). When Linear doesn't answer at all, every check below is `✗ unreachable → check the network and Linear's status, then run Doctor again`, and the other sections still run.
 
