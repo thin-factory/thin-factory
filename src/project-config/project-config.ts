@@ -47,7 +47,7 @@ export interface GithubTrackerConfig {
   readonly repository: string | undefined;
 }
 
-export type TrackerConfig = LinearTrackerConfig;
+export type TrackerConfig = LinearTrackerConfig | GithubTrackerConfig;
 
 export interface CodeHostConfig {
   readonly provider: "github";

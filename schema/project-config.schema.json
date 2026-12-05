@@ -6,20 +6,44 @@
       "type": "string"
     },
     "tracker": {
-      "type": "object",
-      "properties": {
-        "provider": {
-          "type": "string",
-          "const": "linear"
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "const": "linear"
+            },
+            "team": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "provider"
+          ],
+          "additionalProperties": false
         },
-        "team": {
-          "type": "string"
+        {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "const": "github"
+            },
+            "project": {
+              "type": "string",
+              "pattern": "^[^/\\s]+\\/[1-9]\\d*$"
+            },
+            "repository": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "provider"
+          ],
+          "additionalProperties": false
         }
-      },
-      "required": [
-        "provider"
-      ],
-      "additionalProperties": false
+      ]
     },
     "code_host": {
       "type": "object",

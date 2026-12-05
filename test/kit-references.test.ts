@@ -178,7 +178,7 @@ describe("Kit references", () => {
 
     const unresolved = await KitReferences.unresolved([markdownFile]);
 
-    assert.deepEqual(unresolved.map((reference) => reference.referencedPath), ["providers/tracker/linear/missing.md"]);
+    assert.deepEqual(unresolved.map((reference) => reference.referencedPath), ["providers/tracker/linear/missing.md", "providers/tracker/github/missing.md"]);
   });
 });
 

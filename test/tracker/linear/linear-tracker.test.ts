@@ -14,7 +14,7 @@ const TRACKER_CONFIG_WITHOUT_TEAM = "tracker:\n  provider: linear\n";
 class LinearTrackerConfigs {
   static async of(configText: string): Promise<LinearTrackerConfig> {
     const { tracker } = await ConfiguredProject.validConfigOf(await ConfiguredProject.withConfig(configText));
-    assert.ok(tracker, "the config has a tracker");
+    assert.equal(tracker?.provider, "linear", "the config has a Linear tracker");
     return tracker;
   }
 }
