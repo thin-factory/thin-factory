@@ -90,6 +90,7 @@ export class GithubWorkflowGenerator {
         inputs: {
           step: { description: "the Step to run", type: "choice", required: true, options: STEP_NAMES },
           issue: { description: "the Issue the Step should work on, e.g. KUD-42", type: "string", required: false },
+          build_strategy: { description: "the build_strategy of the run that started this one, set by the Thin Factory", type: "string", required: false },
         },
       },
       pull_request: { types: ["opened", "reopened", "synchronize", "closed"] },
@@ -157,8 +158,11 @@ export class GithubWorkflowGenerator {
       name: "Start the follow-up Steps",
       if: `\${{ !cancelled() && ${startRequestsOutput} != '' }}`,
       run: [
-        `jq -r '.[] | [.step, .issue // ""] | @tsv' <<< "$START_REQUESTS" | while IFS=$'\\t' read -r step issue; do`,
-        `  gh workflow run ${GithubWorkflowGenerator.WORKFLOW_FILE_NAME} --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f step="$step" \${issue:+-f "issue=$issue"}`,
+        `jq -c '.[]' <<< "$START_REQUESTS" | while read -r start_request; do`,
+        `  step=$(jq -r '.step' <<< "$start_request")`,
+        `  issue=$(jq -r '.issue // ""' <<< "$start_request")`,
+        `  build_strategy=$(jq -r '.buildStrategy // ""' <<< "$start_request")`,
+        `  gh workflow run ${GithubWorkflowGenerator.WORKFLOW_FILE_NAME} --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f step="$step" \${issue:+-f "issue=$issue"} \${build_strategy:+-f "build_strategy=$build_strategy"}`,
         "done",
         "",
       ].join("\n"),

@@ -37,6 +37,12 @@ interface GithubEntryOptions {
 interface StepRunResult {
   readonly exitCode: number;
   readonly startRequests: readonly StepStartRequest[];
+  readonly dueBuildCheckFailure?: string;
+}
+
+interface DueBuildCheck {
+  readonly startRequests: readonly StepStartRequest[];
+  readonly failure?: string;
 }
 
 interface StepRun {
@@ -62,6 +68,8 @@ export class ThinFactoryCommandLine {
   private static readonly HARNESS_NOT_FOUND_EXIT_CODE = 1;
 
   private static readonly GITHUB_TOKEN_VARIABLE = "GH_TOKEN";
+
+  private static readonly NO_DUE_BUILD: DueBuildCheck = { startRequests: [] };
 
   private static readonly THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -190,6 +198,8 @@ export class ThinFactoryCommandLine {
       stepRunResults.push(await this.runStep(selectedStep, { stepRunner, context, claimedBuilds }, command));
     }
     await stepStarter.start(stepRunResults.flatMap((stepRunResult) => stepRunResult.startRequests));
+    const dueBuildCheckFailure = stepRunResults.map((stepRunResult) => stepRunResult.dueBuildCheckFailure).find((failure) => failure !== undefined);
+    if (dueBuildCheckFailure !== undefined) command.error(`error: build due check failed: ${dueBuildCheckFailure}`, { code: "thinFactory.dueBuildCheckFailed" });
     const firstFailedExitCode = stepRunResults.map((stepRunResult) => stepRunResult.exitCode).find((exitCode) => exitCode !== ThinFactoryCommandLine.SUCCESS_EXIT_CODE);
     if (firstFailedExitCode !== undefined) throw new CommanderError(firstFailedExitCode, "thinFactory.stepFailed", `${steps.join(", ")} failed`);
   }
@@ -216,36 +226,50 @@ export class ThinFactoryCommandLine {
       const buildStepTrigger = ThinFactoryCommandLine.buildStepTriggerOf(step, context, command);
       const outcome = await gateStepRunner.run(context);
       const fixStartRequests = await ThinFactoryCommandLine.fixStartRequestsAfter(outcome, fixStepTrigger, context);
-      const buildStartRequests = await ThinFactoryCommandLine.dueBuildStartRequestsAfter(outcome, buildStepTrigger, context);
-      return { exitCode: this.exitCodeOfGate(outcome, command), startRequests: [...fixStartRequests, ...buildStartRequests] };
+      const dueBuildCheck = await ThinFactoryCommandLine.dueBuildCheckAfter(outcome, buildStepTrigger, context);
+      return ThinFactoryCommandLine.stepRunResultOf(this.exitCodeOfGate(outcome, command), fixStartRequests, dueBuildCheck);
     }
     if (step === "owner-decision") {
       const fixStepTrigger = ThinFactoryCommandLine.fixStepTriggerOf(step, context, command);
       const buildStepTrigger = ThinFactoryCommandLine.buildStepTriggerOf(step, context, command);
       const outcome = await stepRunner.run(step, context);
       const fixStartRequests = await ThinFactoryCommandLine.fixStartRequestsAfter(outcome, fixStepTrigger, context);
-      const buildStartRequests = await ThinFactoryCommandLine.dueBuildStartRequestsAfter(outcome, buildStepTrigger, context);
-      return { exitCode: ThinFactoryCommandLine.exitCodeOf(outcome, command), startRequests: [...fixStartRequests, ...buildStartRequests] };
+      const dueBuildCheck = await ThinFactoryCommandLine.dueBuildCheckAfter(outcome, buildStepTrigger, context);
+      return ThinFactoryCommandLine.stepRunResultOf(ThinFactoryCommandLine.exitCodeOf(outcome, command), fixStartRequests, dueBuildCheck);
     }
     if (step === "triage") {
       const buildStepTrigger = ThinFactoryCommandLine.buildStepTriggerOf(step, context, command);
       const outcome = await stepRunner.run(step, context);
-      const startRequests = await ThinFactoryCommandLine.dueBuildStartRequestsAfter(outcome, buildStepTrigger, context);
-      return { exitCode: ThinFactoryCommandLine.exitCodeOf(outcome, command), startRequests };
+      const dueBuildCheck = await ThinFactoryCommandLine.dueBuildCheckAfter(outcome, buildStepTrigger, context);
+      return ThinFactoryCommandLine.stepRunResultOf(ThinFactoryCommandLine.exitCodeOf(outcome, command), [], dueBuildCheck);
     }
     const buildStepRunner = ThinFactoryCommandLine.buildStepRunnerOf(step, stepRunner, context, command);
     const outcome = await buildStepRunner.run(context, step, stepRun.claimedBuilds);
     const claimedBuildStartRequests = ThinFactoryCommandLine.buildStartRequestsOf(step, outcome);
-    const dueBuildStartRequests = await ThinFactoryCommandLine.dueBuildStartRequestsAfterBuild(step, outcome, context, command);
-    return { exitCode: this.exitCodeOfBuild(step, outcome, command), startRequests: [...claimedBuildStartRequests, ...dueBuildStartRequests] };
+    const dueBuildCheck = await ThinFactoryCommandLine.dueBuildCheckAfterBuild(step, outcome, context, command);
+    return ThinFactoryCommandLine.stepRunResultOf(this.exitCodeOfBuild(step, outcome, command), claimedBuildStartRequests, dueBuildCheck);
   }
 
-  private static async dueBuildStartRequestsAfterBuild(step: BuildStepName, outcome: BuildRunOutcome, context: StepRunContext, command: Command): Promise<readonly StepStartRequest[]> {
+  private static async dueBuildCheckAfterBuild(step: BuildStepName, outcome: BuildRunOutcome, context: StepRunContext, command: Command): Promise<DueBuildCheck> {
     const didBuildCallEnd = step === "build" && outcome.kind === "built";
-    if (!didBuildCallEnd) return [];
+    if (!didBuildCallEnd) return ThinFactoryCommandLine.NO_DUE_BUILD;
     const buildStepTrigger = ThinFactoryCommandLine.buildStepTriggerOf(step, context, command);
-    if (buildStepTrigger === undefined) return [];
-    return BuildStepTrigger.startRequestsOf(await buildStepTrigger.decide(context.config));
+    if (buildStepTrigger === undefined) return ThinFactoryCommandLine.NO_DUE_BUILD;
+    return ThinFactoryCommandLine.checkDueBuild(buildStepTrigger, context);
+  }
+
+  private static async checkDueBuild(buildStepTrigger: BuildStepTrigger, context: StepRunContext): Promise<DueBuildCheck> {
+    try {
+      return { startRequests: BuildStepTrigger.startRequestsOf(await buildStepTrigger.decide(context.config)) };
+    } catch (error) {
+      return { startRequests: [], failure: ThinFactoryCommandLine.messageOf(error) };
+    }
+  }
+
+  private static stepRunResultOf(exitCode: number, startRequests: readonly StepStartRequest[], dueBuildCheck: DueBuildCheck): StepRunResult {
+    const allStartRequests = [...startRequests, ...dueBuildCheck.startRequests];
+    if (dueBuildCheck.failure === undefined) return { exitCode, startRequests: allStartRequests };
+    return { exitCode, startRequests: allStartRequests, dueBuildCheckFailure: dueBuildCheck.failure };
   }
 
   private static buildStartRequestsOf(step: BuildStepName, outcome: BuildRunOutcome): readonly StepStartRequest[] {
@@ -264,10 +288,10 @@ export class ThinFactoryCommandLine {
     return FixStepTrigger.startRequestsOf(await fixStepTrigger.decide(context));
   }
 
-  private static async dueBuildStartRequestsAfter(outcome: GateRunOutcome, buildStepTrigger: BuildStepTrigger | undefined, context: StepRunContext): Promise<readonly StepStartRequest[]> {
-    if (buildStepTrigger === undefined) return [];
-    if (!ThinFactoryCommandLine.didAgentRun(outcome)) return [];
-    return BuildStepTrigger.startRequestsOf(await buildStepTrigger.decide(context.config));
+  private static async dueBuildCheckAfter(outcome: GateRunOutcome, buildStepTrigger: BuildStepTrigger | undefined, context: StepRunContext): Promise<DueBuildCheck> {
+    if (buildStepTrigger === undefined) return ThinFactoryCommandLine.NO_DUE_BUILD;
+    if (!ThinFactoryCommandLine.didAgentRun(outcome)) return ThinFactoryCommandLine.NO_DUE_BUILD;
+    return ThinFactoryCommandLine.checkDueBuild(buildStepTrigger, context);
   }
 
   private static didAgentRun(outcome: GateRunOutcome): boolean {

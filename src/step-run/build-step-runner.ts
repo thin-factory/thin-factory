@@ -10,6 +10,7 @@ import type { BuildStepName, ThinFactoryEvent } from "../routing/thin-factory-ev
 import type { TrackerIssueClaim } from "../tracker/tracker-issue-claim.ts";
 import type { PickCandidate, TrackerPickReader } from "../tracker/tracker-pick-reader.ts";
 import type { TrackerStatusCounter } from "../tracker/tracker-status-counter.ts";
+import { BuildStepTrigger } from "./build-step-trigger.ts";
 import { PickFile } from "./pick-file.ts";
 import type { StepRunContext, StepRunner } from "./step-runner.ts";
 
@@ -46,6 +47,8 @@ export class BuildStepRunner {
 
   private static readonly ONE_SLOT = 1;
 
+  private static readonly SCHEDULED_STRATEGY_REASON = "build_strategy is scheduled";
+
   private readonly collaborators: BuildStepRunnerCollaborators;
 
   constructor(collaborators: BuildStepRunnerCollaborators) {
@@ -55,8 +58,15 @@ export class BuildStepRunner {
   async run(context: StepRunContext, step: BuildStepName, claimedBuilds: ClaimedBuilds): Promise<BuildRunOutcome> {
     const namedIssue = BuildStepRunner.namedIssueOf(context.event, step);
     if (namedIssue !== undefined) return this.runNamedIssue(context, namedIssue);
+    const isPickRunStartedBetweenTicks = step === "build" && BuildStepRunner.wasStartedBetweenTicks(context.event);
+    const isPickRunNoLongerDue = isPickRunStartedBetweenTicks && !BuildStepTrigger.startsBuildsBetweenTicks(context.config);
+    if (isPickRunNoLongerDue) return { kind: "idle", reason: BuildStepRunner.SCHEDULED_STRATEGY_REASON };
     const buildsClaimedIssueHere = claimedBuilds === "built-here" || step === "fix";
     return this.runPicked(context, step, buildsClaimedIssueHere);
+  }
+
+  private static wasStartedBetweenTicks(event: ThinFactoryEvent): boolean {
+    return event.kind === "dispatch" && event.buildStrategy === "continuous";
   }
 
   private async runNamedIssue(context: StepRunContext, identifier: string): Promise<BuildRunOutcome> {

@@ -284,6 +284,35 @@ describe("BuildStepRunner.run for the build Step", () => {
   });
 });
 
+describe("BuildStepRunner.run for a build pick run the continuous build_strategy started", () => {
+  const startedBetweenTicks = { kind: "dispatch", step: "build", buildStrategy: "continuous" } as const;
+
+  it("idles without any agent call or tracker read when the config now says scheduled", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"] });
+    const capsSnapshotReader = new StubCapsSnapshotReader(BELOW_EVERY_CAP);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+    const context = { ...(await BuildRun.context(harnessStub)), event: startedBetweenTicks };
+
+    const outcome = await BuildRun.runnerOf(new StubPickReader([PickCandidates.todo("KUD-5")]), issueClaim, { capsSnapshotReader }).run(context, "build", "started-separately");
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "build_strategy is scheduled" });
+    assert.equal(capsSnapshotReader.readCount, 0);
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.deepEqual(issueClaim.claims, []);
+  });
+
+  it("claims as usual when the config still says continuous", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"] });
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+    const context = await BuildRun.context(harnessStub);
+    const continuousContext = { ...context, event: startedBetweenTicks, config: { ...context.config, buildStrategy: "continuous" as const } };
+
+    const outcome = await BuildRun.runnerOf(new StubPickReader([PickCandidates.todo("KUD-5")]), issueClaim).run(continuousContext, "build", "started-separately");
+
+    assert.deepEqual(outcome, { kind: "claimed", identifiers: ["KUD-5"] });
+  });
+});
+
 describe("BuildStepRunner.run for the build Step when claimed Builds start separately", () => {
   it("claims one eligible pick per free Build slot into In Progress, in pick order, without a build call", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-1", "KUD-2", "KUD-3"] });

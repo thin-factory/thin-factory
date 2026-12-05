@@ -309,7 +309,7 @@ describe("bin/thin-factory entry github", () => {
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
     assert.equal(outcome.stdout, "event schedule (triage) → triage\n");
-    assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"build"}]\n');
+    assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"build","buildStrategy":"continuous"}]\n');
   });
 
   it("states the Issue the Owner dispatched in the agent's prompt", async () => {
@@ -483,7 +483,7 @@ describe("bin/thin-factory entry github", () => {
   it("writes the build due to GITHUB_OUTPUT after the Owner Decision on a merged PR under the continuous build_strategy, and none under scheduled", async () => {
     const mergedPullRequestEventPath = await GithubActionsRun.mergedPullRequestEventPath();
     const expectedOutputs = [
-      { buildStrategy: "continuous", output: 'start_requests=[{"step":"build"}]\n' },
+      { buildStrategy: "continuous", output: 'start_requests=[{"step":"build","buildStrategy":"continuous"}]\n' },
       { buildStrategy: "scheduled", output: "" },
     ];
 
@@ -508,6 +508,33 @@ describe("bin/thin-factory entry github", () => {
       assert.equal(outcome.stdout, "event pr.merged (pr thin-factory/KUD-42, author thin-factory-builder) → owner-decision\n");
       assert.equal(await readFile(outputFile, "utf8"), output, `build_strategy: ${buildStrategy}`);
     }
+  });
+
+  it("still writes the due fix to GITHUB_OUTPUT when the due Build check fails, and exits with 1 naming the failure", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_OWNER}${CONFIG_WITH_TRACKER}${CONFIG_WITH_CONTINUOUS_BUILDS}`);
+    const outputFile = await GithubActionsRun.outputFile();
+    const linearAnswers = {
+      ...ONE_ISSUE_TO_FIX,
+      "IssuesByStatus:Todo": { errors: [{ message: "Linear is down" }] },
+      IssueStatus: { data: { issue: { identifier: "KUD-42", state: { name: "Needs Fix" } } } },
+    };
+
+    const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "owner-decision"], {
+      workingDirectory: projectDirectory,
+      environment: {
+        PATH: harnessStub.searchPath(),
+        ...GithubActionsRun.REPOSITORY_AND_TOKEN,
+        ...ProviderPreloads.environmentOf({}, linearAnswers),
+        GITHUB_EVENT_NAME: "pull_request_review",
+        GITHUB_EVENT_PATH: GithubActionsRun.PULL_REQUEST_REVIEW_EVENT_PATH,
+        GITHUB_OUTPUT: outputFile,
+      },
+    });
+
+    assert.equal(outcome.exitCode, 1, outcome.stderr);
+    assert.match(outcome.stderr, /^error: build due check failed: Linear answered .* with errors: Linear is down$/m);
+    assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"fix","issue":"KUD-42"}]\n');
   });
 
   it("posts the waiting Status Line on the PR and writes no fix due when max_fix_builds_per_day is reached", async () => {
@@ -574,7 +601,7 @@ describe("bin/thin-factory entry github", () => {
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"fix","issue":"KUD-42"},{"step":"build"}]\n');
+    assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"fix","issue":"KUD-42"},{"step":"build","buildStrategy":"continuous"}]\n');
   });
 
   it("claims one Todo Issue per free Build slot on a build schedule and writes a build start request for each, without a build call", async () => {
@@ -653,8 +680,33 @@ describe("bin/thin-factory entry github", () => {
 
       assert.equal(outcome.exitCode, buildExitCode, outcome.stderr);
       assert.match(await harnessStub.recordedInput(), /^Build call: build\n- claimed Issue: KUD-42$/m);
-      assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"build"}]\n', `build call exit code ${String(buildExitCode)}`);
+      assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"build","buildStrategy":"continuous"}]\n', `build call exit code ${String(buildExitCode)}`);
     }
+  });
+
+  it("idles a build run the continuous build_strategy started, without any agent call, once the config says scheduled", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-1"] });
+    const projectDirectory = await ConfiguredProject.withConfig(`${CONFIG_WITH_TRACKER}build_strategy: scheduled\n`);
+    const dispatchEventPath = path.join(projectDirectory, "workflow-dispatch.json");
+    await writeFile(dispatchEventPath, JSON.stringify({ inputs: { step: "build", issue: "", build_strategy: "continuous" } }));
+    const outputFile = await GithubActionsRun.outputFile();
+
+    const outcome = await ThinFactoryExecutable.run(["entry", "github", "--run", "build"], {
+      workingDirectory: projectDirectory,
+      environment: {
+        PATH: harnessStub.searchPath(),
+        ...GithubActionsRun.REPOSITORY_AND_TOKEN,
+        ...ProviderPreloads.environmentOf({}, BuildAnswers.claimingTodoIssues("KUD-1")),
+        GITHUB_EVENT_NAME: "workflow_dispatch",
+        GITHUB_EVENT_PATH: dispatchEventPath,
+        GITHUB_OUTPUT: outputFile,
+      },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (build) → build\nbuild: idle, build_strategy is scheduled\n");
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.equal(await readFile(outputFile, "utf8"), "");
   });
 
   it("names a failed PR lookup in one line, without a stack trace, and writes no Step list", async () => {
