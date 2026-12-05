@@ -25,6 +25,10 @@ How to reach GitHub from a Step run. `providers/github/mapping.md` says what the
 - **When a PR's head was pushed**: `gh api "repos/{repository}/actions/workflows/thin-factory.yml/runs?head_sha=<headRefOid>&per_page=100" --jq '[.workflow_runs[].created_at] | min'`, where `{repository}` is `code_host.repository`. Every push to a Thin Factory branch starts a `push` run of the Thin Factory workflow for that head, even while its PR conflicts, and every other run on that head starts later, so the earliest run's `created_at` is the push time. A fix Build always pushes a new commit (`kits/build/build.md`), so a newer head means a newer push. `null` means GitHub started no run for the head, for example for a `[skip ci]` commit, and the push time is unknown.
 - **Enable auto-merge**: `gh pr merge <number> --auto --squash`. When the repository doesn't allow squash merges, use `--merge`. Auto-merge merges only once branch protection is satisfied: `thin-factory/gate` passed and an approval on the head.
 
+## Thin Factory runs
+
+- **The unfinished runs**: `for status in queued in_progress waiting pending requested; do gh api --paginate "repos/{repository}/actions/workflows/thin-factory.yml/runs?status=$status&per_page=100" --jq '.workflow_runs[] | {id, display_title, status}'; done`, where `{repository}` is `code_host.repository`. One `status` per call, since a run is unfinished in any of them; `--paginate` reads every page. Each run's `display_title` is its name: `<step> <identifier>` for a dispatch of a Step with an Issue, for example `build KUD-42`, `<step>` for a dispatch without one, the PR title for a PR event, and the event name otherwise. Match a name exactly.
+
 ## Gate
 
 The Gate runs as the Reviewer. `{repository}` is `code_host.repository`, for example `mohasarc/kudospage`.

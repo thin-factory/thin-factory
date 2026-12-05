@@ -5,15 +5,15 @@ A Build runs as two calls. Your prompt says which one this is:
 - `Build call: pick`: follow this file. You choose which Issue to build next. You build nothing.
 - `Build call: build`: follow `kits/build/build.md`. The Thin Factory has claimed the Issue your prompt names, and you build it.
 
-In the pick call you return orphaned Builds, then write a ranked list of Issues to build. The Thin Factory checks your list and claims the first Issue that may be built. You never move an Issue to In Progress or Fixing yourself.
+In the pick call you return orphaned Builds, then write a ranked list of Issues to build. The Thin Factory checks your list and claims the first Issues that may be built: one for the `fix` Step, and for the `build` Step as many as the caps leave Build slots for when each claimed Issue gets a Thin Factory run of its own, else one. You never move an Issue to In Progress or Fixing yourself.
 
 Your prompt's `picks from` line says which status you pick from: Todo for the `build` Step, which claims into In Progress, and Needs Fix for the `fix` Step, which claims into Fixing.
 
 ## 1. Return orphaned Builds
 
-A Build of each Step runs at most one at a time, and the Thin Factory claims this run's Issue only after you finish. So no Build of your Step is running now, but a Build of the other Step may be. An Issue that only a running Build of your Step could have left in its current state is your Step's orphaned Build: an earlier run of your Step ended without finishing. Return only your Step's: the other Step's Issues may belong to a Build running now.
+The Thin Factory claims this run's Issues only after you finish. Builds of the `fix` Step run one at a time, so no other fix Build is running now. Builds of the `build` Step may run several at once, each in a Thin Factory run named `build <identifier>` after the Issue it builds. A Build of the other Step may be running too. An Issue that only a running Build of your Step could have left in its current state, and that no running Build of your Step holds, is your Step's orphaned Build: an earlier run of your Step ended without finishing. Return only your Step's: the other Step's Issues may belong to a Build running now.
 
-A Build moves its Issue to In Review just before it pushes or opens the PR (`kits/build/build.md`). An In Review Issue is the `fix` Step's when it last entered In Review from Fixing, and the `build` Step's otherwise, an Owner's move from any other status included. An Issue is your Step's orphaned Build when it is:
+A Build moves its Issue to In Review just before it pushes or opens the PR (`kits/build/build.md`). An In Review Issue is the `fix` Step's when it last entered In Review from Fixing, and the `build` Step's otherwise, an Owner's move from any other status included. An Issue is your Step's orphaned Build when it is one of these, unless your Step is `build` and an unfinished Thin Factory run is named `build <identifier>` for it, for example `build KUD-42`:
 
 1. **In your Step's claim status.** Every Issue In Progress for the `build` Step, every Issue in Fixing for the `fix` Step.
 2. **In Review with no PR to judge.** It has no open `thin-factory/<id>` PR, and none of its `thin-factory/<id>` PRs was closed or merged after the Issue last entered In Review. A fresh or reimplement Build moved it and ended before opening its PR.
@@ -21,7 +21,7 @@ A Build moves its Issue to In Review just before it pushes or opens the PR (`kit
 
 Leave every other In Review Issue alone: its PR waits for the Gate or the Owner. A PR closed or merged after the Issue entered In Review is the Owner Decision's to act on, and a head pushed after it is the Gate's.
 
-To tell, read when and from which status the Issue last entered In Review (its history entries to `In Review` and their `fromState`, `providers/linear/usage.md`), its PRs with `--state all`, and when the open PR's head was pushed (`providers/github/usage.md`). When GitHub has no push time for the head, leave the Issue alone.
+To tell, read when and from which status the Issue last entered In Review (its history entries to `In Review` and their `fromState`, `providers/linear/usage.md`), its PRs with `--state all`, when the open PR's head was pushed, and, for the `build` Step, the Thin Factory's unfinished runs (`providers/github/usage.md`). When GitHub has no push time for the head, or the `build` Step can't read the unfinished runs, leave the Issue alone.
 
 For each orphaned Build:
 

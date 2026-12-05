@@ -2,9 +2,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AgentRunOutcome } from "../agent-run/agent-runner.ts";
-import { CapsGuard } from "../guards/caps-guard.ts";
+import { CapsGuard, type CapsSnapshot } from "../guards/caps-guard.ts";
 import type { CapsSnapshotReader } from "../guards/caps-snapshot-reader.ts";
-import { PickGuard, type PickRejection } from "../guards/pick-guard.ts";
+import { PickGuard, type PickedCandidate, type PickRejection } from "../guards/pick-guard.ts";
+import type { CapsConfig } from "../project-config/project-config.ts";
 import type { BuildStepName, ThinFactoryEvent } from "../routing/thin-factory-event.ts";
 import type { TrackerIssueClaim } from "../tracker/tracker-issue-claim.ts";
 import type { PickCandidate, TrackerPickReader } from "../tracker/tracker-pick-reader.ts";
@@ -20,10 +21,19 @@ export interface BuildStepRunnerCollaborators {
   readonly issueClaim: TrackerIssueClaim;
 }
 
+export type ClaimedBuilds = "built-here" | "started-separately";
+
 export type BuildRunOutcome =
   | { readonly kind: "idle"; readonly reason: string }
   | { readonly kind: "built"; readonly identifier: string; readonly agentOutcome: AgentRunOutcome }
+  | { readonly kind: "claimed"; readonly identifiers: readonly string[] }
+  | { readonly kind: "claim-failed"; readonly claimedIdentifiers: readonly string[]; readonly failedIdentifier: string; readonly reason: string }
   | { readonly kind: "pick-failed"; readonly agentOutcome: AgentRunOutcome };
+
+interface PickRun {
+  readonly pickDirectory: string;
+  readonly buildsClaimedIssueHere: boolean;
+}
 
 export class BuildStepRunner {
   private static readonly PICK_FILE_VARIABLE = "THIN_FACTORY_PICK_FILE";
@@ -34,16 +44,19 @@ export class BuildStepRunner {
 
   private static readonly NOTHING_TO_FIX_REASON = "nothing in Needs Fix or Fixing";
 
+  private static readonly ONE_SLOT = 1;
+
   private readonly collaborators: BuildStepRunnerCollaborators;
 
   constructor(collaborators: BuildStepRunnerCollaborators) {
     this.collaborators = collaborators;
   }
 
-  async run(context: StepRunContext, step: BuildStepName): Promise<BuildRunOutcome> {
+  async run(context: StepRunContext, step: BuildStepName, claimedBuilds: ClaimedBuilds): Promise<BuildRunOutcome> {
     const namedIssue = BuildStepRunner.namedIssueOf(context.event, step);
     if (namedIssue !== undefined) return this.runNamedIssue(context, namedIssue);
-    return this.runPicked(context, step);
+    const buildsClaimedIssueHere = claimedBuilds === "built-here" || step === "fix";
+    return this.runPicked(context, step, buildsClaimedIssueHere);
   }
 
   private async runNamedIssue(context: StepRunContext, identifier: string): Promise<BuildRunOutcome> {
@@ -63,7 +76,7 @@ export class BuildStepRunner {
     return this.buildClaimedIssue(context, "build", candidate.identifier);
   }
 
-  private async runPicked(context: StepRunContext, step: BuildStepName): Promise<BuildRunOutcome> {
+  private async runPicked(context: StepRunContext, step: BuildStepName, buildsClaimedIssueHere: boolean): Promise<BuildRunOutcome> {
     const capsSnapshot = await this.collaborators.capsSnapshotReader.read();
     const capsBeforePick = CapsGuard.beforePick(capsSnapshot, context.config.caps, step);
     if (capsBeforePick.kind === "idle") return capsBeforePick;
@@ -71,29 +84,56 @@ export class BuildStepRunner {
     if (isFixStepWithNothingToFix) return { kind: "idle", reason: BuildStepRunner.NOTHING_TO_FIX_REASON };
     const pickDirectory = await mkdtemp(path.join(tmpdir(), "thin-factory-pick-"));
     try {
-      return await this.runInPickDirectory(context, step, pickDirectory);
+      return await this.runInPickDirectory(context, step, { pickDirectory, buildsClaimedIssueHere });
     } finally {
       await rm(pickDirectory, { recursive: true, force: true });
     }
   }
 
-  private async runInPickDirectory(context: StepRunContext, step: BuildStepName, pickDirectory: string): Promise<BuildRunOutcome> {
-    const pickFilePath = path.join(pickDirectory, BuildStepRunner.PICK_FILE_NAME);
+  private async runInPickDirectory(context: StepRunContext, step: BuildStepName, pickRun: PickRun): Promise<BuildRunOutcome> {
+    const pickFilePath = path.join(pickRun.pickDirectory, BuildStepRunner.PICK_FILE_NAME);
     const pickContext = { ...context, environment: { ...context.environment, [BuildStepRunner.PICK_FILE_VARIABLE]: pickFilePath } };
     const pickOutcome = await this.collaborators.stepRunner.run(step, pickContext, { buildCall: { section: "pick", pickStatus: PickGuard.pickStatusOf(step) } });
     if (pickOutcome.kind !== "succeeded") return { kind: "pick-failed", agentOutcome: pickOutcome };
-    const capsAfterPick = CapsGuard.afterPick(await this.collaborators.capsSnapshotReader.read(), context.config.caps, step);
+    const capsSnapshot = await this.collaborators.capsSnapshotReader.read();
+    const capsAfterPick = CapsGuard.afterPick(capsSnapshot, context.config.caps, step);
     if (capsAfterPick.kind === "idle") return capsAfterPick;
     const pickedIdentifiers = await PickFile.read(pickFilePath);
     const candidates = await this.collaborators.pickReader.read(pickedIdentifiers);
-    const pickResult = PickGuard.firstEligible(candidates, step);
-    if (pickResult.kind === "idle") {
-      const rejections = BuildStepRunner.rejectionsInPickOrder(pickedIdentifiers, candidates, pickResult.rejections);
-      return { kind: "idle", reason: BuildStepRunner.idleReasonOf(rejections) };
+    const slotCount = BuildStepRunner.slotCountOf(pickRun.buildsClaimedIssueHere, capsSnapshot, context.config.caps);
+    const { picked, rejections } = PickGuard.eligible(candidates, step, slotCount);
+    const [firstPicked] = picked;
+    if (firstPicked === undefined) {
+      const rejectionsInPickOrder = BuildStepRunner.rejectionsInPickOrder(pickedIdentifiers, candidates, rejections);
+      return { kind: "idle", reason: BuildStepRunner.idleReasonOf(rejectionsInPickOrder) };
     }
-    const { candidate, claimStatus } = pickResult;
-    await this.collaborators.issueClaim.moveTo(candidate.issueId, claimStatus);
-    return this.buildClaimedIssue(context, step, candidate.identifier);
+    if (!pickRun.buildsClaimedIssueHere) return this.claimToStartSeparately(picked);
+    await this.collaborators.issueClaim.moveTo(firstPicked.candidate.issueId, firstPicked.claimStatus);
+    return this.buildClaimedIssue(context, step, firstPicked.candidate.identifier);
+  }
+
+  private static slotCountOf(buildsClaimedIssueHere: boolean, capsSnapshot: CapsSnapshot, caps: CapsConfig): number {
+    if (buildsClaimedIssueHere) return BuildStepRunner.ONE_SLOT;
+    return CapsGuard.freeBuildSlots(capsSnapshot, caps);
+  }
+
+  private async claimToStartSeparately(picked: readonly PickedCandidate[]): Promise<BuildRunOutcome> {
+    const claimedIdentifiers: string[] = [];
+    for (const { candidate, claimStatus } of picked) {
+      try {
+        await this.collaborators.issueClaim.moveTo(candidate.issueId, claimStatus);
+      } catch (error) {
+        if (claimedIdentifiers.length === 0) throw error;
+        return { kind: "claim-failed", claimedIdentifiers, failedIdentifier: candidate.identifier, reason: BuildStepRunner.messageOf(error) };
+      }
+      claimedIdentifiers.push(candidate.identifier);
+    }
+    return { kind: "claimed", identifiers: claimedIdentifiers };
+  }
+
+  private static messageOf(error: unknown): string {
+    if (error instanceof Error) return error.message;
+    return String(error);
   }
 
   private async buildClaimedIssue(context: StepRunContext, step: BuildStepName, identifier: string): Promise<BuildRunOutcome> {
