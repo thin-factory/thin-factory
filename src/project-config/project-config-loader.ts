@@ -4,7 +4,7 @@ import { parseDocument, type YAMLError } from "yaml";
 import { z } from "zod";
 import { HARNESS_NAMES, type HarnessSelection } from "../agent-run/harness-invocation.ts";
 import { RouteTable } from "../routing/route-table.ts";
-import { BUILD_STRATEGIES, HarnessConfig, type ProjectConfig } from "./project-config.ts";
+import { BUILD_STRATEGIES, HarnessConfig, type LinearTrackerConfig, type ProjectConfig } from "./project-config.ts";
 
 export type ProjectConfigResult =
   | { readonly valid: true; readonly config: ProjectConfig }
@@ -58,10 +58,14 @@ export class ProjectConfigLoader {
       maxFixBuildsPerDay: caps.max_fix_builds_per_day,
     }));
 
+  private static readonly LINEAR_TRACKER_SCHEMA = z
+    .strictObject({ provider: z.literal("linear"), team: z.string().exactOptional() })
+    .transform((tracker): LinearTrackerConfig => ({ provider: tracker.provider, team: tracker.team }));
+
   private static readonly SCHEMA: z.ZodType<ProjectConfig> = z
     .strictObject({
       thin_factory_version: z.string().exactOptional(),
-      tracker: z.strictObject({ provider: z.literal("linear"), team: z.string() }).exactOptional(),
+      tracker: ProjectConfigLoader.LINEAR_TRACKER_SCHEMA.exactOptional(),
       code_host: z.strictObject({ provider: z.literal("github"), repository: z.string() }).exactOptional(),
       owners: z.array(z.string()).default([]),
       identities: z.strictObject({ builder: z.string(), reviewer: z.string() }).exactOptional(),

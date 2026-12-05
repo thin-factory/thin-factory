@@ -17,8 +17,7 @@
         }
       },
       "required": [
-        "provider",
-        "team"
+        "provider"
       ],
       "additionalProperties": false
     },
