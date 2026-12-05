@@ -11,9 +11,9 @@ The Project's code lives in one GitHub repository, `code_host.repository` in `.t
 - **Thin Factory branch**: `thin-factory/<identifier>`, with the Issue identifier as the Tracker docs define it. One branch per Issue, and one open PR per branch.
 - **Thin Factory PR**: a PR whose head is a Thin Factory branch in the Project repository itself. A PR from a fork is never a Thin Factory PR, whatever its branch is called. The Thin Factory ignores it.
 - **Owner PR**: any other PR. Build and Gate ignore it.
-- **PR title**: a product-level summary ending with the Issue identifier, for example `Show testimonial count on the wall header (KUD-42)`.
+- **PR title**: a product-level summary ending with the Issue's reference in a PR title as the Tracker docs define it, for example `Show testimonial count on the wall header (<reference>)`.
 - **PR description**: the Decision Brief (`kits/shared/decision-brief.md`).
-- **Link to the Issue**: the identifier in the branch name, in the title and in the Decision Brief's Why.
+- **Link to the Issue**: the identifier in the branch name and in the Decision Brief's Why, and the reference in the title.
 
 ## Gate result
 
