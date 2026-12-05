@@ -1,0 +1,28 @@
+query ClaimTarget($organization: String!, $number: Int!, $issueId: ID!) {
+  organization(login: $organization) {
+    projectV2(number: $number) {
+      id
+      field(name: "Status") {
+        ... on ProjectV2SingleSelectField {
+          id
+          options {
+            id
+            name
+          }
+        }
+      }
+    }
+  }
+  node(id: $issueId) {
+    ... on Issue {
+      projectItems(first: 20, includeArchived: false) {
+        nodes {
+          id
+          project {
+            id
+          }
+        }
+      }
+    }
+  }
+}
