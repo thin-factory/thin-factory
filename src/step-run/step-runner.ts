@@ -12,8 +12,6 @@ export interface StepRunContext {
 }
 
 export class StepRunner {
-  private static readonly TRACKER_PROVIDER = "linear";
-
   private static readonly CODE_HOST_PROVIDER = "github";
 
   private readonly agentRunner: AgentRunner;
@@ -29,7 +27,7 @@ export class StepRunner {
       {
         thinFactoryDirectory: context.thinFactoryDirectory,
         projectDirectory: context.projectDirectory,
-        trackerProvider: StepRunner.TRACKER_PROVIDER,
+        trackerProvider: context.config.tracker?.provider,
         codeHostProvider: StepRunner.CODE_HOST_PROVIDER,
       },
       facts,

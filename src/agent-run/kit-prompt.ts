@@ -1,12 +1,13 @@
 import { access, readdir } from "node:fs/promises";
 import path from "node:path";
 import type { GateRoundAssessment } from "../guards/gate-round-guard.ts";
+import type { TrackerConfig } from "../project-config/project-config.ts";
 import type { ThinFactoryEvent, StepName } from "../routing/thin-factory-event.ts";
 
 export interface KitPromptSources {
   readonly thinFactoryDirectory: string;
   readonly projectDirectory: string;
-  readonly trackerProvider: string;
+  readonly trackerProvider: TrackerConfig["provider"] | undefined;
   readonly codeHostProvider: string;
 }
 
@@ -48,8 +49,9 @@ export class KitPrompt {
 
   private static async kitFiles(step: StepName, sources: KitPromptSources): Promise<string[]> {
     const kitStep = KitPrompt.KIT_STEP_OF[step] ?? step;
+    const trackerDirectories = sources.trackerProvider === undefined ? [] : [`providers/tracker/${sources.trackerProvider}`];
     const thinFactoryFiles = await Promise.all(
-      [KitPrompt.SHARED_KIT_DIRECTORY, `kits/${kitStep}`, `providers/tracker/${sources.trackerProvider}`, `providers/code-host/${sources.codeHostProvider}`].map((kitDirectory) =>
+      [KitPrompt.SHARED_KIT_DIRECTORY, `kits/${kitStep}`, ...trackerDirectories, `providers/code-host/${sources.codeHostProvider}`].map((kitDirectory) =>
         KitPrompt.markdownFilesIn(path.join(sources.thinFactoryDirectory, kitDirectory)),
       ),
     );
