@@ -6,7 +6,7 @@ The Decision Brief is a Thin Factory PR's description. It lets the Owner decide 
 
 ```text
 ## Why
-One or two sentences: the problem, linking KUD-42.
+One or two sentences: the problem, linking the Issue by its identifier.
 
 ## What changed
 Product-level bullets. No file names.
