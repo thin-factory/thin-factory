@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
@@ -27,9 +26,9 @@ class RecordingAgentRunner extends AgentRunner {
 }
 
 describe("StepRunner.run", () => {
-  it("runs the Step's agent with the Kit prompt for its Step, Linear, GitHub and the default Status Lines", async () => {
+  it("runs the Step's agent with the Kit prompt for its Step, the configured Linear tracker, GitHub and the default Status Lines", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const projectDirectory = await mkdtemp(path.join(tmpdir(), "thin-factory-project-"));
+    const projectDirectory = await ConfiguredProject.withConfig("tracker: { provider: linear, team: KUD }\n");
     await writeFile(path.join(projectDirectory, "AGENTS.md"), "# Project\n");
     const event = { kind: "dispatch", step: "triage" } as const;
 
@@ -48,6 +47,24 @@ describe("StepRunner.run", () => {
     );
     assert.deepEqual(outcome, { kind: "succeeded" });
     assert.equal(await harnessStub.recordedInput(), expectedPrompt);
+  });
+
+  it("lists no Tracker docs in the prompt when the config has no tracker", async () => {
+    const projectDirectory = await ConfiguredProject.withoutConfig();
+    const agentRunner = new RecordingAgentRunner();
+
+    await new StepRunner(agentRunner).run("triage", {
+      event: { kind: "dispatch", step: "triage" },
+      projectDirectory,
+      thinFactoryDirectory: THIN_FACTORY_DIRECTORY,
+      environment: {},
+      config: await ConfiguredProject.validConfigOf(projectDirectory),
+    });
+
+    const request = agentRunner.requests[0];
+    assert.ok(request, "the agent ran");
+    assert.doesNotMatch(request.prompt, /providers\/tracker\//);
+    assert.match(request.prompt, /providers\/code-host\/github\//);
   });
 
   it("runs the agent with the Harness, timeout and Status Lines the Project config sets", async () => {
