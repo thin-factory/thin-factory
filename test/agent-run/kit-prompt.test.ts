@@ -141,6 +141,29 @@ describe("KitPrompt.compose Kit files", () => {
   });
 });
 
+describe("KitPrompt.compose Tracker setup docs", () => {
+  it("lists the Tracker's mapping but none of its setup docs, which only Install and Doctor read", async () => {
+    const thinFactoryDirectory = await KitFixture.directoryWith([
+      "kits/shared/step-agent.md",
+      "kits/triage/triage.md",
+      "providers/tracker/linear/mapping.md",
+      "providers/tracker/linear/setup/install.md",
+      "providers/tracker/linear/setup/doctor.md",
+      "providers/code-host/github/usage.md",
+    ]);
+    const projectDirectory = await KitFixture.directoryWith([]);
+
+    const prompt = await KitPrompt.compose("triage", { thinFactoryDirectory, projectDirectory, trackerProvider: "linear", codeHostProvider: "github" }, SCHEDULE_FACTS);
+
+    assert.deepEqual(KitFixture.listedFiles(prompt), [
+      path.join(thinFactoryDirectory, "kits/shared/step-agent.md"),
+      path.join(thinFactoryDirectory, "kits/triage/triage.md"),
+      path.join(thinFactoryDirectory, "providers/tracker/linear/mapping.md"),
+      path.join(thinFactoryDirectory, "providers/code-host/github/usage.md"),
+    ]);
+  });
+});
+
 describe("KitPrompt.compose fix Step", () => {
   it("gives the fix Step agent the Build Kit and the Project's Build Overlay", async () => {
     const thinFactoryDirectory = await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/build/build.md", "kits/build/pick.md", "providers/tracker/linear/usage.md", "providers/code-host/github/usage.md"]);
