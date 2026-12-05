@@ -9,6 +9,8 @@ const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../../..", import.meta.url
 
 const TRACKER_CONFIG = "tracker:\n  provider: linear\n  team: KUD\n";
 
+const TRACKER_CONFIG_WITHOUT_TEAM = "tracker:\n  provider: linear\n";
+
 class ProjectConfigs {
   static async of(configText: string): Promise<ProjectConfig> {
     return ConfiguredProject.validConfigOf(await ConfiguredProject.withConfig(configText));
@@ -26,6 +28,12 @@ describe("LinearTracker.of", () => {
     const result = LinearTracker.of(await ProjectConfigs.of(""), {}, THIN_FACTORY_DIRECTORY);
 
     assert.deepEqual(result, { configured: false, missingSettings: ["LINEAR_API_KEY", "tracker.team"] });
+  });
+
+  it("names tracker.team when the Linear tracker leaves it out", async () => {
+    const result = LinearTracker.of(await ProjectConfigs.of(TRACKER_CONFIG_WITHOUT_TEAM), { LINEAR_API_KEY: "lin_api_key" }, THIN_FACTORY_DIRECTORY);
+
+    assert.deepEqual(result, { configured: false, missingSettings: ["tracker.team"] });
   });
 
   it("names an empty LINEAR_API_KEY as missing", async () => {
