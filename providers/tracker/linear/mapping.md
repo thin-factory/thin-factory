@@ -1,6 +1,6 @@
 # Linear mapping
 
-How the Thin Factory's terms map onto Linear, the Project's Tracker. `providers/linear/usage.md` says how to read and change them.
+How the Thin Factory's terms map onto Linear, the Project's Tracker. `providers/tracker/linear/usage.md` says how to read and change them.
 
 ## Team
 

@@ -1,6 +1,6 @@
 # GitHub mapping
 
-How the Thin Factory's terms map onto GitHub, the Project's Code Host. `providers/github/usage.md` says how to read and change them.
+How the Thin Factory's terms map onto GitHub, the Project's Code Host. `providers/code-host/github/usage.md` says how to read and change them.
 
 ## Repository
 

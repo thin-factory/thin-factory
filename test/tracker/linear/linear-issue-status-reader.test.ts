@@ -18,7 +18,7 @@ describe("LinearIssueStatusReader.statusOf", () => {
     assert.equal(status, "In Review");
     assert.deepEqual(
       linearApi.requests.map((request) => request.body),
-      [{ query: await readFile(new URL("../../../providers/linear/guard-queries/issue-status.graphql", import.meta.url), "utf8"), variables: { identifier: "KUD-42" } }],
+      [{ query: await readFile(new URL("../../../providers/tracker/linear/guard-queries/issue-status.graphql", import.meta.url), "utf8"), variables: { identifier: "KUD-42" } }],
     );
   });
 });

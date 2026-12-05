@@ -1,6 +1,6 @@
 # Linear usage
 
-How to reach Linear from a Step run. `providers/linear/mapping.md` says what the Thin Factory's terms are in Linear.
+How to reach Linear from a Step run. `providers/tracker/linear/mapping.md` says what the Thin Factory's terms are in Linear.
 
 ## Calls
 
@@ -31,7 +31,7 @@ A connected Linear MCP server may be used instead, when the Harness has one. The
 - **Create an Issue**: `issueCreate(input: { teamId, title, description, stateId, priority, labelIds })`.
 - **Create a Sub-Issue**: `issueCreate(input: { teamId, title, description, parentId, stateId, priority })`.
 - **Add a Blocker**: `issueRelationCreate(input: { issueId: "<Blocker id>", relatedIssueId: "<blocked id>", type: blocks })`.
-- **Create a status**: `workflowStateCreate(input: { teamId, name, type, color, position })`. `type`, `color` and the order come from `providers/linear/mapping.md`. Set `position` halfway between the positions of its nearest neighbours in that order that the team has, as with `sortOrder`. With a neighbour on one side only, set it past that neighbour. Never set small numbers like 1, 2, 3.
+- **Create a status**: `workflowStateCreate(input: { teamId, name, type, color, position })`. `type`, `color` and the order come from `providers/tracker/linear/mapping.md`. Set `position` halfway between the positions of its nearest neighbours in that order that the team has, as with `sortOrder`. With a neighbour on one side only, set it past that neighbour. Never set small numbers like 1, 2, 3.
 - **Change a status's color or order**: `workflowStateUpdate(id: "<state id>", input: { color, position })`. Linear can't change a state's `type`.
 - **Create a label**: `issueLabelCreate(input: { teamId, name })`.
 - **Post a Report or Status Line**: `commentCreate(input: { issueId: "<id>", body: "<markdown>" })`.

@@ -11,7 +11,7 @@ export interface LinearGuardClientOptions {
 export class LinearGuardClient {
   static readonly ENDPOINT = "https://api.linear.app/graphql";
 
-  private static readonly GUARD_QUERY_DIRECTORY = "providers/linear/guard-queries";
+  private static readonly GUARD_QUERY_DIRECTORY = "providers/tracker/linear/guard-queries";
 
   private static readonly ERRORS_SCHEMA = z.object({ errors: z.array(z.object({ message: z.string() })).min(1) });
 

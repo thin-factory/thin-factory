@@ -48,7 +48,7 @@ describe("LinearPickSnapshotReader.read", () => {
   it("asks Linear for the picked Issues of the Project's team with the pick-candidate guard query", async () => {
     const linearApi = LinearApiStub.answering(await LinearFixture.read("pick-candidates.json"));
     const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
-    const pickCandidateQuery = await readFile(new URL("../../../providers/linear/guard-queries/pick-candidate.graphql", import.meta.url), "utf8");
+    const pickCandidateQuery = await readFile(new URL("../../../providers/tracker/linear/guard-queries/pick-candidate.graphql", import.meta.url), "utf8");
 
     await new LinearPickSnapshotReader(client, "KUD").read(["KUD-4", "OPS-7", "KUD-3"]);
 

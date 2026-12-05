@@ -7,7 +7,7 @@ The entry skill `skills/thin-factory/SKILL.md` keeps two Thin Factory checkouts:
 ## Before you start
 
 1. When the Project has no `.thin-factory/`, the Thin Factory isn't installed. Say so, suggest Install, and stop. Change nothing.
-2. Read, in this order, a later one winning on conflict: the Provider docs in `<target>` the config names (`providers/linear/`, `providers/github/`), `AGENTS.md`, `.thin-factory/project.md` and the Overlay `.thin-factory/steps/upgrade.md`.
+2. Read, in this order, a later one winning on conflict: the Provider docs in `<target>` the config names (`providers/tracker/linear/`, `providers/code-host/github/`), `AGENTS.md`, `.thin-factory/project.md` and the Overlay `.thin-factory/steps/upgrade.md`.
 3. The working tree is clean (`git status --porcelain` prints nothing), on the default branch, and up to date with `origin`. Otherwise name what differs, and stop.
 4. Name the two versions:
    - The pinned version is `thin_factory_version` in `.thin-factory/config.yml`.
@@ -75,7 +75,7 @@ Show the list numbered, each item with the lines it concerns and the edit you pr
 ## 6. Commit and push
 
 1. Commit everything Upgrade wrote, and nothing else, in one commit titled `Upgrade the Thin Factory to <target>` on the default branch: `.thin-factory/config.yml`, `.thin-factory/config.schema.json`, `.github/workflows/thin-factory.yml`, the entry skill copies, and the edits from steps 3 and 5.
-2. Every secret the target's Thin Factory workflow names, each `secrets.<NAME>` in it, is in the repository's secret list (`providers/github/usage.md`, Repository setup). Store a missing one as Install does (`kits/install/install.md`, Identities and secrets), or have the Owner store it. While one is still missing, don't push: every run that needs it would fail. Tell the Owner to push the commit once it is stored; until then the Project runs the pinned version.
+2. Every secret the target's Thin Factory workflow names, each `secrets.<NAME>` in it, is in the repository's secret list (`providers/code-host/github/usage.md`, Repository setup). Store a missing one as Install does (`kits/install/install.md`, Identities and secrets), or have the Owner store it. While one is still missing, don't push: every run that needs it would fail. Tell the Owner to push the commit once it is stored; until then the Project runs the pinned version.
 3. Otherwise ask the Owner, and on a yes push the commit to the default branch. The Owners bypass its rules as admins. From the push on, every Thin Factory run uses the target. A run already going finishes on the pinned version.
 4. The push is a `main.moved`, so it starts one Gate run. That run only re-checks the open Thin Factory PRs for conflicts with the default branch, and changes nothing else.
 

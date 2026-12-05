@@ -7,12 +7,12 @@ Every run ends with the Issue In Review with its PR opened or its fix pushed, or
 ## 1. Read
 
 1. The claimed Issue: title, description, labels, comments and history. Its Reports matter most: an Owner note or a Gate failed Report says what this Build must address.
-2. Its PRs: every PR on `thin-factory/<identifier>`, open or closed (`providers/github/usage.md`).
+2. Its PRs: every PR on `thin-factory/<identifier>`, open or closed (`providers/code-host/github/usage.md`).
 3. `.thin-factory/project.md`, the Overlay `.thin-factory/steps/build.md`, and the Project's `AGENTS.md`.
 
 Then choose the kind of Build (§2) and write one Status Line (`kits/shared/status-line.md`):
 
-- **Your Step is `fix` and the kind is fix**: `Thin Factory · Fix Build started (<reason>)`, on the Issue and on its open PR (`gh pr comment`, `providers/github/usage.md`). Judge the reason from the latest Report on the Issue:
+- **Your Step is `fix` and the kind is fix**: `Thin Factory · Fix Build started (<reason>)`, on the Issue and on its open PR (`gh pr comment`, `providers/code-host/github/usage.md`). Judge the reason from the latest Report on the Issue:
 
   | Latest Report | Reason |
   | --- | --- |
@@ -37,19 +37,19 @@ For a fresh or reimplement Build, when `thin-factory/<identifier>` still exists 
 
 ## 3. Implement with work-to-prs
 
-Set up `git` and `gh` as `providers/github/usage.md` says. Then run the vendored work-to-prs skill: read `kits/build/work-to-prs/SKILL.md` and follow it, with `kits/build/work-to-prs/config.md` as its config. Its paths are relative to its own folder.
+Set up `git` and `gh` as `providers/code-host/github/usage.md` says. Then run the vendored work-to-prs skill: read `kits/build/work-to-prs/SKILL.md` and follow it, with `kits/build/work-to-prs/config.md` as its config. Its paths are relative to its own folder.
 
 - **Work description**: the Issue as you read it, with its acceptance criteria, and every point of the Owner note or Gate failed Report for a fix or reimplement.
 - **One part** on `thin-factory/<identifier>`, kept under that exact name.
 - **Verification**: the Project's `check_commands` in `.thin-factory/config.yml`. They must pass on the final head.
-- **Fix Build**: the part continues on the existing branch, based on its current head. Add commits on top of it and rewrite only commits this run added. When the PR conflicts with the default branch, merge the default branch in (`providers/github/usage.md`) and resolve the conflicts in that merge commit. Never rebase it.
+- **Fix Build**: the part continues on the existing branch, based on its current head. Add commits on top of it and rewrite only commits this run added. When the PR conflicts with the default branch, merge the default branch in (`providers/code-host/github/usage.md`) and resolve the conflicts in that merge commit. Never rebase it.
 
 ## 4. Open or update the PR
 
 The push or the new PR starts the Gate, which judges only Issues In Review. So everything the Gate reads is ready before you push, and the Issue is In Review when you do.
 
 1. Write the Decision Brief for the whole PR as it now stands (`kits/shared/decision-brief.md`), in a file outside the repository. For any change a user can see, save before and after images or a video as files outside the repository, reference each in the Brief's Before / After by its local path, and give the preview link when the Project has preview deploys. Without them the Gate fails the PR. With images or a video, check that `gh pr create --help` lists `--attach`, which uploads them. When it doesn't, stop with a Build failed Report ("When you stop without a PR"), so the PR never opens without them.
-2. Title the PR with a product-level summary ending with the identifier (`providers/github/mapping.md`).
+2. Title the PR with a product-level summary ending with the identifier (`providers/code-host/github/mapping.md`).
 3. Read the Issue again, and for a fix its PR. The Owner may have decided while you built (`kits/owner-decision/owner-decision.md`):
    - When the Issue is no longer in the status the Thin Factory claimed it into, or the fix's PR was closed or merged, stop. Push nothing, and leave the Issue where it is.
    - An Owner note Report posted on the Issue since this run started is part of this Build. Address every point of it, run the check commands again, and update the Decision Brief. Then read again, until no new note has arrived. This work happens while the Issue is still in that status, so the Gate leaves the PR alone.
@@ -57,7 +57,7 @@ The push or the new PR starts the Gate, which judges only Issues In Review. So e
    - When the Issue has left In Review, stop. Push nothing, and leave the Issue where it is.
    - An Owner note Report posted after your last read in step 3 is part of this Build too. Address it the same way before you push. Only a note that arrived in those few seconds is addressed while the Issue is In Review.
 5. **Fresh or reimplement**: make the Decision Brief, with its local image and video paths, and your title the part's proposed PR description in the work-to-prs run. Then run work-to-prs `publish` for the run, which pushes the branch and opens a ready-for-review PR with each local path passed to `--attach`, so the PR opens with its images in place. Check its title, its description and every image. Never leave a placeholder where an image belongs. **Fix**: replace the open PR's description with the new Decision Brief, attaching the images or video, and its title when the change moved on. Then push the branch without force. A fix always pushes a new commit, so the Gate judges a new head: when the fix changed only the description, first add `git commit --allow-empty -m "<what changed in the description>"`.
-6. Enable auto-merge on the PR (`providers/github/usage.md`). It merges only after the Gate passes and an approval exists.
+6. Enable auto-merge on the PR (`providers/code-host/github/usage.md`). It merges only after the Gate passes and an approval exists.
 
 When the push or the PR fails after step 4, follow "When you stop without a PR": the Issue leaves In Review.
 

@@ -21,7 +21,7 @@ A Build moves its Issue to In Review just before it pushes or opens the PR (`kit
 
 Leave every other In Review Issue alone: its PR waits for the Gate or the Owner. A PR closed or merged after the Issue entered In Review is the Owner Decision's to act on, and a head pushed after it is the Gate's.
 
-To tell, read when and from which status the Issue last entered In Review (its history entries to `In Review` and their `fromState`, `providers/linear/usage.md`), its PRs with `--state all`, when the open PR's head was pushed, and, for the `build` Step, the Thin Factory's unfinished runs (`providers/github/usage.md`). When GitHub has no push time for the head, or the `build` Step can't read the unfinished runs, leave the Issue alone.
+To tell, read when and from which status the Issue last entered In Review (its history entries to `In Review` and their `fromState`, `providers/tracker/linear/usage.md`), its PRs with `--state all`, when the open PR's head was pushed, and, for the `build` Step, the Thin Factory's unfinished runs (`providers/code-host/github/usage.md`). When GitHub has no push time for the head, or the `build` Step can't read the unfinished runs, leave the Issue alone.
 
 For each orphaned Build:
 
@@ -34,7 +34,7 @@ These are the only Issues you change in the pick call.
 
 For the `fix` Step, list only Issues in Needs Fix, oldest Needs Fix first.
 
-For the `build` Step, list only Ready Issues in Todo, by priority, then by order (`providers/linear/mapping.md`). Urgent before High before Medium before Low; no priority comes last. A Todo Issue with an open `thin-factory/<id>` PR, which the Owner moved there by hand, ranks like any other, and `kits/build/build.md`'s PR table fixes it on its branch.
+For the `build` Step, list only Ready Issues in Todo, by priority, then by order (`providers/tracker/linear/mapping.md`). Urgent before High before Medium before Low; no priority comes last. A Todo Issue with an open `thin-factory/<id>` PR, which the Owner moved there by hand, ranks like any other, and `kits/build/build.md`'s PR table fixes it on its branch.
 
 Leave out what the Thin Factory would reject anyway, so the list stays short:
 
