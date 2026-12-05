@@ -41,6 +41,12 @@ export interface GithubProjectReference {
   readonly number: number;
 }
 
+export interface GithubTrackerConfig {
+  readonly provider: "github";
+  readonly project: GithubProjectReference | undefined;
+  readonly repository: string | undefined;
+}
+
 export type TrackerConfig = LinearTrackerConfig;
 
 export interface CodeHostConfig {
