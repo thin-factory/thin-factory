@@ -273,14 +273,14 @@ describe("BuildStepRunner.run for the build Step", () => {
     assert.deepEqual(statusCounter.countedStatuses, []);
   });
 
-  it("names picked identifiers Linear doesn't return for the team when it idles", async () => {
+  it("names picked identifiers the Tracker doesn't return when it idles", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["kud-5", "KUD-3", "OPS-7"] });
     const pickReader = new StubPickReader([PickCandidates.todo("KUD-3", { labelNames: ["owner-held"] })]);
     const issueClaim = new RecordingIssueClaim(harnessStub);
 
     const outcome = await BuildRun.runnerOf(pickReader, issueClaim).run(await BuildRun.context(harnessStub), "build", "built-here");
 
-    assert.deepEqual(outcome, { kind: "idle", reason: "no eligible pick (kud-5 not found in the team, KUD-3 held, OPS-7 not found in the team)" });
+    assert.deepEqual(outcome, { kind: "idle", reason: "no eligible pick (kud-5 not found in the Tracker, KUD-3 held, OPS-7 not found in the Tracker)" });
   });
 });
 
@@ -509,13 +509,13 @@ describe("BuildStepRunner.run for the build Step dispatched with an Issue", () =
     assert.equal(await harnessStub.recordedBuildInput(), undefined);
   });
 
-  it("idles without any agent call when Linear doesn't return the Issue for the team", async () => {
+  it("idles without any agent call when the Tracker doesn't return the Issue", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-42"] });
     const issueClaim = new RecordingIssueClaim(harnessStub);
 
     const outcome = await BuildRun.runnerOf(new StubPickReader([]), issueClaim).run(await BuildRun.dispatchedContext(harnessStub, "build", "KUD-42"), "build", "built-here");
 
-    assert.deepEqual(outcome, { kind: "idle", reason: "KUD-42 not found in the team" });
+    assert.deepEqual(outcome, { kind: "idle", reason: "KUD-42 not found in the Tracker" });
     assert.equal(await harnessStub.recordedPickInput(), undefined);
     assert.equal(await harnessStub.recordedBuildInput(), undefined);
   });
