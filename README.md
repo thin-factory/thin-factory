@@ -1,4 +1,4 @@
-![Thin Factory: Triage, Build, Gate and Owner on one assembly line](assets/banner.webp)
+![Thin Factory: Triage, Build, Gate and Owner on one assembly line](assets/banner-clean.webp)
 
 # Thin Factory
 
