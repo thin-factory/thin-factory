@@ -66,6 +66,7 @@ Go through every key of `templates/project/.thin-factory/config.yml`, in its ord
 | `check_commands` | the commands from step 1 | what every Build must pass |
 | `ci_workflows` | the workflows from step 1, without the filtered ones | the workflows the Gate waits for. Empty: the Gate runs when a Thin Factory PR opens |
 | `caps` | `max_building` 1, `max_in_review` 3, `max_builds_per_day` 3, `max_gate_rounds` 3, `max_fixing` 1, `max_fix_builds_per_day` 10 | how much the Thin Factory has in flight, and how often the Gate may fail a PR before it gives up. `max_building` is how many Builds run at once in GitHub Actions, and 0 pauses Builds. `max_in_review` counts In Review and In Progress Issues, since each Build ends In Review. A Fix Build counts toward and is checked against only `max_fixing` and `max_fix_builds_per_day`. `max_fix_builds_per_day` 0 stops every Fix Build |
+| `build_strategy` | `scheduled`; "ok to the rest" takes it too | when a Build starts. `scheduled`: only when the `build` schedule fires, one Build per free Build slot. `continuous`: also right after a Triage, Gate or Owner Decision run whose agent ran and after a build call ends, when an Issue is in Todo and the caps leave a Build slot; the `build` schedule still fires, as a sweep. |
 | `schedules` | `triage` at `0 6 * * *`, `build` at `0 * * * *`, `fix` at `30 * * * *` (UTC) | when Triage, Build and the fix Build run |
 | `status_lines` | `true` | one comment line per Step run |
 | `agent_timeout_minutes` | `60` | how long one agent call may run |

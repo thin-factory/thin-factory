@@ -9,6 +9,7 @@ harness:
 check_commands: []
 ci_workflows: []
 caps: { max_building: 1, max_in_review: 3, max_builds_per_day: 3, max_gate_rounds: 3, max_fixing: 1, max_fix_builds_per_day: 10 }
+build_strategy: scheduled
 schedules:
   triage: "0 6 * * *"
   build: "0 * * * *"

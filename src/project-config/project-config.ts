@@ -2,6 +2,10 @@ import type { HarnessSelection } from "../agent-run/harness-invocation.ts";
 import type { StepName } from "../routing/thin-factory-event.ts";
 import type { RouteTable } from "../routing/route-table.ts";
 
+export const BUILD_STRATEGIES = ["scheduled", "continuous"] as const;
+
+export type BuildStrategy = (typeof BUILD_STRATEGIES)[number];
+
 export interface CapsConfig {
   readonly maxBuilding: number;
   readonly maxInReview: number;
@@ -52,6 +56,7 @@ export interface ProjectConfig {
   readonly checkCommands: readonly string[];
   readonly ciWorkflows: readonly string[];
   readonly caps: CapsConfig;
+  readonly buildStrategy: BuildStrategy;
   readonly schedules: Readonly<Record<string, string>>;
   readonly statusLines: boolean;
   readonly agentTimeoutMinutes: number;

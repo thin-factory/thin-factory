@@ -4,7 +4,7 @@ import { parseDocument, type YAMLError } from "yaml";
 import { z } from "zod";
 import { HARNESS_NAMES, type HarnessSelection } from "../agent-run/harness-invocation.ts";
 import { RouteTable } from "../routing/route-table.ts";
-import { HarnessConfig, type ProjectConfig } from "./project-config.ts";
+import { BUILD_STRATEGIES, HarnessConfig, type ProjectConfig } from "./project-config.ts";
 
 export type ProjectConfigResult =
   | { readonly valid: true; readonly config: ProjectConfig }
@@ -69,6 +69,7 @@ export class ProjectConfigLoader {
       check_commands: z.array(z.string()).default([]),
       ci_workflows: z.array(z.string()).default([]),
       caps: ProjectConfigLoader.CAPS_SCHEMA,
+      build_strategy: z.enum(BUILD_STRATEGIES).default("scheduled"),
       schedules: z
         .record(z.string(), z.string().regex(ProjectConfigLoader.CRON_PATTERN, ProjectConfigLoader.NOT_A_CRON))
         .superRefine((schedules, context) => {
@@ -89,6 +90,7 @@ export class ProjectConfigLoader {
       checkCommands: file.check_commands,
       ciWorkflows: file.ci_workflows,
       caps: file.caps,
+      buildStrategy: file.build_strategy,
       schedules: file.schedules,
       statusLines: file.status_lines,
       agentTimeoutMinutes: file.agent_timeout_minutes,
