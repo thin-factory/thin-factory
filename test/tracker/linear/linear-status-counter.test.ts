@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import { LinearGuardClient } from "../../../src/tracker/linear/linear-guard-client.ts";
 import { LinearStatusCounter } from "../../../src/tracker/linear/linear-status-counter.ts";
-import { LinearApiStub } from "../../support/linear-api-stub.ts";
+import { GraphqlApiStub } from "../../support/graphql-api-stub.ts";
 
 const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -30,7 +30,7 @@ class IssuePage {
 }
 
 class StatusCounting {
-  static counterOf(linearApi: LinearApiStub): LinearStatusCounter {
+  static counterOf(linearApi: GraphqlApiStub): LinearStatusCounter {
     const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
     return new LinearStatusCounter(client, "KUD");
   }
@@ -38,7 +38,7 @@ class StatusCounting {
 
 describe("LinearStatusCounter.countIssuesIn", () => {
   it("counts the team's Issues in the status", async () => {
-    const linearApi = LinearApiStub.answering(IssuePage.of(4));
+    const linearApi = GraphqlApiStub.answering(IssuePage.of(4));
 
     const count = await StatusCounting.counterOf(linearApi).countIssuesIn("In Review");
 
@@ -50,7 +50,7 @@ describe("LinearStatusCounter.countIssuesIn", () => {
   });
 
   it("counts every page of the status", async () => {
-    const linearApi = LinearApiStub.answering(IssuePage.of(2, "cursor-2"), IssuePage.of(1));
+    const linearApi = GraphqlApiStub.answering(IssuePage.of(2, "cursor-2"), IssuePage.of(1));
 
     const count = await StatusCounting.counterOf(linearApi).countIssuesIn("In Progress");
 
@@ -61,7 +61,7 @@ describe("LinearStatusCounter.countIssuesIn", () => {
 
 describe("LinearStatusCounter.countMovesIntoSince", () => {
   it("counts moves into the status since the moment over the team's Issues updated since then", async () => {
-    const linearApi = LinearApiStub.answering(await LinearFixture.read("moves-into-status-since.json"));
+    const linearApi = GraphqlApiStub.answering(await LinearFixture.read("moves-into-status-since.json"));
 
     const count = await StatusCounting.counterOf(linearApi).countMovesIntoSince("In Progress", UTC_MIDNIGHT);
 
@@ -73,7 +73,7 @@ describe("LinearStatusCounter.countMovesIntoSince", () => {
   });
 
   it("counts only moves into the status it is given", async () => {
-    const linearApi = LinearApiStub.answering(await LinearFixture.read("moves-into-status-since.json"));
+    const linearApi = GraphqlApiStub.answering(await LinearFixture.read("moves-into-status-since.json"));
 
     const count = await StatusCounting.counterOf(linearApi).countMovesIntoSince("Fixing", UTC_MIDNIGHT);
 

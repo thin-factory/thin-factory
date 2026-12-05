@@ -4,13 +4,13 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import { LinearGuardClient } from "../../../src/tracker/linear/linear-guard-client.ts";
 import { LinearIssueStatusReader } from "../../../src/tracker/linear/linear-issue-status-reader.ts";
-import { LinearApiStub } from "../../support/linear-api-stub.ts";
+import { GraphqlApiStub } from "../../support/graphql-api-stub.ts";
 
 const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../../..", import.meta.url));
 
 describe("LinearIssueStatusReader.statusOf", () => {
   it("reads the status name of the Issue with the identifier", async () => {
-    const linearApi = LinearApiStub.answering({ data: { issue: { identifier: "KUD-42", state: { name: "In Review" } } } });
+    const linearApi = GraphqlApiStub.answering({ data: { issue: { identifier: "KUD-42", state: { name: "In Review" } } } });
     const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
 
     const status = await new LinearIssueStatusReader(client).statusOf("KUD-42");
