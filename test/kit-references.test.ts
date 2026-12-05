@@ -12,6 +12,16 @@ interface KitReference {
   readonly resolvedPath: string;
 }
 
+interface TrackerConfigSchema {
+  readonly properties?: { readonly provider?: { readonly const?: string } };
+  readonly oneOf?: readonly TrackerConfigSchema[];
+  readonly anyOf?: readonly TrackerConfigSchema[];
+}
+
+interface ProjectConfigSchema {
+  readonly properties: { readonly tracker: TrackerConfigSchema };
+}
+
 class KitReferences {
   private static readonly THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("..", import.meta.url));
 
@@ -33,6 +43,10 @@ class KitReferences {
 
   private static readonly EXTERNAL_LINK = /^([a-z]+:|#)/;
 
+  private static readonly TRACKER_PROVIDER_PLACEHOLDER = "<tracker.provider>";
+
+  private static readonly PROJECT_CONFIG_SCHEMA_FILE = "schema/project-config.schema.json";
+
   static async markdownFiles(): Promise<string[]> {
     const scannedDirectories = KitReferences.SCANNED_DIRECTORIES.map((directory) => path.join(KitReferences.THIN_FACTORY_DIRECTORY, directory)).filter(
       (directory) => existsSync(directory),
@@ -47,7 +61,8 @@ class KitReferences {
 
   static async unresolved(markdownFiles: readonly string[]): Promise<KitReference[]> {
     const thinFactoryOwnedFiles = markdownFiles.filter((markdownFile) => !KitReferences.isVendored(markdownFile));
-    const referencesPerFile = await Promise.all(thinFactoryOwnedFiles.map((markdownFile) => KitReferences.referencesIn(markdownFile)));
+    const trackerProviders = await KitReferences.trackerProviders();
+    const referencesPerFile = await Promise.all(thinFactoryOwnedFiles.map((markdownFile) => KitReferences.referencesIn(markdownFile, trackerProviders)));
     return referencesPerFile.flat().filter((reference) => !existsSync(reference.resolvedPath));
   }
 
@@ -59,17 +74,32 @@ class KitReferences {
     return path.relative(KitReferences.THIN_FACTORY_DIRECTORY, markdownFile);
   }
 
-  private static async referencesIn(markdownFile: string): Promise<KitReference[]> {
+  private static async referencesIn(markdownFile: string, trackerProviders: readonly string[]): Promise<KitReference[]> {
     const text = (await readFile(markdownFile, "utf8")).replace(KitReferences.FENCED_BLOCK, "");
     const thinFactoryPaths = [...text.matchAll(KitReferences.CODE_SPAN)]
       .map((match) => match[1] ?? "")
       .filter((codeSpan) => KitReferences.PATH_LIKE.test(codeSpan) && !KitReferences.isProjectPath(codeSpan))
+      .flatMap((codeSpan) => KitReferences.expandedPaths(codeSpan, trackerProviders))
       .map((referencedPath) => ({ markdownFile, referencedPath, resolvedPath: path.join(KitReferences.THIN_FACTORY_DIRECTORY, referencedPath) }));
     const linkedPaths = [...text.matchAll(KitReferences.LINK_TARGET)]
       .map((match) => match[1] ?? "")
       .filter((linkTarget) => !KitReferences.EXTERNAL_LINK.test(linkTarget))
       .map((referencedPath) => ({ markdownFile, referencedPath, resolvedPath: path.join(path.dirname(markdownFile), referencedPath) }));
     return [...thinFactoryPaths, ...linkedPaths];
+  }
+
+  private static async trackerProviders(): Promise<string[]> {
+    const schemaText = await readFile(path.join(KitReferences.THIN_FACTORY_DIRECTORY, KitReferences.PROJECT_CONFIG_SCHEMA_FILE), "utf8");
+    const trackerSchema = (JSON.parse(schemaText) as ProjectConfigSchema).properties.tracker;
+    const trackerVariants = [trackerSchema, ...(trackerSchema.oneOf ?? []), ...(trackerSchema.anyOf ?? [])];
+    return trackerVariants.flatMap((trackerVariant) => trackerVariant.properties?.provider?.const ?? []);
+  }
+
+  private static expandedPaths(referencedPath: string, trackerProviders: readonly string[]): string[] {
+    if (!referencedPath.includes(KitReferences.TRACKER_PROVIDER_PLACEHOLDER)) {
+      return [referencedPath];
+    }
+    return trackerProviders.map((trackerProvider) => referencedPath.replaceAll(KitReferences.TRACKER_PROVIDER_PLACEHOLDER, trackerProvider));
   }
 
   private static isVendored(markdownFile: string): boolean {
