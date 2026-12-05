@@ -31,6 +31,8 @@ const CONFIG_WITH_OWNER = "owners: [mohasarc]\n";
 
 const CONFIG_WITH_TRACKER = "tracker: { provider: linear, team: KUD }\n";
 
+const CONFIG_WITH_LINEAR_TRACKER_WITHOUT_TEAM = "tracker: { provider: linear }\n";
+
 const CONFIG_WITH_CODE_HOST = "code_host: { provider: github, repository: mohasarc/sandbox }\n";
 
 const CONFIG_FOR_GATE = `${CONFIG_WITH_CODE_HOST}${CONFIG_WITH_TRACKER}`;
@@ -843,7 +845,7 @@ describe("bin/thin-factory run", () => {
     assert.equal(outcome.stdout, "event dispatch (owner-decision) → owner-decision\nfix due: thin-factory run fix\n");
   });
 
-  it("refuses to run the Owner Decision without LINEAR_API_KEY or tracker.team, naming both, without calling an agent", async () => {
+  it("refuses to run the Owner Decision without a tracker, naming tracker, without calling an agent", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withoutConfig();
 
@@ -853,7 +855,7 @@ describe("bin/thin-factory run", () => {
     });
 
     assert.notEqual(outcome.exitCode, 0);
-    assert.match(outcome.stderr, /owner-decision needs LINEAR_API_KEY, tracker\.team$/m);
+    assert.match(outcome.stderr, /owner-decision needs tracker$/m);
     await assert.rejects(harnessStub.recordedInput());
   });
 
@@ -955,7 +957,7 @@ describe("bin/thin-factory run", () => {
     assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: KUD-1$/m);
   });
 
-  it("refuses to run the Build without LINEAR_API_KEY or tracker.team, naming both, without calling an agent", async () => {
+  it("refuses to run the Build without a tracker, naming tracker, without calling an agent", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: [] });
     const projectDirectory = await ConfiguredProject.withoutConfig();
 
@@ -965,7 +967,21 @@ describe("bin/thin-factory run", () => {
     });
 
     assert.notEqual(outcome.exitCode, 0);
-    assert.match(outcome.stderr, /LINEAR_API_KEY.*tracker\.team/);
+    assert.match(outcome.stderr, /build needs tracker$/m);
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+  });
+
+  it("refuses to run the Build on a Linear tracker without LINEAR_API_KEY or tracker.team, naming both, without calling an agent", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: [] });
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_LINEAR_TRACKER_WITHOUT_TEAM);
+
+    const outcome = await ThinFactoryExecutable.run(["run", "build"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath() },
+    });
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /build needs LINEAR_API_KEY, tracker\.team$/m);
     assert.equal(await harnessStub.recordedPickInput(), undefined);
   });
 
@@ -1089,9 +1105,9 @@ describe("bin/thin-factory run", () => {
     assert.equal(await harnessStub.recordedPickInput(), undefined);
   });
 
-  it("refuses to run the fix Build without LINEAR_API_KEY or tracker.team, naming both, without calling an agent", async () => {
+  it("refuses to run the fix Build on a Linear tracker without LINEAR_API_KEY or tracker.team, naming both, without calling an agent", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: [] });
-    const projectDirectory = await ConfiguredProject.withoutConfig();
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_LINEAR_TRACKER_WITHOUT_TEAM);
 
     const outcome = await ThinFactoryExecutable.run(["run", "fix"], {
       workingDirectory: projectDirectory,
@@ -1224,7 +1240,7 @@ describe("bin/thin-factory run", () => {
     await assert.rejects(harnessStub.recordedInput());
   });
 
-  it("refuses to run the Gate without GH_TOKEN, code_host.repository, LINEAR_API_KEY or tracker.team, naming each, without calling an agent", async () => {
+  it("refuses to run the Gate without GH_TOKEN, code_host.repository or a tracker, naming each, without calling an agent", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withoutConfig();
 
@@ -1234,7 +1250,21 @@ describe("bin/thin-factory run", () => {
     });
 
     assert.notEqual(outcome.exitCode, 0);
-    assert.match(outcome.stderr, /GH_TOKEN.*code_host\.repository.*LINEAR_API_KEY.*tracker\.team/);
+    assert.match(outcome.stderr, /gate needs GH_TOKEN, code_host\.repository, tracker$/m);
+    await assert.rejects(harnessStub.recordedInput());
+  });
+
+  it("refuses to run the Gate on a Linear tracker without GH_TOKEN, code_host.repository, LINEAR_API_KEY or tracker.team, naming each, without calling an agent", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_LINEAR_TRACKER_WITHOUT_TEAM);
+
+    const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath() },
+    });
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /gate needs GH_TOKEN, code_host\.repository, LINEAR_API_KEY, tracker\.team$/m);
     await assert.rejects(harnessStub.recordedInput());
   });
 
