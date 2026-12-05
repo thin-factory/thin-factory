@@ -25,6 +25,7 @@ import { FixStepTrigger } from "../step-run/fix-step-trigger.ts";
 import { GateStepRunner, type GateRunOutcome } from "../step-run/gate-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../step-run/step-runner.ts";
 import { LinearTracker } from "../tracker/linear/linear-tracker.ts";
+import type { Tracker } from "../tracker/tracker.ts";
 
 export interface CommandLineOutput {
   write(text: string): void;
@@ -322,9 +323,7 @@ export class ThinFactoryCommandLine {
   }
 
   private static buildStepRunnerOf(step: BuildStepName, stepRunner: StepRunner, context: StepRunContext, command: Command): BuildStepRunner {
-    const trackerResult = LinearTracker.of(context.config, context.environment, context.thinFactoryDirectory);
-    if (!trackerResult.configured) command.error(`error: ${step} needs ${trackerResult.missingSettings.join(", ")}`, { code: "thinFactory.buildUnconfigured" });
-    const { tracker } = trackerResult;
+    const tracker = ThinFactoryCommandLine.trackerOf(step, context, command, "thinFactory.buildUnconfigured");
     return new BuildStepRunner({
       stepRunner,
       capsSnapshotReader: new CapsSnapshotReader(tracker.statusCounter, () => new Date()),
@@ -335,9 +334,7 @@ export class ThinFactoryCommandLine {
   }
 
   private static fixStepTriggerOf(step: StepName, context: StepRunContext, command: Command): FixStepTrigger {
-    const trackerResult = LinearTracker.of(context.config, context.environment, context.thinFactoryDirectory);
-    if (!trackerResult.configured) command.error(`error: ${step} needs ${trackerResult.missingSettings.join(", ")}`, { code: "thinFactory.trackerUnconfigured" });
-    const { tracker } = trackerResult;
+    const tracker = ThinFactoryCommandLine.trackerOf(step, context, command, "thinFactory.trackerUnconfigured");
     return new FixStepTrigger({
       capsSnapshotReader: new CapsSnapshotReader(tracker.statusCounter, () => new Date()),
       statusCounter: tracker.statusCounter,
@@ -348,10 +345,14 @@ export class ThinFactoryCommandLine {
 
   private static buildStepTriggerOf(step: StepName, context: StepRunContext, command: Command): BuildStepTrigger | undefined {
     if (!BuildStepTrigger.startsBuildsBetweenTicks(context.config)) return undefined;
-    const trackerResult = LinearTracker.of(context.config, context.environment, context.thinFactoryDirectory);
-    if (!trackerResult.configured) command.error(`error: ${step} needs ${trackerResult.missingSettings.join(", ")}`, { code: "thinFactory.trackerUnconfigured" });
-    const { statusCounter } = trackerResult.tracker;
+    const { statusCounter } = ThinFactoryCommandLine.trackerOf(step, context, command, "thinFactory.trackerUnconfigured");
     return new BuildStepTrigger({ capsSnapshotReader: new CapsSnapshotReader(statusCounter, () => new Date()), statusCounter });
+  }
+
+  private static trackerOf(step: StepName, context: StepRunContext, command: Command, errorCode: string): Tracker {
+    const trackerResult = LinearTracker.of(context.config, context.environment, context.thinFactoryDirectory);
+    if (!trackerResult.configured) command.error(`error: ${step} needs ${trackerResult.missingSettings.join(", ")}`, { code: errorCode });
+    return trackerResult.tracker;
   }
 
   private static statusLineWriterOf(context: StepRunContext): PullRequestStatusLineWriter | undefined {
