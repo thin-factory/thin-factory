@@ -42,6 +42,10 @@ export class GithubProjectScope {
     return isSameOrganization && projectNode.number === this.project.number;
   }
 
+  isThisRepository(nameWithOwner: string): boolean {
+    return nameWithOwner.toLowerCase() === this.repository.toLowerCase();
+  }
+
   statusOnThisProject(projectItems: readonly GithubProjectItem[]): string | undefined {
     const projectItem = projectItems.find((item) => this.isThisProject(item.project));
     if (projectItem === undefined) return undefined;
