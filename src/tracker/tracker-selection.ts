@@ -7,6 +7,6 @@ export class TrackerSelection {
 
   static of(config: ProjectConfig, environment: NodeJS.ProcessEnv, thinFactoryDirectory: string): TrackerResult {
     if (config.tracker === undefined) return { configured: false, missingSettings: [TrackerSelection.TRACKER_SETTING] };
-    return LinearTracker.of(config, environment, thinFactoryDirectory);
+    return LinearTracker.of(config.tracker, environment, thinFactoryDirectory);
   }
 }

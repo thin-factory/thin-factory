@@ -1,4 +1,4 @@
-import type { ProjectConfig } from "../../project-config/project-config.ts";
+import type { LinearTrackerConfig } from "../../project-config/project-config.ts";
 import type { TrackerResult } from "../tracker.ts";
 import { LinearGuardClient } from "./linear-guard-client.ts";
 import { LinearIssueClaim } from "./linear-issue-claim.ts";
@@ -11,10 +11,10 @@ export class LinearTracker {
 
   private static readonly TEAM_SETTING = "tracker.team";
 
-  static of(config: ProjectConfig, environment: NodeJS.ProcessEnv, thinFactoryDirectory: string): TrackerResult {
+  static of(trackerConfig: LinearTrackerConfig, environment: NodeJS.ProcessEnv, thinFactoryDirectory: string): TrackerResult {
     const apiKeyValue = environment[LinearTracker.API_KEY_VARIABLE];
     const apiKey = apiKeyValue === "" ? undefined : apiKeyValue;
-    const team = config.tracker?.team;
+    const { team } = trackerConfig;
     const isConfigured = apiKey !== undefined && team !== undefined;
     if (!isConfigured) {
       const settings = [
