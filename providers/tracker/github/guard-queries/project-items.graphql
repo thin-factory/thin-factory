@@ -1,0 +1,28 @@
+query ProjectItems($organization: String!, $number: Int!, $first: Int!, $after: String) {
+  organization(login: $organization) {
+    projectV2(number: $number) {
+      items(first: $first, after: $after) {
+        nodes {
+          fieldValueByName(name: "Status") {
+            ... on ProjectV2ItemFieldSingleSelectValue {
+              name
+            }
+          }
+          content {
+            __typename
+            ... on Issue {
+              number
+              repository {
+                nameWithOwner
+              }
+            }
+          }
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+      }
+    }
+  }
+}
