@@ -14,6 +14,7 @@ The Project's code lives in one GitHub repository, `code_host.repository` in `.t
 - **PR title**: a product-level summary ending with the Issue's reference in a PR title as the Tracker docs define it, for example `Show testimonial count on the wall header (<reference>)`.
 - **PR description**: the Decision Brief (`kits/shared/decision-brief.md`).
 - **Link to the Issue**: the identifier in the branch name and in the Decision Brief's Why, and the reference in the title.
+- **No closing keyword**: a Thin Factory PR's title and description never put a closing keyword (`Closes`, `Fixes`, `Resolves` or another form of them) before an Issue reference. Only the Thin Factory and the Owners move an Issue, never a merge.
 
 ## Gate result
 
