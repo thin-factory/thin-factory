@@ -36,6 +36,11 @@ export interface LinearTrackerConfig {
   readonly team: string | undefined;
 }
 
+export interface GithubProjectReference {
+  readonly organization: string;
+  readonly number: number;
+}
+
 export type TrackerConfig = LinearTrackerConfig;
 
 export interface CodeHostConfig {
