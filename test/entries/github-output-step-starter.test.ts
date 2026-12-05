@@ -14,19 +14,19 @@ class GithubOutputFile {
 }
 
 describe("GithubOutputStepStarter.start", () => {
-  it("appends the due Step and its Issue to GITHUB_OUTPUT", async () => {
+  it("appends every due Step, with its Issue when named, to GITHUB_OUTPUT as one start_requests JSON list", async () => {
     const outputFile = await GithubOutputFile.withSelectedSteps();
 
-    await new GithubOutputStepStarter(outputFile).start({ step: "fix", issue: "KUD-42" });
+    await new GithubOutputStepStarter(outputFile).start([{ step: "build", issue: "KUD-42" }, { step: "fix" }]);
 
-    assert.equal(await readFile(outputFile, "utf8"), 'steps=["gate"]\nstart_step=fix\nstart_issue=KUD-42\n');
+    assert.equal(await readFile(outputFile, "utf8"), 'steps=["gate"]\nstart_requests=[{"step":"build","issue":"KUD-42"},{"step":"fix"}]\n');
   });
 
-  it("appends only the due Step when no Issue is named", async () => {
+  it("appends nothing when no Step is due", async () => {
     const outputFile = await GithubOutputFile.withSelectedSteps();
 
-    await new GithubOutputStepStarter(outputFile).start({ step: "fix" });
+    await new GithubOutputStepStarter(outputFile).start([]);
 
-    assert.equal(await readFile(outputFile, "utf8"), 'steps=["gate"]\nstart_step=fix\n');
+    assert.equal(await readFile(outputFile, "utf8"), 'steps=["gate"]\n');
   });
 });

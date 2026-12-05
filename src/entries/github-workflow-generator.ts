@@ -143,17 +143,20 @@ export class GithubWorkflowGenerator {
   }
 
   private static followUpStartStep(): object {
-    const stepOutput = `steps.${GithubWorkflowGenerator.RUN_STEP_ID}.outputs.${GithubOutputStepStarter.STEP_OUTPUT}`;
-    const issueOutput = `steps.${GithubWorkflowGenerator.RUN_STEP_ID}.outputs.${GithubOutputStepStarter.ISSUE_OUTPUT}`;
+    const startRequestsOutput = `steps.${GithubWorkflowGenerator.RUN_STEP_ID}.outputs.${GithubOutputStepStarter.START_REQUESTS_OUTPUT}`;
     return {
-      name: "Start the follow-up Step",
-      if: `\${{ !cancelled() && ${stepOutput} != '' }}`,
-      run: `gh workflow run ${GithubWorkflowGenerator.WORKFLOW_FILE_NAME} --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f step="$START_STEP" \${START_ISSUE:+-f "issue=$START_ISSUE"}`,
+      name: "Start the follow-up Steps",
+      if: `\${{ !cancelled() && ${startRequestsOutput} != '' }}`,
+      run: [
+        `jq -r '.[] | [.step, .issue // ""] | @tsv' <<< "$START_REQUESTS" | while IFS=$'\\t' read -r step issue; do`,
+        `  gh workflow run ${GithubWorkflowGenerator.WORKFLOW_FILE_NAME} --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f step="$step" \${issue:+-f "issue=$issue"}`,
+        "done",
+        "",
+      ].join("\n"),
       env: {
         GH_TOKEN: GithubWorkflowGenerator.FOLLOW_UP_START_TOKEN,
         DEFAULT_BRANCH: "${{ github.event.repository.default_branch || github.ref_name }}",
-        START_STEP: `\${{ ${stepOutput} }}`,
-        START_ISSUE: `\${{ ${issueOutput} }}`,
+        START_REQUESTS: `\${{ ${startRequestsOutput} }}`,
       },
     };
   }

@@ -2,9 +2,7 @@ import { appendFile } from "node:fs/promises";
 import type { StepStarter, StepStartRequest } from "./step-starter.ts";
 
 export class GithubOutputStepStarter implements StepStarter {
-  static readonly STEP_OUTPUT = "start_step";
-
-  static readonly ISSUE_OUTPUT = "start_issue";
+  static readonly START_REQUESTS_OUTPUT = "start_requests";
 
   private readonly outputFilePath: string;
 
@@ -12,9 +10,8 @@ export class GithubOutputStepStarter implements StepStarter {
     this.outputFilePath = outputFilePath;
   }
 
-  async start(request: StepStartRequest): Promise<void> {
-    const stepLine = `${GithubOutputStepStarter.STEP_OUTPUT}=${request.step}\n`;
-    const issueLine = request.issue === undefined ? "" : `${GithubOutputStepStarter.ISSUE_OUTPUT}=${request.issue}\n`;
-    await appendFile(this.outputFilePath, `${stepLine}${issueLine}`);
+  async start(requests: readonly StepStartRequest[]): Promise<void> {
+    if (requests.length === 0) return;
+    await appendFile(this.outputFilePath, `${GithubOutputStepStarter.START_REQUESTS_OUTPUT}=${JSON.stringify(requests)}\n`);
   }
 }

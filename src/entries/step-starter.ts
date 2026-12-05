@@ -6,5 +6,5 @@ export interface StepStartRequest {
 }
 
 export interface StepStarter {
-  start(request: StepStartRequest): Promise<void>;
+  start(requests: readonly StepStartRequest[]): Promise<void>;
 }

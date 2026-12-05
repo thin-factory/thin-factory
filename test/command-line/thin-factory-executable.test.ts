@@ -371,7 +371,7 @@ describe("bin/thin-factory entry github", () => {
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
     assert.equal(outcome.stdout, "event pr.review (pr thin-factory/KUD-42, actor mohasarc, state changes_requested) → owner-decision\n");
-    assert.equal(await readFile(outputFile, "utf8"), "start_step=fix\nstart_issue=KUD-42\n");
+    assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"fix","issue":"KUD-42"}]\n');
   });
 
   it("writes the fix due to GITHUB_OUTPUT after a Gate failure leaves the PR's Issue in Needs Fix", async () => {
@@ -403,7 +403,7 @@ describe("bin/thin-factory entry github", () => {
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.equal(await readFile(outputFile, "utf8"), "start_step=fix\nstart_issue=KUD-42\n");
+    assert.equal(await readFile(outputFile, "utf8"), 'start_requests=[{"step":"fix","issue":"KUD-42"}]\n');
   });
 
   it("writes no fix due to GITHUB_OUTPUT when max_fix_builds_per_day is reached or 0", async () => {
