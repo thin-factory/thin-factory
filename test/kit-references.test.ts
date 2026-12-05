@@ -111,6 +111,20 @@ class KitReferences {
   }
 }
 
+class NameMatches {
+  static async in(markdownFiles: readonly string[], namePattern: RegExp): Promise<string[]> {
+    const namesPerFile = await Promise.all(markdownFiles.map((markdownFile) => NameMatches.inFile(markdownFile, namePattern)));
+    return namesPerFile.flat();
+  }
+
+  private static async inFile(markdownFile: string, namePattern: RegExp): Promise<string[]> {
+    const lines = (await readFile(markdownFile, "utf8")).split("\n");
+    return lines.flatMap((line, index) =>
+      [...line.matchAll(namePattern)].map((match) => `${KitReferences.relativePath(markdownFile)}:${String(index + 1)}: ${match[0]}`),
+    );
+  }
+}
+
 class HarnessNeutrality {
   private static readonly AGENT_READ_DIRECTORIES = ["kits", "providers", "skills"].map((directory) => `${directory}${path.sep}`);
 
@@ -123,15 +137,7 @@ class HarnessNeutrality {
   }
 
   static async harnessSpecificNames(markdownFiles: readonly string[]): Promise<string[]> {
-    const namesPerFile = await Promise.all(markdownFiles.map((markdownFile) => HarnessNeutrality.harnessSpecificNamesIn(markdownFile)));
-    return namesPerFile.flat();
-  }
-
-  private static async harnessSpecificNamesIn(markdownFile: string): Promise<string[]> {
-    const lines = (await readFile(markdownFile, "utf8")).split("\n");
-    return lines.flatMap((line, index) =>
-      [...line.matchAll(HarnessNeutrality.HARNESS_SPECIFIC_NAME)].map((match) => `${KitReferences.relativePath(markdownFile)}:${String(index + 1)}: ${match[0]}`),
-    );
+    return NameMatches.in(markdownFiles, HarnessNeutrality.HARNESS_SPECIFIC_NAME);
   }
 }
 
