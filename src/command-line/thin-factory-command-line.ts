@@ -24,8 +24,8 @@ import { BuildStepTrigger } from "../step-run/build-step-trigger.ts";
 import { FixStepTrigger } from "../step-run/fix-step-trigger.ts";
 import { GateStepRunner, type GateRunOutcome } from "../step-run/gate-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../step-run/step-runner.ts";
-import { LinearTracker } from "../tracker/linear/linear-tracker.ts";
 import type { Tracker } from "../tracker/tracker.ts";
+import { TrackerSelection } from "../tracker/tracker-selection.ts";
 
 export interface CommandLineOutput {
   write(text: string): void;
@@ -350,7 +350,7 @@ export class ThinFactoryCommandLine {
   }
 
   private static trackerOf(step: StepName, context: StepRunContext, command: Command, errorCode: string): Tracker {
-    const trackerResult = LinearTracker.of(context.config, context.environment, context.thinFactoryDirectory);
+    const trackerResult = TrackerSelection.of(context.config, context.environment, context.thinFactoryDirectory);
     if (!trackerResult.configured) command.error(`error: ${step} needs ${trackerResult.missingSettings.join(", ")}`, { code: errorCode });
     return trackerResult.tracker;
   }
@@ -372,7 +372,7 @@ export class ThinFactoryCommandLine {
   private static gateStepRunnerOf(stepRunner: StepRunner, context: StepRunContext, command: Command): GateStepRunner {
     const token = ThinFactoryCommandLine.githubTokenOf(context);
     const repository = context.config.codeHost?.repository;
-    const trackerResult = LinearTracker.of(context.config, context.environment, context.thinFactoryDirectory);
+    const trackerResult = TrackerSelection.of(context.config, context.environment, context.thinFactoryDirectory);
     const isGateConfigured = token !== undefined && repository !== undefined && trackerResult.configured;
     if (!isGateConfigured) {
       const codeHostSettings = [
