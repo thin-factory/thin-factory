@@ -83,7 +83,7 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 
 ### Credentials (spec §7.7)
 
-- Step agents hold the Project's Linear key and the Thin Factory tokens. A misled agent can edit Issues or push to Thin Factory branches. It can't merge past the default branch rules, change workflows or deploy.
+- Step agents hold the Thin Factory tokens and, on Linear, the Project's Linear key; on GitHub Issues the tokens themselves reach the Tracker. A misled agent can edit Issues or push to Thin Factory branches. It can't merge past the default branch rules, change workflows or deploy.
 - A Project workflow that runs on pushes or PRs of Thin Factory branches runs code a Build wrote, with every secret that workflow reads.
 
 ## Unverified against real Providers
