@@ -381,7 +381,7 @@ export class ThinFactoryCommandLine {
       ];
       const missingCodeHostSettings = codeHostSettings.filter((setting) => !setting.isSet).map((setting) => setting.name);
       const missingTrackerSettings = trackerResult.configured ? [] : trackerResult.missingSettings;
-      const missingSettings = [...missingCodeHostSettings, ...missingTrackerSettings];
+      const missingSettings = [...new Set([...missingCodeHostSettings, ...missingTrackerSettings])];
       command.error(`error: gate needs ${missingSettings.join(", ")}`, { code: "thinFactory.gateUnconfigured" });
     }
     const githubClient = new GithubGuardClient({ repository, token, fetchImplementation: fetch });
