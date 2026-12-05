@@ -42,7 +42,7 @@ Leave out what the Thin Factory would reject anyway, so the list stays short:
 - Issues with an open Blocker: one not Done or Canceled.
 - Parents of Sub-Issues. Their Sub-Issues are built instead.
 
-When your prompt's Thin Factory Event is a `dispatch` with an `issue`, the Owner asked for that Issue. It is only a hint: put it first when it is in the status your Step picks from. When it is not, rank as usual and don't change it.
+When your prompt's Thin Factory Event is a `dispatch` of the `fix` Step with an `issue`, the Owner asked for that Issue. It is only a hint: put it first when it is in Needs Fix. When it is not, rank as usual and don't change it. A `build` dispatched with an `issue` has no pick call: the Thin Factory checks and builds that Issue itself.
 
 ## 3. Write the pick file
 

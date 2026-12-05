@@ -88,3 +88,27 @@ describe("CapsGuard.beforePick for the fix Step", () => {
     assert.deepEqual(CapsGuard.beforePick(snapshot, CAPS, "fix"), { kind: "within" });
   });
 });
+
+describe("CapsGuard.beforeClaimingNamedIssue", () => {
+  it("passes below max_in_review, max_builds_per_day and max_building", () => {
+    assert.deepEqual(CapsGuard.beforeClaimingNamedIssue(BELOW_EVERY_CAP, CAPS), { kind: "within" });
+  });
+
+  it("idles at max_in_review, naming the cap and its counts", () => {
+    const snapshot = { ...BELOW_EVERY_CAP, inReviewCount: 3 };
+
+    assert.deepEqual(CapsGuard.beforeClaimingNamedIssue(snapshot, CAPS), { kind: "idle", reason: "max_in_review reached (3/3)" });
+  });
+
+  it("idles at max_builds_per_day, naming the cap and its counts", () => {
+    const snapshot = { ...BELOW_EVERY_CAP, buildsStartedToday: 3 };
+
+    assert.deepEqual(CapsGuard.beforeClaimingNamedIssue(snapshot, CAPS), { kind: "idle", reason: "max_builds_per_day reached (3/3)" });
+  });
+
+  it("idles at max_building, naming the cap and its counts", () => {
+    const snapshot = { ...BELOW_EVERY_CAP, inProgressCount: 1 };
+
+    assert.deepEqual(CapsGuard.beforeClaimingNamedIssue(snapshot, CAPS), { kind: "idle", reason: "max_building reached (1/1)" });
+  });
+});

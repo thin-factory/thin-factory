@@ -5,6 +5,7 @@ import { AgentRunner } from "../../src/agent-run/agent-runner.ts";
 import { ProcessRunner } from "../../src/agent-run/process-runner.ts";
 import type { CapsSnapshot } from "../../src/guards/caps-guard.ts";
 import { CapsSnapshotReader } from "../../src/guards/caps-snapshot-reader.ts";
+import type { BuildStepName } from "../../src/routing/thin-factory-event.ts";
 import { BuildStepRunner } from "../../src/step-run/build-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../../src/step-run/step-runner.ts";
 import type { TrackerIssueClaim } from "../../src/tracker/tracker-issue-claim.ts";
@@ -56,6 +57,10 @@ class PickCandidates {
   static needsFix(identifier: string): PickCandidate {
     return PickCandidates.todo(identifier, { statusName: "Needs Fix" });
   }
+
+  static inProgress(identifier: string): PickCandidate {
+    return PickCandidates.todo(identifier, { statusName: "In Progress" });
+  }
 }
 
 const BELOW_EVERY_CAP: CapsSnapshot = { inProgressCount: 0, fixingCount: 0, inReviewCount: 0, buildsStartedToday: 0, fixBuildsStartedToday: 0 };
@@ -63,7 +68,7 @@ const BELOW_EVERY_CAP: CapsSnapshot = { inProgressCount: 0, fixingCount: 0, inRe
 class StubCapsSnapshotReader extends CapsSnapshotReader {
   private readonly snapshots: readonly CapsSnapshot[];
 
-  private readCount = 0;
+  readCount = 0;
 
   constructor(...snapshots: readonly CapsSnapshot[]) {
     super(new UnreachableStatusCounter(), () => new Date());
@@ -123,6 +128,10 @@ class BuildRun {
       environment: { PATH: harnessStub.searchPath() },
       config: await ConfiguredProject.validConfigOf(projectDirectory),
     };
+  }
+
+  static async dispatchedContext(harnessStub: HarnessStub, step: BuildStepName, issue: string): Promise<StepRunContext> {
+    return { ...(await BuildRun.context(harnessStub)), event: { kind: "dispatch", step, issue } };
   }
 
   static runnerOf(
@@ -256,6 +265,124 @@ describe("BuildStepRunner.run for the build Step", () => {
     const outcome = await BuildRun.runnerOf(pickReader, issueClaim).run(await BuildRun.context(harnessStub), "build");
 
     assert.deepEqual(outcome, { kind: "idle", reason: "no eligible pick (kud-5 not found in the team, KUD-3 held, OPS-7 not found in the team)" });
+  });
+});
+
+describe("BuildStepRunner.run for the build Step dispatched with an Issue", () => {
+  it("runs only the build call for the In Progress Issue, without reading caps or claiming", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"] });
+    const pickReader = new StubPickReader([PickCandidates.inProgress("KUD-42")]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+    const capsSnapshotReader = new StubCapsSnapshotReader(BELOW_EVERY_CAP);
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim, { capsSnapshotReader }).run(await BuildRun.dispatchedContext(harnessStub, "build", "KUD-42"), "build");
+
+    assert.deepEqual(outcome, { kind: "built", identifier: "KUD-42", agentOutcome: { kind: "succeeded" } });
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.equal(capsSnapshotReader.readCount, 0);
+    assert.deepEqual(issueClaim.claims, []);
+    assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: KUD-42$/m);
+  });
+
+  it("claims the Todo Issue into In Progress, then runs the build call for it, without a pick call", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-5"] });
+    const pickReader = new StubPickReader([PickCandidates.todo("KUD-42")]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim).run(await BuildRun.dispatchedContext(harnessStub, "build", "KUD-42"), "build");
+
+    assert.deepEqual(outcome, { kind: "built", identifier: "KUD-42", agentOutcome: { kind: "succeeded" } });
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.deepEqual(issueClaim.claims, [{ issueId: "id-KUD-42", statusName: "In Progress", afterBuildCall: false }]);
+    assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: KUD-42$/m);
+  });
+
+  it("idles without claiming or any agent call when the Todo Issue is held", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-42"] });
+    const pickReader = new StubPickReader([PickCandidates.todo("KUD-42", { labelNames: ["owner-held"] })]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim).run(await BuildRun.dispatchedContext(harnessStub, "build", "KUD-42"), "build");
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "no eligible pick (KUD-42 held)" });
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.deepEqual(issueClaim.claims, []);
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
+
+  it("idles without claiming or any agent call while the Todo Issue's Blocker is open", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-42"] });
+    const pickReader = new StubPickReader([PickCandidates.todo("KUD-42", { blockers: [{ identifier: "KUD-41", finished: false }] })]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim).run(await BuildRun.dispatchedContext(harnessStub, "build", "KUD-42"), "build");
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "no eligible pick (KUD-42 blocked by KUD-41)" });
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.deepEqual(issueClaim.claims, []);
+  });
+
+  it("idles at max_building without claiming or any agent call when the Todo Issue would exceed it", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-42"] });
+    const pickReader = new StubPickReader([PickCandidates.todo("KUD-42")]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+    const capsSnapshotReader = new StubCapsSnapshotReader({ ...BELOW_EVERY_CAP, inProgressCount: 1 });
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim, { capsSnapshotReader }).run(await BuildRun.dispatchedContext(harnessStub, "build", "KUD-42"), "build");
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "max_building reached (1/1)" });
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.deepEqual(issueClaim.claims, []);
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
+
+  it("idles at max_in_review without claiming or any agent call for the Todo Issue", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-42"] });
+    const pickReader = new StubPickReader([PickCandidates.todo("KUD-42")]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+    const capsSnapshotReader = new StubCapsSnapshotReader({ ...BELOW_EVERY_CAP, inReviewCount: 3 });
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim, { capsSnapshotReader }).run(await BuildRun.dispatchedContext(harnessStub, "build", "KUD-42"), "build");
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "max_in_review reached (3/3)" });
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.deepEqual(issueClaim.claims, []);
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
+
+  it("idles without any agent call when the Issue is in neither Todo nor In Progress, naming its status", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-42"] });
+    const pickReader = new StubPickReader([PickCandidates.todo("KUD-42", { statusName: "In Review" })]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim).run(await BuildRun.dispatchedContext(harnessStub, "build", "KUD-42"), "build");
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "KUD-42 not in Todo or In Progress (In Review)" });
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.deepEqual(issueClaim.claims, []);
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
+
+  it("idles without any agent call when Linear doesn't return the Issue for the team", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-42"] });
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+
+    const outcome = await BuildRun.runnerOf(new StubPickReader([]), issueClaim).run(await BuildRun.dispatchedContext(harnessStub, "build", "KUD-42"), "build");
+
+    assert.deepEqual(outcome, { kind: "idle", reason: "KUD-42 not found in the team" });
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.equal(await harnessStub.recordedBuildInput(), undefined);
+  });
+
+  it("leaves the fix Step dispatched with an Issue to its pick call", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
+    const pickReader = new StubPickReader([PickCandidates.needsFix("KUD-7")]);
+    const issueClaim = new RecordingIssueClaim(harnessStub);
+
+    const outcome = await BuildRun.runnerOf(pickReader, issueClaim).run(await BuildRun.dispatchedContext(harnessStub, "fix", "KUD-7"), "fix");
+
+    assert.deepEqual(outcome, { kind: "built", identifier: "KUD-7", agentOutcome: { kind: "succeeded" } });
+    assert.match((await harnessStub.recordedPickInput()) ?? "", /^Build call: pick\n- picks from: Needs Fix$/m);
   });
 });
 

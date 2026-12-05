@@ -5,7 +5,7 @@ import type { AgentRunOutcome } from "../agent-run/agent-runner.ts";
 import { CapsGuard } from "../guards/caps-guard.ts";
 import type { CapsSnapshotReader } from "../guards/caps-snapshot-reader.ts";
 import { PickGuard, type PickRejection } from "../guards/pick-guard.ts";
-import type { BuildStepName } from "../routing/thin-factory-event.ts";
+import type { BuildStepName, ThinFactoryEvent } from "../routing/thin-factory-event.ts";
 import type { TrackerIssueClaim } from "../tracker/tracker-issue-claim.ts";
 import type { PickCandidate, TrackerPickReader } from "../tracker/tracker-pick-reader.ts";
 import type { TrackerStatusCounter } from "../tracker/tracker-status-counter.ts";
@@ -41,6 +41,29 @@ export class BuildStepRunner {
   }
 
   async run(context: StepRunContext, step: BuildStepName): Promise<BuildRunOutcome> {
+    const namedIssue = BuildStepRunner.namedIssueOf(context.event, step);
+    if (namedIssue !== undefined) return this.runNamedIssue(context, namedIssue);
+    return this.runPicked(context, step);
+  }
+
+  private async runNamedIssue(context: StepRunContext, identifier: string): Promise<BuildRunOutcome> {
+    const [candidate] = await this.collaborators.pickReader.read([identifier]);
+    if (candidate === undefined) return { kind: "idle", reason: `${identifier} ${BuildStepRunner.NOT_FOUND_REASON}` };
+    if (candidate.statusName === PickGuard.IN_PROGRESS_STATUS) return this.buildClaimedIssue(context, "build", candidate.identifier);
+    if (candidate.statusName === PickGuard.TODO_STATUS) return this.claimAndBuild(context, candidate);
+    return { kind: "idle", reason: `${candidate.identifier} not in ${PickGuard.TODO_STATUS} or ${PickGuard.IN_PROGRESS_STATUS} (${candidate.statusName})` };
+  }
+
+  private async claimAndBuild(context: StepRunContext, candidate: PickCandidate): Promise<BuildRunOutcome> {
+    const capsVerdict = CapsGuard.beforeClaimingNamedIssue(await this.collaborators.capsSnapshotReader.read(), context.config.caps);
+    if (capsVerdict.kind === "idle") return capsVerdict;
+    const pickResult = PickGuard.firstEligible([candidate], "build");
+    if (pickResult.kind === "idle") return { kind: "idle", reason: BuildStepRunner.idleReasonOf(pickResult.rejections) };
+    await this.collaborators.issueClaim.moveTo(candidate.issueId, pickResult.claimStatus);
+    return this.buildClaimedIssue(context, "build", candidate.identifier);
+  }
+
+  private async runPicked(context: StepRunContext, step: BuildStepName): Promise<BuildRunOutcome> {
     const capsSnapshot = await this.collaborators.capsSnapshotReader.read();
     const capsBeforePick = CapsGuard.beforePick(capsSnapshot, context.config.caps, step);
     if (capsBeforePick.kind === "idle") return capsBeforePick;
@@ -70,8 +93,17 @@ export class BuildStepRunner {
     }
     const { candidate, claimStatus } = pickResult;
     await this.collaborators.issueClaim.moveTo(candidate.issueId, claimStatus);
-    const agentOutcome = await this.collaborators.stepRunner.run(step, context, { buildCall: { section: "build", issue: candidate.identifier } });
-    return { kind: "built", identifier: candidate.identifier, agentOutcome };
+    return this.buildClaimedIssue(context, step, candidate.identifier);
+  }
+
+  private async buildClaimedIssue(context: StepRunContext, step: BuildStepName, identifier: string): Promise<BuildRunOutcome> {
+    const agentOutcome = await this.collaborators.stepRunner.run(step, context, { buildCall: { section: "build", issue: identifier } });
+    return { kind: "built", identifier, agentOutcome };
+  }
+
+  private static namedIssueOf(event: ThinFactoryEvent, step: BuildStepName): string | undefined {
+    if (step !== "build" || event.kind !== "dispatch") return undefined;
+    return event.issue;
   }
 
   private countNeedsFix(): Promise<number> {

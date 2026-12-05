@@ -701,10 +701,26 @@ describe("bin/thin-factory run", () => {
     assert.equal(await harnessStub.recordedPickInput(), undefined);
   });
 
-  it("idles the Build when the agent picks a Needs Fix Issue, leaving it to the fix Build", async () => {
+  it("runs only the build call for the In Progress Issue named by --issue", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: [] });
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
+    const inProgressIssue = { id: "id-KUD-42", identifier: "KUD-42", state: { name: "In Progress" }, labels: { nodes: [] }, inverseRelations: { nodes: [] }, children: { nodes: [] } };
+
+    const outcome = await ThinFactoryExecutable.run(["run", "build", "--issue", "KUD-42"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), LINEAR_API_KEY: "lin_api_key", ...LinearApiPreload.environmentOf({ PickCandidates: { data: { issues: { nodes: [inProgressIssue] } } } }) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (build) → build\n");
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: KUD-42$/m);
+  });
+
+  it("idles the Build without any agent call when --issue names a Needs Fix Issue, leaving it to the fix Build", async () => {
     const harnessStub = await HarnessStub.installPicking({ picked: ["KUD-7"] });
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_TRACKER);
-    const linearAnswers = { IssuesByStatus: NO_ISSUES, MovesIntoStatusSince: NO_ISSUES, ...FixBuildAnswers.claimingNeedsFixIssue("KUD-7") };
+    const linearAnswers = FixBuildAnswers.claimingNeedsFixIssue("KUD-7");
 
     const outcome = await ThinFactoryExecutable.run(["run", "build", "--issue", "KUD-7"], {
       workingDirectory: projectDirectory,
@@ -712,7 +728,8 @@ describe("bin/thin-factory run", () => {
     });
 
     assert.equal(outcome.exitCode, 0, outcome.stderr);
-    assert.match(outcome.stdout, /^build: idle, no eligible pick \(KUD-7 not in Todo \(Needs Fix\)\)$/m);
+    assert.equal(outcome.stdout, "event dispatch (build) → build\nbuild: idle, KUD-7 not in Todo or In Progress (Needs Fix)\n");
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
     assert.equal(await harnessStub.recordedBuildInput(), undefined);
   });
 
