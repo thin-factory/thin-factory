@@ -33,6 +33,8 @@ const CONFIG_WITH_TRACKER = "tracker: { provider: linear, team: KUD }\n";
 
 const CONFIG_WITH_LINEAR_TRACKER_WITHOUT_TEAM = "tracker: { provider: linear }\n";
 
+const CONFIG_WITH_GITHUB_TRACKER_AND_ISSUES_REPOSITORY = "tracker: { provider: github, project: acme/7, repository: acme/issues }\n";
+
 const CONFIG_WITH_CODE_HOST = "code_host: { provider: github, repository: mohasarc/sandbox }\n";
 
 const CONFIG_FOR_GATE = `${CONFIG_WITH_CODE_HOST}${CONFIG_WITH_TRACKER}`;
@@ -1265,6 +1267,20 @@ describe("bin/thin-factory run", () => {
 
     assert.notEqual(outcome.exitCode, 0);
     assert.match(outcome.stderr, /gate needs GH_TOKEN, code_host\.repository, LINEAR_API_KEY, tracker\.team$/m);
+    await assert.rejects(harnessStub.recordedInput());
+  });
+
+  it("refuses to run the Gate on a GitHub tracker without GH_TOKEN or code_host.repository, naming GH_TOKEN once, without calling an agent", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_GITHUB_TRACKER_AND_ISSUES_REPOSITORY);
+
+    const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath() },
+    });
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /gate needs GH_TOKEN, code_host\.repository$/m);
     await assert.rejects(harnessStub.recordedInput());
   });
 
