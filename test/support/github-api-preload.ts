@@ -21,6 +21,14 @@ export class GithubApiPreload {
 
   private static readonly ANSWERED_BY_PATH_ALONE = "GET";
 
+  private static readonly GRAPHQL_PATH = "/graphql";
+
+  private static readonly GRAPHQL_KEY_PREFIX = "graphql";
+
+  private static readonly OPERATION_NAME_PATTERN = /^\s*(?:query|mutation)\s+(\w+)/;
+
+  private static readonly GRAPHQL_KEY_VARIABLE = "number";
+
   static environmentOf(answers: GithubPreloadAnswers): NodeJS.ProcessEnv {
     const preloadUrl = pathToFileURL(fileURLToPath(import.meta.url)).href;
     return { NODE_OPTIONS: `--import=${preloadUrl}`, [GithubApiPreload.ANSWERS_VARIABLE]: JSON.stringify(answers) };
@@ -49,10 +57,19 @@ export class GithubApiPreload {
       if (!url.startsWith(GithubApiPreload.API_URL)) return realFetch(input, init);
       const request = { method: init?.method ?? GithubApiPreload.ANSWERED_BY_PATH_ALONE, path: url.slice(GithubApiPreload.API_URL.length), body: GithubApiPreload.bodyOf(init) };
       if (requestLogPath !== undefined) appendFileSync(requestLogPath, `${JSON.stringify(request)}\n`);
-      const answer = answers[GithubApiPreload.answerKeyOf(request)];
+      const answer = GithubApiPreload.answerOf(answers, request);
       if (answer === undefined) return Promise.resolve(Response.json({ message: "Not Found" }, { status: GithubApiPreload.NOT_FOUND_STATUS }));
       return Promise.resolve(Response.json(answer));
     };
+  }
+
+  private static answerOf(answers: GithubPreloadAnswers, request: RecordedGithubPreloadRequest): unknown {
+    if (request.path !== GithubApiPreload.GRAPHQL_PATH) return answers[GithubApiPreload.answerKeyOf(request)];
+    const { query, variables } = request.body as { readonly query?: string; readonly variables?: Readonly<Record<string, unknown>> };
+    const operationKey = `${GithubApiPreload.GRAPHQL_KEY_PREFIX}:${GithubApiPreload.OPERATION_NAME_PATTERN.exec(query ?? "")?.[1] ?? ""}`;
+    const keyVariable = variables?.[GithubApiPreload.GRAPHQL_KEY_VARIABLE];
+    const keyedAnswer = typeof keyVariable === "number" ? answers[`${operationKey}:${String(keyVariable)}`] : undefined;
+    return keyedAnswer ?? answers[operationKey];
   }
 
   private static answerKeyOf(request: RecordedGithubPreloadRequest): string {
