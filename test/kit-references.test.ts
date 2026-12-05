@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
@@ -112,6 +113,15 @@ describe("Kit references", () => {
 
     assert.notEqual(markdownFiles.length, 0);
     assert.deepEqual(unresolved.map((reference) => KitReferences.describe(reference)), []);
+  });
+
+  it("expand <tracker.provider> to each tracker provider the config schema accepts and require each expansion to exist", async () => {
+    const markdownFile = path.join(await mkdtemp(path.join(tmpdir(), "thin-factory-kit-references-")), "kit.md");
+    await writeFile(markdownFile, "Read `providers/tracker/<tracker.provider>/mapping.md` and `providers/tracker/<tracker.provider>/missing.md`.\n");
+
+    const unresolved = await KitReferences.unresolved([markdownFile]);
+
+    assert.deepEqual(unresolved.map((reference) => reference.referencedPath), ["providers/tracker/linear/missing.md"]);
   });
 });
 
