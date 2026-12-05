@@ -1,21 +1,17 @@
 import type { ProjectConfig } from "../../project-config/project-config.ts";
-import type { Tracker } from "../tracker.ts";
+import type { TrackerResult } from "../tracker.ts";
 import { LinearGuardClient } from "./linear-guard-client.ts";
 import { LinearIssueClaim } from "./linear-issue-claim.ts";
 import { LinearIssueStatusReader } from "./linear-issue-status-reader.ts";
 import { LinearPickSnapshotReader } from "./linear-pick-snapshot-reader.ts";
 import { LinearStatusCounter } from "./linear-status-counter.ts";
 
-export type LinearTrackerResult =
-  | { readonly configured: true; readonly tracker: Tracker }
-  | { readonly configured: false; readonly missingSettings: readonly string[] };
-
 export class LinearTracker {
   private static readonly API_KEY_VARIABLE = "LINEAR_API_KEY";
 
   private static readonly TEAM_SETTING = "tracker.team";
 
-  static of(config: ProjectConfig, environment: NodeJS.ProcessEnv, thinFactoryDirectory: string): LinearTrackerResult {
+  static of(config: ProjectConfig, environment: NodeJS.ProcessEnv, thinFactoryDirectory: string): TrackerResult {
     const apiKeyValue = environment[LinearTracker.API_KEY_VARIABLE];
     const apiKey = apiKeyValue === "" ? undefined : apiKeyValue;
     const team = config.tracker?.team;
