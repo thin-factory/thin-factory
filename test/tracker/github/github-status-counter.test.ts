@@ -9,6 +9,14 @@ import { GraphqlApiStub } from "../../support/graphql-api-stub.ts";
 
 const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../../..", import.meta.url));
 
+const UTC_MIDNIGHT = new Date("2026-12-02T00:00:00.000Z");
+
+class GithubFixture {
+  static async read(fileName: string): Promise<object> {
+    return JSON.parse(await readFile(new URL(`../../fixtures/github-api/${fileName}`, import.meta.url), "utf8")) as object;
+  }
+}
+
 class GuardQuery {
   static read(fileName: string): Promise<string> {
     return readFile(new URL(`../../../providers/tracker/github/guard-queries/${fileName}`, import.meta.url), "utf8");
@@ -99,5 +107,43 @@ describe("GithubStatusCounter.countIssuesIn", () => {
     const githubApi = GraphqlApiStub.answering({ data: { organization: null }, errors: [{ type: "NOT_FOUND", message: "Could not resolve to an Organization with the login of 'acme'." }] });
 
     await assert.rejects(StatusCounting.counterOf(githubApi).countIssuesIn("In Review"), /Project acme\/7 not found/);
+  });
+});
+
+describe("GithubStatusCounter.countMovesIntoSince", () => {
+  it("counts the repository's Issues' moves into the Status on the Project since the moment, skipping automated ones and ones on an unreadable Project", async () => {
+    const githubApi = GraphqlApiStub.answering(await GithubFixture.read("status-moves-since.json"));
+
+    const count = await StatusCounting.counterOf(githubApi).countMovesIntoSince("In Progress", UTC_MIDNIGHT);
+
+    assert.equal(count, 2);
+    assert.deepEqual(githubApi.requests[0]?.body, {
+      query: await GuardQuery.read("status-moves-since.graphql"),
+      variables: {
+        organization: "acme",
+        number: 7,
+        since: UTC_MIDNIGHT.toISOString(),
+        first: GithubStatusCounter.ITEM_PAGE_SIZE,
+        historyFirst: GithubStatusCounter.HISTORY_PAGE_SIZE,
+        after: null,
+      },
+    });
+  });
+
+  it("counts only moves into the Status it is given", async () => {
+    const githubApi = GraphqlApiStub.answering(await GithubFixture.read("status-moves-since.json"));
+
+    const count = await StatusCounting.counterOf(githubApi).countMovesIntoSince("Fixing", UTC_MIDNIGHT);
+
+    assert.equal(count, 1);
+  });
+
+  it("counts the moves on every page of the Project's items", async () => {
+    const githubApi = GraphqlApiStub.answering(ProjectItemPage.of([], "cursor-2"), await GithubFixture.read("status-moves-since.json"));
+
+    const count = await StatusCounting.counterOf(githubApi).countMovesIntoSince("In Progress", UTC_MIDNIGHT);
+
+    assert.equal(count, 2);
+    assert.equal(githubApi.requests[1]?.body.variables.after, "cursor-2");
   });
 });
