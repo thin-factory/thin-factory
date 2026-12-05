@@ -102,7 +102,7 @@ class KitReferences {
     return trackerProviders.map((trackerProvider) => referencedPath.replaceAll(KitReferences.TRACKER_PROVIDER_PLACEHOLDER, trackerProvider));
   }
 
-  private static isVendored(markdownFile: string): boolean {
+  static isVendored(markdownFile: string): boolean {
     return KitReferences.VENDORED_DIRECTORIES.some((vendoredDirectory) => KitReferences.relativePath(markdownFile).startsWith(vendoredDirectory));
   }
 
@@ -141,6 +141,27 @@ class HarnessNeutrality {
   }
 }
 
+class TrackerNeutrality {
+  private static readonly KIT_DIRECTORY = `kits${path.sep}`;
+
+  private static readonly THIN_FACTORY_OWNED_VENDORED_FILES = [path.join("kits", "build", "work-to-prs", "config.md")];
+
+  private static readonly TRACKER_SPECIFIC_NAME = /\blinear\b|LINEAR_API_KEY|tracker\.(?:team|project)\b|\bKUD-\d+|providers\/tracker\/[a-z]/gi;
+
+  static kitFiles(markdownFiles: readonly string[]): string[] {
+    return markdownFiles.filter((markdownFile) => {
+      const relativePath = KitReferences.relativePath(markdownFile);
+      const isKit = relativePath.startsWith(TrackerNeutrality.KIT_DIRECTORY);
+      const isThinFactoryOwned = !KitReferences.isVendored(markdownFile) || TrackerNeutrality.THIN_FACTORY_OWNED_VENDORED_FILES.includes(relativePath);
+      return isKit && isThinFactoryOwned;
+    });
+  }
+
+  static async trackerSpecificNames(markdownFiles: readonly string[]): Promise<string[]> {
+    return NameMatches.in(markdownFiles, TrackerNeutrality.TRACKER_SPECIFIC_NAME);
+  }
+}
+
 describe("Kit references", () => {
   it("resolve every Thin Factory path a Kit, Provider doc, template, skill or the README names", async () => {
     const markdownFiles = await KitReferences.markdownFiles();
@@ -169,5 +190,16 @@ describe("Harness neutrality", () => {
 
     assert.notEqual(agentReadFiles.length, 0);
     assert.deepEqual(harnessSpecificNames, []);
+  });
+});
+
+describe("Tracker neutrality", () => {
+  it("no Kit names a Tracker, its settings, its identifiers or its docs folder", async () => {
+    const kitFiles = TrackerNeutrality.kitFiles(await KitReferences.markdownFiles());
+
+    const trackerSpecificNames = await TrackerNeutrality.trackerSpecificNames(kitFiles);
+
+    assert.ok(kitFiles.some((kitFile) => KitReferences.relativePath(kitFile) === path.join("kits", "build", "work-to-prs", "config.md")));
+    assert.deepEqual(trackerSpecificNames, []);
   });
 });
