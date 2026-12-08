@@ -21,4 +21,4 @@ For its Owner (Mo) and the Owners of other Projects: a thin layer that installs 
 
 ## Ready bar additions
 
-None.
+- An Issue whose author isn't an Owner is Ready only once an Owner has commented on it approving it to be built. Until then it stays in Backlog, labelled, prioritised and with its questions in a Triage suggestion Report.
