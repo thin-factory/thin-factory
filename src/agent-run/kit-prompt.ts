@@ -49,7 +49,7 @@ export class KitPrompt {
   private static async kitFiles(step: StepName, sources: KitPromptSources): Promise<string[]> {
     const kitStep = KitPrompt.KIT_STEP_OF[step] ?? step;
     const thinFactoryFiles = await Promise.all(
-      [KitPrompt.SHARED_KIT_DIRECTORY, `kits/${kitStep}`, `providers/${sources.trackerProvider}`, `providers/${sources.codeHostProvider}`].map((kitDirectory) =>
+      [KitPrompt.SHARED_KIT_DIRECTORY, `kits/${kitStep}`, `providers/tracker/${sources.trackerProvider}`, `providers/code-host/${sources.codeHostProvider}`].map((kitDirectory) =>
         KitPrompt.markdownFilesIn(path.join(sources.thinFactoryDirectory, kitDirectory)),
       ),
     );

@@ -18,7 +18,7 @@ class KitFixture {
 
   static async triageSources(): Promise<KitPromptSources> {
     return {
-      thinFactoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/triage/triage.md", "providers/linear/usage.md", "providers/github/usage.md"]),
+      thinFactoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/triage/triage.md", "providers/tracker/linear/usage.md", "providers/code-host/github/usage.md"]),
       projectDirectory: await KitFixture.directoryWith([]),
       trackerProvider: "linear",
       codeHostProvider: "github",
@@ -52,7 +52,7 @@ describe("KitPrompt.compose run facts", () => {
   });
 
   it("names the Build call, and the claimed Issue for the build call", async () => {
-    const buildSources = { ...(await KitFixture.triageSources()), thinFactoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/build/pick.md", "providers/linear/usage.md", "providers/github/usage.md"]) };
+    const buildSources = { ...(await KitFixture.triageSources()), thinFactoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/build/pick.md", "providers/tracker/linear/usage.md", "providers/code-host/github/usage.md"]) };
     const facts = { event: { kind: "schedule", schedule: "build" }, statusLines: true } as const;
 
     const pickPrompt = await KitPrompt.compose("build", buildSources, { ...facts, buildCall: { section: "pick", pickStatus: "Todo" } });
@@ -65,7 +65,7 @@ describe("KitPrompt.compose run facts", () => {
   });
 
   it("names the status the fix Step's pick call picks from", async () => {
-    const buildSources = { ...(await KitFixture.triageSources()), thinFactoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/build/pick.md", "providers/linear/usage.md", "providers/github/usage.md"]) };
+    const buildSources = { ...(await KitFixture.triageSources()), thinFactoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/build/pick.md", "providers/tracker/linear/usage.md", "providers/code-host/github/usage.md"]) };
     const facts = { event: { kind: "dispatch", step: "fix" }, statusLines: true } as const;
 
     const pickPrompt = await KitPrompt.compose("fix", buildSources, { ...facts, buildCall: { section: "pick", pickStatus: "Needs Fix" } });
@@ -74,7 +74,7 @@ describe("KitPrompt.compose run facts", () => {
   });
 
   it("states the Gate round with its mode when the Thin Factory counted one", async () => {
-    const gateSources = { ...(await KitFixture.triageSources()), thinFactoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/gate/gate.md", "providers/linear/usage.md", "providers/github/usage.md"]) };
+    const gateSources = { ...(await KitFixture.triageSources()), thinFactoryDirectory: await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/gate/gate.md", "providers/tracker/linear/usage.md", "providers/code-host/github/usage.md"]) };
     const facts = { event: { kind: "dispatch", step: "gate" }, statusLines: true } as const;
 
     const roundPrompt = await KitPrompt.compose("gate", gateSources, { ...facts, gateRound: { round: 3, maxGateRounds: 3, mode: "final" }, checkedHead: "6dcbd2575d7d97bf08b14409965af613a8f808f8" });
@@ -112,10 +112,10 @@ describe("KitPrompt.compose Kit files", () => {
       "kits/shared/notes.txt",
       "kits/triage/triage.md",
       "kits/build/build.md",
-      "providers/linear/usage.md",
-      "providers/linear/mapping.md",
-      "providers/github/usage.md",
-      "providers/github/mapping.md",
+      "providers/tracker/linear/usage.md",
+      "providers/tracker/linear/mapping.md",
+      "providers/code-host/github/usage.md",
+      "providers/code-host/github/mapping.md",
     ]);
     const projectDirectory = await KitFixture.directoryWith([
       "AGENTS.md",
@@ -130,10 +130,10 @@ describe("KitPrompt.compose Kit files", () => {
       path.join(thinFactoryDirectory, "kits/shared/reports.md"),
       path.join(thinFactoryDirectory, "kits/shared/step-agent.md"),
       path.join(thinFactoryDirectory, "kits/triage/triage.md"),
-      path.join(thinFactoryDirectory, "providers/linear/mapping.md"),
-      path.join(thinFactoryDirectory, "providers/linear/usage.md"),
-      path.join(thinFactoryDirectory, "providers/github/mapping.md"),
-      path.join(thinFactoryDirectory, "providers/github/usage.md"),
+      path.join(thinFactoryDirectory, "providers/tracker/linear/mapping.md"),
+      path.join(thinFactoryDirectory, "providers/tracker/linear/usage.md"),
+      path.join(thinFactoryDirectory, "providers/code-host/github/mapping.md"),
+      path.join(thinFactoryDirectory, "providers/code-host/github/usage.md"),
       path.join(projectDirectory, "AGENTS.md"),
       path.join(projectDirectory, ".thin-factory/project.md"),
       path.join(projectDirectory, ".thin-factory/steps/triage.md"),
@@ -143,7 +143,7 @@ describe("KitPrompt.compose Kit files", () => {
 
 describe("KitPrompt.compose fix Step", () => {
   it("gives the fix Step agent the Build Kit and the Project's Build Overlay", async () => {
-    const thinFactoryDirectory = await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/build/build.md", "kits/build/pick.md", "providers/linear/usage.md", "providers/github/usage.md"]);
+    const thinFactoryDirectory = await KitFixture.directoryWith(["kits/shared/step-agent.md", "kits/build/build.md", "kits/build/pick.md", "providers/tracker/linear/usage.md", "providers/code-host/github/usage.md"]);
     const projectDirectory = await KitFixture.directoryWith([".thin-factory/steps/build.md", ".thin-factory/steps/fix.md"]);
     const facts = { event: { kind: "dispatch", step: "fix" }, statusLines: true } as const;
 
@@ -154,8 +154,8 @@ describe("KitPrompt.compose fix Step", () => {
       path.join(thinFactoryDirectory, "kits/shared/step-agent.md"),
       path.join(thinFactoryDirectory, "kits/build/build.md"),
       path.join(thinFactoryDirectory, "kits/build/pick.md"),
-      path.join(thinFactoryDirectory, "providers/linear/usage.md"),
-      path.join(thinFactoryDirectory, "providers/github/usage.md"),
+      path.join(thinFactoryDirectory, "providers/tracker/linear/usage.md"),
+      path.join(thinFactoryDirectory, "providers/code-host/github/usage.md"),
       path.join(projectDirectory, ".thin-factory/steps/build.md"),
     ]);
   });
@@ -171,8 +171,8 @@ describe("KitPrompt.compose missing Project files", () => {
     assert.deepEqual(KitFixture.listedFiles(prompt), [
       path.join(sources.thinFactoryDirectory, "kits/shared/step-agent.md"),
       path.join(sources.thinFactoryDirectory, "kits/triage/triage.md"),
-      path.join(sources.thinFactoryDirectory, "providers/linear/usage.md"),
-      path.join(sources.thinFactoryDirectory, "providers/github/usage.md"),
+      path.join(sources.thinFactoryDirectory, "providers/tracker/linear/usage.md"),
+      path.join(sources.thinFactoryDirectory, "providers/code-host/github/usage.md"),
       path.join(sources.projectDirectory, "AGENTS.md"),
     ]);
   });

@@ -9,12 +9,12 @@ You set the Thin Factory up in a Project, with its Owner present, so the Main Lo
 1. When the Project already has `.thin-factory/`, the Thin Factory is installed. Say so, suggest Doctor, or Upgrade for a newer Thin Factory version, and stop. Change nothing.
 2. Check what Install needs. When something is missing, name it with what the Owner must do, and stop: nothing is written yet, so Install starts again from the top.
    - The Project is a git repository on GitHub: `gh repo view --json nameWithOwner,defaultBranchRef` answers from the Project root.
-   - Your `gh` login administers it (`providers/github/usage.md`, Repository setup).
+   - Your `gh` login administers it (`providers/code-host/github/usage.md`, Repository setup).
    - An organization owns it. The Thin Factory identities' fine-grained tokens can't reach a repository of a personal account: the Owner transfers it to an organization, a free one will do, and starts you again in the moved repository.
    - It can hold rulesets: it is public, or its organization's plan isn't `free`. Without rulesets nothing requires the Gate or blocks force pushes to Thin Factory branches. The Owner makes it public or upgrades the organization's plan. When you can't read the plan, ask the Owner.
-   - `LINEAR_API_KEY` is in your environment, and Linear answers `viewer { id name }` with it (`providers/linear/usage.md`). The key belongs to the Thin Factory's own Linear user, never to an Owner, because the Thin Factory tells its own changes from the Owner's by that user (`providers/linear/mapping.md`). When it is missing, the Owner creates a Linear user for the Thin Factory, creates an API key as that user, exports it as `LINEAR_API_KEY` in the shell they start you from, and starts you again.
+   - `LINEAR_API_KEY` is in your environment, and Linear answers `viewer { id name }` with it (`providers/tracker/linear/usage.md`). The key belongs to the Thin Factory's own Linear user, never to an Owner, because the Thin Factory tells its own changes from the Owner's by that user (`providers/tracker/linear/mapping.md`). When it is missing, the Owner creates a Linear user for the Thin Factory, creates an API key as that user, exports it as `LINEAR_API_KEY` in the shell they start you from, and starts you again.
    - The working tree is clean: `git status --porcelain` prints nothing.
-3. Read the Provider docs: `providers/linear/mapping.md`, `providers/linear/usage.md`, `providers/github/mapping.md` and `providers/github/usage.md`.
+3. Read the Provider docs: `providers/tracker/linear/mapping.md`, `providers/tracker/linear/usage.md`, `providers/code-host/github/mapping.md` and `providers/code-host/github/usage.md`.
 4. When the Project has no `AGENTS.md`, tell the Owner that every Step reads it for how to work in the code, and that a separate tool scaffolds it. Go on.
 
 ## Rules
@@ -34,9 +34,9 @@ Find these without asking:
 - **Repository and default branch**: `nameWithOwner` and `defaultBranchRef` from `gh repo view`.
 - **Check commands**: the commands that type check, lint and test the Project, from its package or build files and `AGENTS.md`. Run none of them.
 - **CI workflows**: the `name` of each workflow in `.github/workflows/` that runs on `pull_request` for the default branch. Note the ones with a `paths` or `paths-ignore` filter, or with `types` that leave out `opened`, `synchronize` or `reopened`. The Gate waits for every listed workflow, so one that skips a PR keeps that PR waiting.
-- **Workflows that can write commit statuses**: any workflow that grants `statuses: write` or `write-all`, and, when the repository's default workflow permissions are `write` (`providers/github/usage.md`, Repository setup), any workflow without a `permissions` key. Each one could forge `thin-factory/gate`.
+- **Workflows that can write commit statuses**: any workflow that grants `statuses: write` or `write-all`, and, when the repository's default workflow permissions are `write` (`providers/code-host/github/usage.md`, Repository setup), any workflow without a `permissions` key. Each one could forge `thin-factory/gate`.
 - **Deploys**: what deploys the default branch, and whether a PR gets a preview deployment, from workflows, deploy configuration and the README.
-- **Linear teams**: every team the key sees (`providers/linear/usage.md`).
+- **Linear teams**: every team the key sees (`providers/tracker/linear/usage.md`).
 - **The Owner's login**: `gh api user --jq .login`.
 
 ## 2. Interview
@@ -45,7 +45,7 @@ Ask, one at a time, only what step 1 didn't settle:
 
 1. The Linear team the Thin Factory works in. Offer the teams you found.
 2. The Owners: the GitHub logins whose reviews, comments and closes are the Owner's word. Offer the Owner's own login.
-3. The Thin Factory Builder and the Thin Factory Reviewer: two GitHub users that act for the Thin Factory (`providers/github/mapping.md`, Identities). They must differ from each other and from every Owner. GitHub never lets an author approve its own PR, and an Owner identity would make the Thin Factory's own comments count as the Owner's word. When the Owner has no such users yet, say that each is a separate GitHub account, and accept "later". `identities` is then left out, and Doctor shows it until it is set.
+3. The Thin Factory Builder and the Thin Factory Reviewer: two GitHub users that act for the Thin Factory (`providers/code-host/github/mapping.md`, Identities). They must differ from each other and from every Owner. GitHub never lets an author approve its own PR, and an Owner identity would make the Thin Factory's own comments count as the Owner's word. When the Owner has no such users yet, say that each is a separate GitHub account, and accept "later". `identities` is then left out, and Doctor shows it until it is set.
 4. Product context: who the Project is for, and what it does for them.
 5. Priorities, in order.
 6. Anti-goals: what the Project deliberately doesn't do.
@@ -89,15 +89,15 @@ Read `docs/known-limits.md`. Walk the Owner through each limit that applies to t
 
 ## 6. Set up Linear
 
-For the team `tracker.team`, with the reads and writes in `providers/linear/usage.md`:
+For the team `tracker.team`, with the reads and writes in `providers/tracker/linear/usage.md`:
 
-1. Set up each row of the Statuses table in `providers/linear/mapping.md`. Create each status the team lacks with the name, state type and color it lists, and a `position` in its order. Set the color and `position` of a listed state whose own differ. When a state has the right name and another type, tell the Owner to change its type in Linear. Name the team's other states to the Owner: the Thin Factory ignores Issues in them.
+1. Set up each row of the Statuses table in `providers/tracker/linear/mapping.md`. Create each status the team lacks with the name, state type and color it lists, and a `position` in its order. Set the color and `position` of a listed state whose own differ. When a state has the right name and another type, tell the Owner to change its type in Linear. Name the team's other states to the Owner: the Thin Factory ignores Issues in them.
 2. Create each Thin Factory label that exists neither as a team label nor as a workspace label, as a team label: `owner-held`, `needs-owner`, `type:bug`, `type:feature`, `type:design`, `type:seo`, `type:content`, `type:chore`, `source:owner`, `source:self-improvement`, `source:discovery` and `source:other`.
 3. Read the team's pull request automations. When any of them moves an Issue, ask the Owner to turn them off in Linear's team settings, under the workflow's pull request automations, then read them again. They would move Issues that the Thin Factory moves itself.
 
 ## 7. Identities and secrets
 
-With the commands in `providers/github/usage.md` under Repository setup:
+With the commands in `providers/code-host/github/usage.md` under Repository setup:
 
 1. **Organization members.** Each identity is a member of the organization that owns the Project repository: a fine-grained token reaches an organization's repositories only for its members, never for an outside collaborator. When one isn't a member, invite it as one, which needs an owner of the organization, and tell the Owner that each member takes a seat of the organization's plan. Ask the Owner to accept the invitation signed in as that user, then read the membership again until it is `active`.
 2. **Write access.** Each identity needs write access: the Builder pushes Thin Factory branches, and GitHub counts the Reviewer's approval only from a user with write access. When one lacks it, invite it as a collaborator with write access, and when GitHub sends an invitation, ask the Owner to accept it signed in as that user.
@@ -116,7 +116,7 @@ With the commands in `providers/github/usage.md` under Repository setup:
 
 ## 8. Repository rules
 
-With the commands in `providers/github/usage.md` under Repository setup:
+With the commands in `providers/code-host/github/usage.md` under Repository setup:
 
 1. **Workflow tokens only read.** When the repository's default workflow permissions are `write`, name the workflows from step 1 that have no `permissions` key and would lose write access, ask the Owner, and on a yes set them to `read`. Name each workflow that grants `statuses: write` or `write-all` to the Owner: Install doesn't change the Project's workflows, and Doctor shows them until the Owner does.
 2. **Auto-merge allowed** on the repository.

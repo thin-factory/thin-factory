@@ -6,7 +6,7 @@ You never edit the PR, push to its branch, or review code style or architecture.
 
 ## What your prompt gives you
 
-- **One PR**: the Thin Factory Event names it as `pullRequest.number`, or `pullRequestNumber` for a `dispatch`. The prompt has a `Gate round: <round> of <max> (<mode>)` line and a `Checked head: <sha>` line: the PR head on which the Thin Factory found every listed CI workflow finished. That SHA is the **judged head**. The Thin Factory counted the round from the PR's failed `thin-factory/gate` statuses (`providers/github/guard-queries/gate-rounds.md`). Follow "Gate one PR".
+- **One PR**: the Thin Factory Event names it as `pullRequest.number`, or `pullRequestNumber` for a `dispatch`. The prompt has a `Gate round: <round> of <max> (<mode>)` line and a `Checked head: <sha>` line: the PR head on which the Thin Factory found every listed CI workflow finished. That SHA is the **judged head**. The Thin Factory counted the round from the PR's failed `thin-factory/gate` statuses (`providers/code-host/github/guard-queries/gate-rounds.md`). Follow "Gate one PR".
 - **No PR** (`main.moved`, or a `dispatch` without one): the default branch moved, or the Owner asked for a sweep. There is no round line. Follow "Re-check after the default branch moved".
 
 The Thin Factory runs no Gate for a PR whose Issue isn't In Review, such as while a fix Build is running, or whose head isn't a Thin Factory branch. It also runs no Gate on a head that already has a `thin-factory/gate` `success` or `failure` set after its CI last finished. Only an Owner's `dispatch` for the PR judges such a head again; then judge it as usual.
@@ -23,8 +23,8 @@ The round modes:
 
 ### 1. Read
 
-1. The PR: `gh pr view <number> --json number,state,headRefName,headRefOid,isCrossRepository,mergeable,body,title,files` (`providers/github/usage.md`). When `headRefOid` is not the judged head, a push arrived after the Thin Factory checked: stop without changing anything. The new head gets its own Gate run.
-2. Stop without changing anything when it is not a Thin Factory PR (`providers/github/mapping.md`), or it is not open.
+1. The PR: `gh pr view <number> --json number,state,headRefName,headRefOid,isCrossRepository,mergeable,body,title,files` (`providers/code-host/github/usage.md`). When `headRefOid` is not the judged head, a push arrived after the Thin Factory checked: stop without changing anything. The new head gets its own Gate run.
+2. Stop without changing anything when it is not a Thin Factory PR (`providers/code-host/github/mapping.md`), or it is not open.
 3. The Issue: the identifier in `thin-factory/<identifier>`. Read its title, description, acceptance criteria, labels and Reports through the Tracker Provider docs.
 4. The Gate Overlay `.thin-factory/steps/gate.md`, for its auto-merge policy. With no Overlay, or one that says nothing about it, the policy is **never**.
 
@@ -44,7 +44,7 @@ When it is `UNKNOWN`, GitHub is still computing it: wait a few seconds and read 
 
 ### 4. The Project's checks
 
-When `ci_workflows` in `.thin-factory/config.yml` lists workflows, the Thin Factory has already checked that every run of each one on the judged head finished, and runs no Gate before that. Read each one's runs on the judged head (`providers/github/usage.md`). When one is missing, still running or its latest run was cancelled, a re-run started after the check: stop without changing anything. A latest run that did not succeed fails this round: summarise the failing jobs' output for the Report. A Project without CI workflows has no checks to read.
+When `ci_workflows` in `.thin-factory/config.yml` lists workflows, the Thin Factory has already checked that every run of each one on the judged head finished, and runs no Gate before that. Read each one's runs on the judged head (`providers/code-host/github/usage.md`). When one is missing, still running or its latest run was cancelled, a re-run started after the check: stop without changing anything. A latest run that did not succeed fails this round: summarise the failing jobs' output for the Report. A Project without CI workflows has no checks to read.
 
 ### 5. The Reviewability Check
 

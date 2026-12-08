@@ -46,7 +46,7 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 - A `fix` run with no Issue in Needs Fix or Fixing idles before its pick call. An In Review Issue that last entered In Review from Fixing and is an Orphaned Build waits until a `fix` run finds an Issue in one of them.
 - The claim is an unconditional move. An Owner moving an Issue by hand between the two Steps' pick guards can let both claim it; the later claim sets its status.
 - Builds per day are the Issues' moves to In Progress since 00:00 UTC in Linear history, and fix Builds per day their moves to Fixing. Any move counts, the Owner's too, and only the first 50 history entries of an Issue are read.
-- The caps count Issues by the exact state names `providers/linear/mapping.md` lists for them. A state named otherwise counts 0, and its cap passes.
+- The caps count Issues by the exact state names `providers/tracker/linear/mapping.md` lists for them. A state named otherwise counts 0, and its cap passes.
 - A claim that fails after the pick guard passed leaves the Issue in Todo or Needs Fix. A Build that crashes leaves it In Progress or Fixing, and the next pick call of its Step returns it as an Orphaned Build: `build` for In Progress, `fix` for Fixing.
 - An open PR whose head has no Thin Factory run (a `[skip ci]` commit, say) has no push time, so its Issue stays In Review until the default branch moves or the Owner moves it.
 - The push-time rule needs the clocks of Linear and GitHub to differ by less than the gap between a Build's In Review move and its push.
@@ -74,7 +74,7 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 
 - Upgrade replaces the whole `thin-factory.yml`. It shows the diff of a hand edit and asks first, but a yes drops the edit.
 - A Project whose config has `routes` keeps its own route table, so it doesn't get the target's route changes. Upgrade names them.
-- Upgrade changes no Linear status or label and no repository rule itself. Doctor, at its end, creates missing statuses and labels, sets each listed status's color and order from `providers/linear/mapping.md`, creates the Thin Factory branch ruleset, and shows the rest.
+- Upgrade changes no Linear status or label and no repository rule itself. Doctor, at its end, creates missing statuses and labels, sets each listed status's color and order from `providers/tracker/linear/mapping.md`, creates the Thin Factory branch ruleset, and shows the rest.
 - A run already going when Upgrade pushes finishes on the pinned version. An open Thin Factory PR that the pinned version built is judged by the target's Gate from then on.
 
 ### Credentials (spec §7.7)

@@ -12,7 +12,7 @@ const FIXING_STATE = { data: { workflowStates: { nodes: [{ id: "state-fixing" }]
 
 class GuardQuery {
   static read(fileName: string): Promise<string> {
-    return readFile(new URL(`../../../providers/linear/guard-queries/${fileName}`, import.meta.url), "utf8");
+    return readFile(new URL(`../../../providers/tracker/linear/guard-queries/${fileName}`, import.meta.url), "utf8");
   }
 }
 

@@ -12,7 +12,7 @@ The Thin Factory reads it with the Reviewer's token through the GitHub REST API:
 Two things keep the count honest:
 
 - Thin Factory branches never take a force push (Install's ruleset), so a failed commit stays in the PR.
-- Only the Reviewer may write commit statuses (`providers/github/usage.md`).
+- Only the Reviewer may write commit statuses (`providers/code-host/github/usage.md`).
 
 Closing the PR resets the count: a reimplement Build opens a new PR.
 
