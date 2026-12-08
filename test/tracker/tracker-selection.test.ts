@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import type { ProjectConfig } from "../../src/project-config/project-config.ts";
+import { GithubStatusCounter } from "../../src/tracker/github/github-status-counter.ts";
+import { LinearStatusCounter } from "../../src/tracker/linear/linear-status-counter.ts";
 import { TrackerSelection } from "../../src/tracker/tracker-selection.ts";
 import { ConfiguredProject } from "../support/configured-project.ts";
 
@@ -23,7 +25,23 @@ describe("TrackerSelection.of", () => {
   it("builds the Linear tracker for a Linear tracker with its key", async () => {
     const result = TrackerSelection.of(await ProjectConfigs.of("tracker: { provider: linear, team: KUD }\n"), { LINEAR_API_KEY: "lin_api_key" }, THIN_FACTORY_DIRECTORY);
 
-    assert.equal(result.configured, true);
+    assert.ok(result.configured, "the tracker is configured");
+    assert.ok(result.tracker.statusCounter instanceof LinearStatusCounter, "the tracker is Linear's");
+  });
+
+  it("builds the GitHub tracker for a GitHub tracker with GH_TOKEN", async () => {
+    const configText = "tracker: { provider: github, project: acme/7 }\ncode_host: { provider: github, repository: acme/app }\n";
+
+    const result = TrackerSelection.of(await ProjectConfigs.of(configText), { GH_TOKEN: "ghs_token", LINEAR_API_KEY: "lin_api_key" }, THIN_FACTORY_DIRECTORY);
+
+    assert.ok(result.configured, "the tracker is configured");
+    assert.ok(result.tracker.statusCounter instanceof GithubStatusCounter, "the tracker is GitHub's");
+  });
+
+  it("names what the GitHub tracker misses", async () => {
+    const result = TrackerSelection.of(await ProjectConfigs.of("tracker: { provider: github }\n"), { LINEAR_API_KEY: "lin_api_key" }, THIN_FACTORY_DIRECTORY);
+
+    assert.deepEqual(result, { configured: false, missingSettings: ["GH_TOKEN", "tracker.project", "tracker.repository"] });
   });
 
   it("names what the Linear tracker misses", async () => {

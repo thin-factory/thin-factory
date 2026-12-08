@@ -4,7 +4,15 @@ import { parseDocument, type YAMLError } from "yaml";
 import { z } from "zod";
 import { HARNESS_NAMES, type HarnessSelection } from "../agent-run/harness-invocation.ts";
 import { RouteTable } from "../routing/route-table.ts";
-import { BUILD_STRATEGIES, HarnessConfig, type LinearTrackerConfig, type ProjectConfig } from "./project-config.ts";
+import {
+  BUILD_STRATEGIES,
+  type CodeHostConfig,
+  type GithubTrackerConfig,
+  HarnessConfig,
+  type LinearTrackerConfig,
+  type ProjectConfig,
+  type TrackerConfig,
+} from "./project-config.ts";
 
 export type ProjectConfigResult =
   | { readonly valid: true; readonly config: ProjectConfig }
@@ -62,10 +70,33 @@ export class ProjectConfigLoader {
     .strictObject({ provider: z.literal("linear"), team: z.string().exactOptional() })
     .transform((tracker): LinearTrackerConfig => ({ provider: tracker.provider, team: tracker.team }));
 
+  private static readonly GITHUB_PROJECT_PATTERN = /^[^/\s]+\/[1-9]\d*$/;
+
+  private static readonly NOT_A_GITHUB_PROJECT = "expected <organization>/<number>";
+
+  private static readonly GITHUB_PROJECT_SEPARATOR = "/";
+
+  private static readonly GITHUB_TRACKER_SCHEMA = z
+    .strictObject({
+      provider: z.literal("github"),
+      project: z
+        .string()
+        .regex(ProjectConfigLoader.GITHUB_PROJECT_PATTERN, ProjectConfigLoader.NOT_A_GITHUB_PROJECT)
+        .transform((project) => {
+          const [organization = "", projectNumber = ""] = project.split(ProjectConfigLoader.GITHUB_PROJECT_SEPARATOR);
+          return { organization, number: Number(projectNumber) };
+        })
+        .exactOptional(),
+      repository: z.string().exactOptional(),
+    })
+    .transform((tracker): GithubTrackerConfig => ({ provider: tracker.provider, project: tracker.project, repository: tracker.repository }));
+
+  private static readonly TRACKER_SCHEMA = z.discriminatedUnion("provider", [ProjectConfigLoader.LINEAR_TRACKER_SCHEMA, ProjectConfigLoader.GITHUB_TRACKER_SCHEMA]);
+
   private static readonly SCHEMA: z.ZodType<ProjectConfig> = z
     .strictObject({
       thin_factory_version: z.string().exactOptional(),
-      tracker: ProjectConfigLoader.LINEAR_TRACKER_SCHEMA.exactOptional(),
+      tracker: ProjectConfigLoader.TRACKER_SCHEMA.exactOptional(),
       code_host: z.strictObject({ provider: z.literal("github"), repository: z.string() }).exactOptional(),
       owners: z.array(z.string()).default([]),
       identities: z.strictObject({ builder: z.string(), reviewer: z.string() }).exactOptional(),
@@ -86,7 +117,7 @@ export class ProjectConfigLoader {
     })
     .transform((file) => ({
       thinFactoryVersion: file.thin_factory_version,
-      tracker: file.tracker,
+      tracker: ProjectConfigLoader.trackerWithIssuesRepository(file.tracker, file.code_host),
       codeHost: file.code_host,
       owners: file.owners,
       identities: file.identities,
@@ -168,6 +199,11 @@ export class ProjectConfigLoader {
       }
       context.addIssue({ code: "custom", path: [scheduleName], message: `same cron as schedules.${firstSchedule}` });
     }
+  }
+
+  private static trackerWithIssuesRepository(tracker: TrackerConfig | undefined, codeHost: CodeHostConfig | undefined): TrackerConfig | undefined {
+    if (tracker?.provider !== "github") return tracker;
+    return { ...tracker, repository: tracker.repository ?? codeHost?.repository };
   }
 
   private static selectionOf(harness: HarnessSelection["harness"], model: string | undefined): HarnessSelection {

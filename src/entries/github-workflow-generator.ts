@@ -143,13 +143,18 @@ export class GithubWorkflowGenerator {
           env: {
             THIN_FACTORY_STEP: "${{ matrix.step }}",
             GH_TOKEN: GithubWorkflowGenerator.STEP_IDENTITY_TOKEN,
-            LINEAR_API_KEY: "${{ secrets.LINEAR_API_KEY }}",
+            ...GithubWorkflowGenerator.trackerSecretsOf(config),
             ...Object.fromEntries(harnessSetups.map((harnessSetup) => [harnessSetup.credentialVariable, `\${{ secrets.${harnessSetup.credentialVariable} }}`])),
           },
         },
         GithubWorkflowGenerator.followUpStartStep(),
       ],
     };
+  }
+
+  private static trackerSecretsOf(config: PinnedProjectConfig): Readonly<Record<string, string>> {
+    if (config.tracker?.provider !== "linear") return {};
+    return { LINEAR_API_KEY: "${{ secrets.LINEAR_API_KEY }}" };
   }
 
   private static followUpStartStep(): object {

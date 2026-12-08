@@ -60,6 +60,8 @@ class GeneratedWorkflowOf {
 }
 
 const PINNED_CONFIG = "thin_factory_version: v0.1.0\n";
+const PINNED_CONFIG_WITH_LINEAR_TRACKER = `${PINNED_CONFIG}tracker: { provider: linear, team: KUD }\n`;
+const PINNED_CONFIG_WITH_GITHUB_TRACKER = `${PINNED_CONFIG}tracker: { provider: github, project: acme/7 }\n`;
 
 describe("GithubWorkflowGenerator.generate notice", () => {
   it("opens with a comment naming the thin-factory command that generated it", async () => {
@@ -245,7 +247,7 @@ describe("GithubWorkflowGenerator.generate run job", () => {
   });
 
   it("routes the run's own event again and runs only its matrix Step, with the Linear key", async () => {
-    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG_WITH_LINEAR_TRACKER);
 
     const run = workflow.jobs.run;
     WorkflowSteps.checkoutInto(run, "project");
@@ -257,6 +259,18 @@ describe("GithubWorkflowGenerator.generate run job", () => {
     assert.equal(runStepEnvironment.THIN_FACTORY_STEP, "${{ matrix.step }}");
     assert.equal(runStepEnvironment.THIN_FACTORY_ISSUE, undefined);
     assert.equal(runStepEnvironment.LINEAR_API_KEY, "${{ secrets.LINEAR_API_KEY }}");
+  });
+
+  it("names no Linear key anywhere for a GitHub Issues tracker", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG_WITH_GITHUB_TRACKER);
+
+    assert.doesNotMatch(JSON.stringify(workflow), /LINEAR_API_KEY/);
+  });
+
+  it("names no Linear key anywhere without a tracker", async () => {
+    const workflow = await GeneratedWorkflowOf.config(PINNED_CONFIG);
+
+    assert.doesNotMatch(JSON.stringify(workflow), /LINEAR_API_KEY/);
   });
 });
 

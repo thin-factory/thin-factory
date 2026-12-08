@@ -83,7 +83,7 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 
 ### Credentials (spec §7.7)
 
-- Step agents hold the Project's Linear key and the Thin Factory tokens. A misled agent can edit Issues or push to Thin Factory branches. It can't merge past the default branch rules, change workflows or deploy.
+- Step agents hold the Thin Factory tokens and, on Linear, the Project's Linear key; on GitHub Issues the tokens themselves reach the Tracker. A misled agent can edit Issues or push to Thin Factory branches. It can't merge past the default branch rules, change workflows or deploy.
 - A Project workflow that runs on pushes or PRs of Thin Factory branches runs code a Build wrote, with every secret that workflow reads.
 
 ## Unverified against real Providers
@@ -121,6 +121,7 @@ Every test runs against recorded answers. None of these has run against the real
 - `ProjectV2ItemStatusChangedEvent` entries in an Issue's timeline, with `since` and `itemTypes`: their `status`, `project` and `createdAt`, and `wasAutomated` being `false` for a change made through the API with a Thin Factory token.
 - A Status change on a Project the Step's token can't read, such as a personal Project or another organization's, answered with a null `project`, which the counts skip. GitHub may instead answer with a `FORBIDDEN` error, which fails every caps check until the change is older than 00:00 UTC.
 - `includeArchived: false` on an Issue's `projectItems` leaving out its archived items.
+- Entries of an Issue's timeline and of a Project's `items` never being null. GitHub nulls an entry when it can't resolve it, along with an error that fails the read unless it is `NOT_FOUND`; a null entry fails the read too, instead of being skipped.
 - `items(orderBy: { field: POSITION })` giving the order a Project view shows.
 - A fine-grained token with the organization permission Projects write setting `Status` with `updateProjectV2ItemFieldValue`, and an organization holding it for approval.
 - `updateProjectV2Field` keeping items' values for each option sent with its `id`.

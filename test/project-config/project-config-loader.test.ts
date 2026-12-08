@@ -187,3 +187,53 @@ describe("ProjectConfigLoader.load", () => {
     });
   });
 });
+
+describe("ProjectConfigLoader.load with a GitHub tracker", () => {
+  it("takes the Project as its organization and number, and the Issues repository from code_host.repository", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig("tracker: { provider: github, project: acme/7 }\ncode_host: { provider: github, repository: acme/app }\n");
+
+    const config = await ConfiguredProject.validConfigOf(projectDirectory);
+
+    assert.deepEqual(config.tracker, { provider: "github", project: { organization: "acme", number: 7 }, repository: "acme/app" });
+  });
+
+  it("takes the Issues repository the tracker names over code_host.repository", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig("tracker: { provider: github, project: acme/7, repository: acme/issues }\ncode_host: { provider: github, repository: acme/app }\n");
+
+    const config = await ConfiguredProject.validConfigOf(projectDirectory);
+
+    assert.deepEqual(config.tracker, { provider: "github", project: { organization: "acme", number: 7 }, repository: "acme/issues" });
+  });
+
+  it("takes a GitHub tracker without a Project or a repository, so a run can name them", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig("tracker: { provider: github }\n");
+
+    const config = await ConfiguredProject.validConfigOf(projectDirectory);
+
+    assert.deepEqual(config.tracker, { provider: "github", project: undefined, repository: undefined });
+  });
+
+  it("reports a Project that isn't an organization and a number by its path", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig("tracker: { provider: github, project: acme }\n");
+
+    const result = await ProjectConfigLoader.load(projectDirectory);
+
+    assert.deepEqual(result, { valid: false, problems: ["tracker.project: expected <organization>/<number>"] });
+  });
+
+  it("reports a team under a GitHub tracker as an unknown key", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig("tracker: { provider: github, project: acme/7, team: KUD }\n");
+
+    const result = await ProjectConfigLoader.load(projectDirectory);
+
+    assert.deepEqual(result, { valid: false, problems: ["tracker.team: unknown key"] });
+  });
+
+  it("reports a Project under a Linear tracker as an unknown key", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig("tracker: { provider: linear, team: KUD, project: acme/7 }\n");
+
+    const result = await ProjectConfigLoader.load(projectDirectory);
+
+    assert.deepEqual(result, { valid: false, problems: ["tracker.project: unknown key"] });
+  });
+});

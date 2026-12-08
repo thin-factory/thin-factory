@@ -33,6 +33,8 @@ const CONFIG_WITH_TRACKER = "tracker: { provider: linear, team: KUD }\n";
 
 const CONFIG_WITH_LINEAR_TRACKER_WITHOUT_TEAM = "tracker: { provider: linear }\n";
 
+const CONFIG_WITH_GITHUB_TRACKER_AND_ISSUES_REPOSITORY = "tracker: { provider: github, project: acme/7, repository: acme/issues }\n";
+
 const CONFIG_WITH_CODE_HOST = "code_host: { provider: github, repository: mohasarc/sandbox }\n";
 
 const CONFIG_FOR_GATE = `${CONFIG_WITH_CODE_HOST}${CONFIG_WITH_TRACKER}`;
@@ -1268,6 +1270,20 @@ describe("bin/thin-factory run", () => {
     await assert.rejects(harnessStub.recordedInput());
   });
 
+  it("refuses to run the Gate on a GitHub tracker without GH_TOKEN or code_host.repository, naming GH_TOKEN once, without calling an agent", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_GITHUB_TRACKER_AND_ISSUES_REPOSITORY);
+
+    const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath() },
+    });
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /gate needs GH_TOKEN, code_host\.repository$/m);
+    await assert.rejects(harnessStub.recordedInput());
+  });
+
   it("refuses to run the Gate with an empty GH_TOKEN, as a missing Reviewer secret gives, without calling an agent", async () => {
     const harnessStub = await HarnessStub.install(0);
     const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_CODE_HOST);
@@ -1344,5 +1360,115 @@ describe("bin/thin-factory run", () => {
     assert.match(outcome.stderr, /^config invalid: caps\.max_building: .*expected number/m);
     assert.equal(outcome.stdout, "");
     await assert.rejects(harnessStub.recordedInput());
+  });
+});
+
+const CONFIG_WITH_GITHUB_TRACKER = "tracker: { provider: github, project: mohasarc/7 }\ncode_host: { provider: github, repository: mohasarc/sandbox }\n";
+
+const NO_PROJECT_ITEMS = { data: { organization: { projectV2: { items: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } } } };
+
+class GithubTrackerAnswers {
+  static pickCandidate(number: number, status: string): object {
+    const projectItem = { project: { number: 7, owner: { login: "mohasarc" } }, fieldValueByName: { name: status } };
+    const issue = { id: `I_${String(number)}`, number, labels: { nodes: [] }, blockedBy: { nodes: [] }, subIssues: { totalCount: 0 }, projectItems: { nodes: [projectItem] } };
+    return { data: { repository: { issue } } };
+  }
+
+  static issueStatus(status: string): object {
+    const projectItem = { project: { number: 7, owner: { login: "mohasarc" } }, fieldValueByName: { name: status } };
+    return { data: { repository: { issue: { projectItems: { nodes: [projectItem] } } } } };
+  }
+
+  static claimingTodoIssue(number: number): GithubPreloadAnswers {
+    return {
+      "graphql:ProjectItems": NO_PROJECT_ITEMS,
+      "graphql:StatusMovesSince": NO_PROJECT_ITEMS,
+      [`graphql:PickCandidate:${String(number)}`]: GithubTrackerAnswers.pickCandidate(number, "Todo"),
+      "graphql:ClaimTarget": {
+        data: {
+          organization: { projectV2: { id: "PVT_7", field: { id: "PVTSSF_status", options: [{ id: "opt-todo", name: "Todo" }, { id: "opt-in-progress", name: "In Progress" }] } } },
+          node: { projectItems: { nodes: [{ id: `PVTI_${String(number)}`, project: { id: "PVT_7" } }] } },
+        },
+      },
+      "graphql:MoveIssue": { data: { updateProjectV2ItemFieldValue: { projectV2Item: { id: `PVTI_${String(number)}` } } } },
+    };
+  }
+}
+
+describe("bin/thin-factory run on a GitHub tracker", () => {
+  it("runs only the build call for the In Progress Issue named by --issue", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: [] });
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_GITHUB_TRACKER);
+
+    const outcome = await ThinFactoryExecutable.run(["run", "build", "--issue", "42"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), GH_TOKEN: "builder-token", ...GithubApiPreload.environmentOf({ "graphql:PickCandidate:42": GithubTrackerAnswers.pickCandidate(42, "In Progress") }) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (build) → build\n");
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
+    assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: 42$/m);
+  });
+
+  it("claims the picked Todo Issue into In Progress on the Project after the pick call, and runs the build call for it", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: ["42"] });
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_GITHUB_TRACKER);
+    const requestLogPath = path.join(await mkdtemp(path.join(tmpdir(), "thin-factory-github-requests-")), "github-requests");
+    await writeFile(requestLogPath, "");
+
+    const outcome = await ThinFactoryExecutable.run(["run", "build"], {
+      workingDirectory: projectDirectory,
+      environment: {
+        PATH: harnessStub.searchPath(),
+        GH_TOKEN: "builder-token",
+        ...GithubApiPreload.environmentOf(GithubTrackerAnswers.claimingTodoIssue(42)),
+        ...GithubApiPreload.recordingTo(requestLogPath),
+      },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (build) → build\n");
+    assert.match((await harnessStub.recordedBuildInput()) ?? "", /^Build call: build\n- claimed Issue: 42$/m);
+    const statusMoves = (await GithubApiPreload.recordedRequests(requestLogPath))
+      .map((request) => request.body as { readonly query?: string; readonly variables?: object })
+      .filter((body) => body.query?.includes("updateProjectV2ItemFieldValue") === true);
+    assert.deepEqual(
+      statusMoves.map((body) => body.variables),
+      [{ projectId: "PVT_7", itemId: "PVTI_42", fieldId: "PVTSSF_status", optionId: "opt-in-progress" }],
+    );
+  });
+
+  it("skips the Gate without calling an agent while the PR's Issue is Todo on the Project", async () => {
+    const harnessStub = await HarnessStub.install(0);
+    const projectDirectory = await ConfiguredProject.withConfig(CONFIG_WITH_GITHUB_TRACKER);
+    const githubAnswers = {
+      ...ONE_FAILED_GATE_ROUND,
+      "/repos/mohasarc/sandbox/pulls/57": { head: { sha: PULL_REQUEST_HEAD_SHA, ref: "thin-factory/42" } },
+      "graphql:IssueStatus:42": GithubTrackerAnswers.issueStatus("Todo"),
+    };
+
+    const outcome = await ThinFactoryExecutable.run(["run", "gate", "--pr", "57"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath(), GH_TOKEN: "reviewer-token", ...GithubApiPreload.environmentOf(githubAnswers) },
+    });
+
+    assert.equal(outcome.exitCode, 0, outcome.stderr);
+    assert.equal(outcome.stdout, "event dispatch (gate) → gate\ngate: skipped, 42 is Todo, not In Review\n");
+    await assert.rejects(harnessStub.recordedInput());
+  });
+
+  it("refuses to run the Build without GH_TOKEN or tracker.project, naming both, without calling an agent", async () => {
+    const harnessStub = await HarnessStub.installPicking({ picked: [] });
+    const projectDirectory = await ConfiguredProject.withConfig("tracker: { provider: github }\ncode_host: { provider: github, repository: mohasarc/sandbox }\n");
+
+    const outcome = await ThinFactoryExecutable.run(["run", "build"], {
+      workingDirectory: projectDirectory,
+      environment: { PATH: harnessStub.searchPath() },
+    });
+
+    assert.notEqual(outcome.exitCode, 0);
+    assert.match(outcome.stderr, /build needs GH_TOKEN, tracker\.project$/m);
+    assert.equal(await harnessStub.recordedPickInput(), undefined);
   });
 });

@@ -67,6 +67,25 @@ describe("StepRunner.run", () => {
     assert.match(request.prompt, /providers\/code-host\/github\//);
   });
 
+  it("lists the GitHub tracker's docs in the prompt and no Linear doc when the config's tracker is GitHub", async () => {
+    const projectDirectory = await ConfiguredProject.withConfig("tracker: { provider: github, project: acme/7 }\n");
+    const agentRunner = new RecordingAgentRunner();
+
+    await new StepRunner(agentRunner).run("triage", {
+      event: { kind: "dispatch", step: "triage" },
+      projectDirectory,
+      thinFactoryDirectory: THIN_FACTORY_DIRECTORY,
+      environment: {},
+      config: await ConfiguredProject.validConfigOf(projectDirectory),
+    });
+
+    const request = agentRunner.requests[0];
+    assert.ok(request, "the agent ran");
+    assert.match(request.prompt, /providers\/tracker\/github\/mapping\.md/);
+    assert.match(request.prompt, /providers\/tracker\/github\/usage\.md/);
+    assert.doesNotMatch(request.prompt, /providers\/tracker\/linear\//);
+  });
+
   it("runs the agent with the Harness, timeout and Status Lines the Project config sets", async () => {
     const projectDirectory = await ConfiguredProject.withConfig(
       "harness: { triage: { provider: claude-code, model: claude-haiku } }\nagent_timeout_minutes: 5\nstatus_lines: false\n",
