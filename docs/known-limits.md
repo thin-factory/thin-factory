@@ -16,6 +16,8 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 - Doctor checks a secret's value only when the Owner's environment holds it under the secret's own name. Otherwise only a successful Thin Factory run shows that the stored secret works. The value in the Owner's environment may also differ from the stored one.
 - Doctor writes a regenerated `thin-factory.yml` into the working tree and reports it as `✗` until the Owner commits and pushes it. Spec §8.2 calls it `↻ fixed`. A hand edit to `thin-factory.yml` is overwritten in the working tree; git shows the diff.
 - Doctor checks that `gh` has `--attach` only on the Owner's machine. A runner without it stops each Build with a Build failed Report.
+- A GitHub Issues Tracker needs a GitHub Project owned by the organization that owns the Project repository, and its Issues in one repository of that organization. A fine-grained token has one organization as its resource owner and can't reach a Project of a personal account, so a Project owned by a user or by another organization can't be the Tracker.
+- GitHub doesn't say which Status a Project's "Item added" or "Item reopened" workflow sets. Install asks the Owner to turn them off or set them to Idea or Backlog, and Doctor marks an enabled one `✗` until the Doctor Overlay records the Owner's word.
 - The auto-merge policy is `never`. The Gate Overlay is where a later policy would go.
 - Schedules are checked as five-field cron syntax only: `99 * * * *` passes and `0 6 * * MON` is rejected. A Route's `when.schedule` isn't checked against `schedules`.
 - `routes` replaces the whole default route table, and `schedules` the whole default map. Only `caps` and `harness` merge key by key.
@@ -46,7 +48,9 @@ What the Thin Factory doesn't handle yet, and what hasn't run against the real P
 - A `fix` run with no Issue in Needs Fix or Fixing idles before its pick call. An In Review Issue that last entered In Review from Fixing and is an Orphaned Build waits until a `fix` run finds an Issue in one of them.
 - The claim is an unconditional move. An Owner moving an Issue by hand between the two Steps' pick guards can let both claim it; the later claim sets its status.
 - Builds per day are the Issues' moves to In Progress since 00:00 UTC in Linear history, and fix Builds per day their moves to Fixing. Any move counts, the Owner's too, and only the first 50 history entries of an Issue are read.
-- The caps count Issues by the exact state names `providers/tracker/linear/mapping.md` lists for them. A state named otherwise counts 0, and its cap passes.
+- On a GitHub Issues Tracker, builds per day are the Issues' `Status` moves on the Project to In Progress since 00:00 UTC, and fix Builds per day their moves to Fixing. A move marked `wasAutomated` doesn't count, and only the first 50 `Status` changes of an Issue since then are read.
+- The caps count Issues by the exact state names `providers/tracker/linear/mapping.md` lists for them, or the exact `Status` options `providers/tracker/github/mapping.md` lists. A state or option named otherwise counts 0, and its cap passes.
+- On a GitHub Issues Tracker, every count reads every item of the Project, 100 per request: at 500 items a Build's caps check takes about 25 requests. The guards read an Issue's first 20 unarchived Project items only, so an Issue on more than 20 Projects can look absent from the Project. An archived item is off the Project: the guards don't count, pick or claim it.
 - A claim that fails after the pick guard passed leaves the Issue in Todo or Needs Fix. A Build that crashes leaves it In Progress or Fixing, and the next pick call of its Step returns it as an Orphaned Build: `build` for In Progress, `fix` for Fixing.
 - An open PR whose head has no Thin Factory run (a `[skip ci]` commit, say) has no push time, so its Issue stays In Review until the default branch moves or the Owner moves it.
 - The push-time rule needs the clocks of Linear and GitHub to differ by less than the gap between a Build's In Review move and its push.
@@ -111,6 +115,17 @@ Every test runs against recorded answers. None of these has run against the real
 - The contents write probe: GitHub refusing a token without contents write with `403` or `404` before it rejects the missing commit with `422`.
 - `gh pr create --attach` and `gh pr edit --attach`, and whether the `gh` on GitHub's `ubuntu-latest` runner has it.
 - `POST /repos/{repository}/issues/{number}/comments` on a PR with the Builder's token (Owner Decision) and the Reviewer's token (Gate), for the waiting Status Line.
+
+### GitHub Issues
+
+- `ProjectV2ItemStatusChangedEvent` entries in an Issue's timeline, with `since` and `itemTypes`: their `status`, `project` and `createdAt`, and `wasAutomated` being `false` for a change made through the API with a Thin Factory token.
+- A Status change on a Project the Step's token can't read, such as a personal Project or another organization's, answered with a null `project`, which the counts skip. GitHub may instead answer with a `FORBIDDEN` error, which fails every caps check until the change is older than 00:00 UTC.
+- `includeArchived: false` on an Issue's `projectItems` leaving out its archived items.
+- `items(orderBy: { field: POSITION })` giving the order a Project view shows.
+- A fine-grained token with the organization permission Projects write setting `Status` with `updateProjectV2ItemFieldValue`, and an organization holding it for approval.
+- `updateProjectV2Field` keeping items' values for each option sent with its `id`.
+- An Issue's `blockedBy`, `subIssues(first: 1) { totalCount }` and `projectItems` reads, `addBlockedBy` with `blockingIssueId`, and `addSubIssue`.
+- Doctor's write probes: `updateProjectV2ItemFieldValue` with an unknown option refused by its option for a token with Projects write and as `FORBIDDEN` without, and `POST repos/<owner>/<repo>/labels` with an empty name giving `422` or `403`.
 
 ### GitHub Actions
 

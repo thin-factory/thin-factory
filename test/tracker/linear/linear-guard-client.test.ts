@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { z } from "zod";
 import { LinearGuardClient } from "../../../src/tracker/linear/linear-guard-client.ts";
-import { LinearApiStub } from "../../support/linear-api-stub.ts";
+import { GraphqlApiStub } from "../../support/graphql-api-stub.ts";
 
 const VIEWER_QUERY = "query Viewer { viewer { id } }\n";
 
@@ -23,7 +23,7 @@ class ThinFactoryWithGuardQuery {
 
 describe("LinearGuardClient.query", () => {
   it("sends a guard query file with its variables to Linear with the API key and returns the data", async () => {
-    const linearApi = LinearApiStub.answering({ data: { viewer: { id: "user-1" } } });
+    const linearApi = GraphqlApiStub.answering({ data: { viewer: { id: "user-1" } } });
     const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: await ThinFactoryWithGuardQuery.create() });
 
     const data = await client.query("viewer.graphql", { team: "KUD" }, VIEWER_SCHEMA);
@@ -40,14 +40,14 @@ describe("LinearGuardClient.query", () => {
 
 describe("LinearGuardClient.query failures", () => {
   it("fails naming the status when Linear refuses the request", async () => {
-    const linearApi = LinearApiStub.answeringWithStatus(401);
+    const linearApi = GraphqlApiStub.answeringWithStatus(401);
     const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: await ThinFactoryWithGuardQuery.create() });
 
     await assert.rejects(client.query("viewer.graphql", {}, VIEWER_SCHEMA), /viewer\.graphql.*401/);
   });
 
   it("fails naming Linear's errors when the query has errors", async () => {
-    const linearApi = LinearApiStub.answering({ data: null, errors: [{ message: "Entity not found" }] });
+    const linearApi = GraphqlApiStub.answering({ data: null, errors: [{ message: "Entity not found" }] });
     const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: await ThinFactoryWithGuardQuery.create() });
 
     await assert.rejects(client.query("viewer.graphql", {}, VIEWER_SCHEMA), /viewer\.graphql.*Entity not found/);

@@ -1,0 +1,40 @@
+query StatusMovesSince($organization: String!, $number: Int!, $since: DateTime!, $first: Int!, $historyFirst: Int!, $after: String) {
+  organization(login: $organization) {
+    projectV2(number: $number) {
+      items(first: $first, after: $after) {
+        nodes {
+          content {
+            __typename
+            ... on Issue {
+              number
+              repository {
+                nameWithOwner
+              }
+              timelineItems(since: $since, itemTypes: [PROJECT_V2_ITEM_STATUS_CHANGED_EVENT], first: $historyFirst) {
+                nodes {
+                  ... on ProjectV2ItemStatusChangedEvent {
+                    createdAt
+                    status
+                    wasAutomated
+                    project {
+                      number
+                      owner {
+                        ... on Organization {
+                          login
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+      }
+    }
+  }
+}

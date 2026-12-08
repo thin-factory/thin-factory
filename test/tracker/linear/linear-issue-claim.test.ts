@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import { LinearGuardClient } from "../../../src/tracker/linear/linear-guard-client.ts";
 import { LinearIssueClaim } from "../../../src/tracker/linear/linear-issue-claim.ts";
-import { LinearApiStub } from "../../support/linear-api-stub.ts";
+import { GraphqlApiStub } from "../../support/graphql-api-stub.ts";
 
 const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -18,7 +18,7 @@ class GuardQuery {
 
 describe("LinearIssueClaim.moveTo", () => {
   it("moves the Issue to the named state of the Project's team", async () => {
-    const linearApi = LinearApiStub.answering(FIXING_STATE, { data: { issueUpdate: { success: true } } });
+    const linearApi = GraphqlApiStub.answering(FIXING_STATE, { data: { issueUpdate: { success: true } } });
     const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
 
     await new LinearIssueClaim(client, "KUD").moveTo("issue-42", "Fixing");
@@ -35,7 +35,7 @@ describe("LinearIssueClaim.moveTo", () => {
 
 describe("LinearIssueClaim.moveTo failures", () => {
   it("fails naming the team when it has no state of that name, and moves nothing", async () => {
-    const linearApi = LinearApiStub.answering({ data: { workflowStates: { nodes: [] } } });
+    const linearApi = GraphqlApiStub.answering({ data: { workflowStates: { nodes: [] } } });
     const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
 
     await assert.rejects(new LinearIssueClaim(client, "KUD").moveTo("issue-42", "Fixing"), /KUD has no Fixing state/);
@@ -43,7 +43,7 @@ describe("LinearIssueClaim.moveTo failures", () => {
   });
 
   it("fails when Linear doesn't move the Issue", async () => {
-    const linearApi = LinearApiStub.answering(FIXING_STATE, { data: { issueUpdate: { success: false } } });
+    const linearApi = GraphqlApiStub.answering(FIXING_STATE, { data: { issueUpdate: { success: false } } });
     const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
 
     await assert.rejects(new LinearIssueClaim(client, "KUD").moveTo("issue-42", "Fixing"), /issue-42.*Fixing/);
