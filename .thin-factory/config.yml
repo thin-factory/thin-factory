@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=config.schema.json
+thin_factory_version: 06c32041e2aa87f94077af3d8aca8e45de570f90
+tracker: { provider: github, project: thin-factory/1 }
+code_host: { provider: github, repository: thin-factory/thin-factory }
+owners: [mohasarc]
+identities: { builder: ThinFactoryBuilder, reviewer: ThinFactoryReviewer }
+harness:
+  default: claude-code
+check_commands: [pnpm install --frozen-lockfile, pnpm typecheck, pnpm lint, pnpm test]
+ci_workflows: [CI]
+caps: { max_building: 2, max_in_review: 6, max_builds_per_day: 10, max_gate_rounds: 3, max_fixing: 1, max_fix_builds_per_day: 20 }
+build_strategy: continuous
+schedules:
+  triage: "0 */4 * * *"
+  build: "0 * * * *"
+  fix: "30 * * * *"
+status_lines: true
+agent_timeout_minutes: 350
