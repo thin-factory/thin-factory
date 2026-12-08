@@ -31,10 +31,12 @@ export class HarnessConfig {
   }
 }
 
-export interface TrackerConfig {
+export interface LinearTrackerConfig {
   readonly provider: "linear";
-  readonly team: string;
+  readonly team: string | undefined;
 }
+
+export type TrackerConfig = LinearTrackerConfig;
 
 export interface CodeHostConfig {
   readonly provider: "github";

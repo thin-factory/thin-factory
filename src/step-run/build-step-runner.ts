@@ -41,7 +41,7 @@ export class BuildStepRunner {
 
   private static readonly PICK_FILE_NAME = "pick";
 
-  private static readonly NOT_FOUND_REASON = "not found in the team";
+  private static readonly NOT_FOUND_REASON = "not found in the Tracker";
 
   private static readonly NOTHING_TO_FIX_REASON = "nothing in Needs Fix or Fixing";
 

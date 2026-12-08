@@ -9,3 +9,7 @@ export interface Tracker {
   readonly issueClaim: TrackerIssueClaim;
   readonly issueStatusReader: TrackerIssueStatusReader;
 }
+
+export type TrackerResult =
+  | { readonly configured: true; readonly tracker: Tracker }
+  | { readonly configured: false; readonly missingSettings: readonly string[] };
