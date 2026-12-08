@@ -17,8 +17,8 @@ How to reach GitHub from a Step run. `providers/code-host/github/mapping.md` say
 
 ## PRs
 
-- **Find the PR of a branch**: `gh pr list --head thin-factory/KUD-42 --state open --json number,url,headRefOid`. Use `--state all` to see closed ones too.
-- **Open a PR**: `gh pr create --base main --head thin-factory/KUD-42 --title "<title>" --body-file <brief file>`. Write the brief file outside the repository, or at a path git ignores.
+- **Find the PR of a branch**: `gh pr list --head thin-factory/<identifier> --state open --json number,url,headRefOid`. Use `--state all` to see closed ones too.
+- **Open a PR**: `gh pr create --base main --head thin-factory/<identifier> --title "<title>" --body-file <brief file>`. Write the brief file outside the repository, or at a path git ignores.
 - **Replace a PR's description**: `gh pr edit <number> --body-file <brief file>`.
 - **Comment**: `gh pr comment <number> --body-file <file>`.
 - **Upload images and video**: pass each file with `--attach <path>` on `gh pr create`, `gh pr edit` or `gh pr comment`. It uploads the file and replaces the local path in the body with the hosted URL. Check every image shows the change, not an empty page.
@@ -27,7 +27,7 @@ How to reach GitHub from a Step run. `providers/code-host/github/mapping.md` say
 
 ## Thin Factory runs
 
-- **The unfinished runs**: `for status in queued in_progress waiting pending requested; do gh api --paginate "repos/{repository}/actions/workflows/thin-factory.yml/runs?status=$status&per_page=100" --jq '.workflow_runs[] | {id, display_title, status}'; done`, where `{repository}` is `code_host.repository`. One `status` per call, since a run is unfinished in any of them; `--paginate` reads every page. Each run's `display_title` is its name: `<step> <identifier>` for a dispatch of a Step with an Issue, for example `build KUD-42`, `<step>` for a dispatch without one, the PR title for a PR event, and the event name otherwise. Match a name exactly.
+- **The unfinished runs**: `for status in queued in_progress waiting pending requested; do gh api --paginate "repos/{repository}/actions/workflows/thin-factory.yml/runs?status=$status&per_page=100" --jq '.workflow_runs[] | {id, display_title, status}'; done`, where `{repository}` is `code_host.repository`. One `status` per call, since a run is unfinished in any of them; `--paginate` reads every page. Each run's `display_title` is its name: `<step> <identifier>` for a dispatch of a Step with an Issue, `<step>` for a dispatch without one, the PR title for a PR event, and the event name otherwise. Match a name exactly.
 
 ## Gate
 
@@ -42,9 +42,9 @@ The Gate runs as the Reviewer. `{repository}` is `code_host.repository`, for exa
 
 ## Branches
 
-- Create a Thin Factory branch from the latest default branch: `git fetch origin main && git switch --create thin-factory/KUD-42 origin/main`.
+- Create a Thin Factory branch from the latest default branch: `git fetch origin main && git switch --create thin-factory/<identifier> origin/main`.
 - Bring the default branch into a Thin Factory branch by merging it: `git fetch origin main && git merge origin/main`. Never rebase a Thin Factory branch that has been pushed, and never force-push.
-- Push only Thin Factory branches: `git push origin thin-factory/KUD-42`.
+- Push only Thin Factory branches: `git push origin thin-factory/<identifier>`.
 
 ## Repository setup
 

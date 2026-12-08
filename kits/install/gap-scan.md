@@ -33,5 +33,5 @@ A gap whose fix changes `.github/workflows/`, such as CI or most preview deploys
 ## File
 
 1. Show the drafts as one list, and ask which to file. "All" files every one.
-2. File each accepted draft in the team `tracker.team` (`providers/tracker/linear/usage.md`).
+2. File each accepted draft in the Tracker, where `providers/tracker/<tracker.provider>/mapping.md` says the Project's Issues live, with the writes in `providers/tracker/<tracker.provider>/usage.md`.
 3. Tell the Owner which gaps stay unfiled, and what the Gate can't check without them.

@@ -13,7 +13,7 @@ Your prompt's `picks from` line says which status you pick from: Todo for the `b
 
 The Thin Factory claims this run's Issues only after you finish. Builds of the `fix` Step run one at a time, so no other fix Build is running now. Builds of the `build` Step may run several at once, each in a Thin Factory run named `build <identifier>` after the Issue it builds. A Build of the other Step may be running too. An Issue that only a running Build of your Step could have left in its current state, and that no running Build of your Step holds, is your Step's orphaned Build: an earlier run of your Step ended without finishing. Return only your Step's: the other Step's Issues may belong to a Build running now.
 
-A Build moves its Issue to In Review just before it pushes or opens the PR (`kits/build/build.md`). An In Review Issue is the `fix` Step's when it last entered In Review from Fixing, and the `build` Step's otherwise, an Owner's move from any other status included. An Issue is your Step's orphaned Build when it is one of these, unless your Step is `build` and an unfinished Thin Factory run is named `build <identifier>` for it, for example `build KUD-42`:
+A Build moves its Issue to In Review just before it pushes or opens the PR (`kits/build/build.md`). An In Review Issue is the `fix` Step's when it last entered In Review from Fixing, and the `build` Step's otherwise, an Owner's move from any other status included. An Issue is your Step's orphaned Build when it is one of these, unless your Step is `build` and an unfinished Thin Factory run is named `build <identifier>` for it:
 
 1. **In your Step's claim status.** Every Issue In Progress for the `build` Step, every Issue in Fixing for the `fix` Step.
 2. **In Review with no PR to judge.** It has no open `thin-factory/<id>` PR, and none of its `thin-factory/<id>` PRs was closed or merged after the Issue last entered In Review. A fresh or reimplement Build moved it and ended before opening its PR.
@@ -21,7 +21,7 @@ A Build moves its Issue to In Review just before it pushes or opens the PR (`kit
 
 Leave every other In Review Issue alone: its PR waits for the Gate or the Owner. A PR closed or merged after the Issue entered In Review is the Owner Decision's to act on, and a head pushed after it is the Gate's.
 
-To tell, read when and from which status the Issue last entered In Review (its history entries to `In Review` and their `fromState`, `providers/tracker/linear/usage.md`), its PRs with `--state all`, when the open PR's head was pushed, and, for the `build` Step, the Thin Factory's unfinished runs (`providers/code-host/github/usage.md`). When GitHub has no push time for the head, or the `build` Step can't read the unfinished runs, leave the Issue alone.
+To tell, read when and from which status the Issue last entered In Review (its status history, `providers/tracker/<tracker.provider>/usage.md`), its PRs with `--state all`, when the open PR's head was pushed, and, for the `build` Step, the Thin Factory's unfinished runs (`providers/code-host/github/usage.md`). When GitHub has no push time for the head, or the `build` Step can't read the unfinished runs, leave the Issue alone.
 
 For each orphaned Build:
 
@@ -34,7 +34,7 @@ These are the only Issues you change in the pick call.
 
 For the `fix` Step, list only Issues in Needs Fix, oldest Needs Fix first.
 
-For the `build` Step, list only Ready Issues in Todo, by priority, then by order (`providers/tracker/linear/mapping.md`). Urgent before High before Medium before Low; no priority comes last. A Todo Issue with an open `thin-factory/<id>` PR, which the Owner moved there by hand, ranks like any other, and `kits/build/build.md`'s PR table fixes it on its branch.
+For the `build` Step, list only Ready Issues in Todo, by priority, then by order (`providers/tracker/<tracker.provider>/mapping.md`). Urgent before High before Medium before Low; no priority comes last. A Todo Issue with an open `thin-factory/<id>` PR, which the Owner moved there by hand, ranks like any other, and `kits/build/build.md`'s PR table fixes it on its branch.
 
 Leave out what the Thin Factory would reject anyway, so the list stays short:
 
@@ -49,11 +49,11 @@ When your prompt's Thin Factory Event is a `dispatch` of the `fix` Step with an 
 Write the ranked identifiers to the file named by the `THIN_FACTORY_PICK_FILE` environment variable, one per line, best first, for example:
 
 ```text
-KUD-42
-KUD-17
+<best identifier>
+<next identifier>
 ```
 
-Use identifiers exactly as the Tracker shows them, from the Project's team. List at most ten.
+Use identifiers exactly as the Tracker docs define them. List at most ten.
 
 When nothing is worth building, write nothing, or leave the file empty. The Build then idles. That is a normal outcome, not a failure.
 

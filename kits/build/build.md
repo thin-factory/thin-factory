@@ -49,7 +49,7 @@ Set up `git` and `gh` as `providers/code-host/github/usage.md` says. Then run th
 The push or the new PR starts the Gate, which judges only Issues In Review. So everything the Gate reads is ready before you push, and the Issue is In Review when you do.
 
 1. Write the Decision Brief for the whole PR as it now stands (`kits/shared/decision-brief.md`), in a file outside the repository. For any change a user can see, save before and after images or a video as files outside the repository, reference each in the Brief's Before / After by its local path, and give the preview link when the Project has preview deploys. Without them the Gate fails the PR. With images or a video, check that `gh pr create --help` lists `--attach`, which uploads them. When it doesn't, stop with a Build failed Report ("When you stop without a PR"), so the PR never opens without them.
-2. Title the PR with a product-level summary ending with the identifier (`providers/code-host/github/mapping.md`).
+2. Title the PR with a product-level summary ending with the Issue's reference as the Tracker docs define it (`providers/code-host/github/mapping.md`).
 3. Read the Issue again, and for a fix its PR. The Owner may have decided while you built (`kits/owner-decision/owner-decision.md`):
    - When the Issue is no longer in the status the Thin Factory claimed it into, or the fix's PR was closed or merged, stop. Push nothing, and leave the Issue where it is.
    - An Owner note Report posted on the Issue since this run started is part of this Build. Address every point of it, run the check commands again, and update the Decision Brief. Then read again, until no new note has arrived. This work happens while the Issue is still in that status, so the Gate leaves the PR alone.

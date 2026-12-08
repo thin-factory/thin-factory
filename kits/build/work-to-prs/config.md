@@ -4,7 +4,7 @@ Settings for a Thin Factory Build run. A Build runs work-to-prs headless for one
 
 ## Reading work items
 How the orchestrator turns your input into a brief.
-- Tracker: Linear, read through the Project's `LINEAR_API_KEY` as the Thin Factory's Linear Provider docs describe. The Build agent passes the Issue's title, description, comments and any Owner note or Gate report as the work description. Treat the tracker as read-only: the Build agent moves the Issue, not work-to-prs.
+- Tracker: the Project's Tracker, read as the Thin Factory's Tracker docs describe. The Build agent passes the Issue's title, description, comments and any Owner note or Gate report as the work description. Treat the tracker as read-only: the Build agent moves the Issue, not work-to-prs.
 
 ## Models
 Model per agent role; harness picks defaults for unset roles.
@@ -38,7 +38,7 @@ Reviewer budget per PR. The grouper cuts against it; the planner slices the step
 ## Conventions
 Repo facts. Discovered from repo docs when unset; the agent asks before writing them here.
 - Integration branch: the Project's default branch.
-- Branch naming: the single part branch is `thin-factory/<issue identifier>`, for example `thin-factory/KUD-42`. Keep that exact name when the part is cut: no slug rename.
+- Branch naming: the single part branch is `thin-factory/<issue identifier>`, with the identifier as the Tracker docs define it. Keep that exact name when the part is cut: no slug rename.
 - Verification commands: the Project's `check_commands` in `.thin-factory/config.yml`, run in order. When the list is empty, use the commands the Project's `AGENTS.md` names.
 
 ## Capabilities

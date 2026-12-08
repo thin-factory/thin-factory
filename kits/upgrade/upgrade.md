@@ -7,7 +7,7 @@ The entry skill `skills/thin-factory/SKILL.md` keeps two Thin Factory checkouts:
 ## Before you start
 
 1. When the Project has no `.thin-factory/`, the Thin Factory isn't installed. Say so, suggest Install, and stop. Change nothing.
-2. Read, in this order, a later one winning on conflict: the Provider docs in `<target>` the config names (`providers/tracker/linear/`, `providers/code-host/github/`), `AGENTS.md`, `.thin-factory/project.md` and the Overlay `.thin-factory/steps/upgrade.md`.
+2. Read, in this order, a later one winning on conflict: the Provider docs in `<target>` the config names (`providers/tracker/<tracker.provider>/`, `providers/code-host/github/`), `AGENTS.md`, `.thin-factory/project.md` and the Overlay `.thin-factory/steps/upgrade.md`.
 3. The working tree is clean (`git status --porcelain` prints nothing), on the default branch, and up to date with `origin`. Otherwise name what differs, and stop.
 4. Name the two versions:
    - The pinned version is `thin_factory_version` in `.thin-factory/config.yml`.
@@ -34,14 +34,14 @@ Read the changes between the two versions in `<target>`: `git -C <target> log --
 - `kits/`: what each Step now does differently.
 - `schema/project-config.schema.json`: config keys added, removed or changed, and their defaults.
 - `src/routing/default-route-table.yml`: which events start which Step. A Project whose config has `routes` keeps its own table and doesn't get these changes.
-- `providers/`: Linear statuses, labels and GitHub setup the Thin Factory now needs.
+- `providers/`: the Tracker's statuses, labels and setup, and the GitHub setup, the Thin Factory now needs.
 - `templates/project/`: new Overlays or `.thin-factory/project.md` sections.
 - `skills/thin-factory/SKILL.md`: what the Owner's agent now does.
 - `docs/known-limits.md`: limits removed and added.
 
 Also compare `node <thin-factory>/bin/thin-factory workflow github` with `node <target>/bin/thin-factory workflow github`, both run from the Project root: the secrets, permissions and triggers the Thin Factory workflow gains or loses.
 
-Tell the Owner, in plain language and grouped by what they do differently, not by file or commit. Name anything they must do: a new secret, a renamed Linear status, a new repository rule. Ask whether to go on.
+Tell the Owner, in plain language and grouped by what they do differently, not by file or commit. Name anything they must do: a new secret, a renamed status in the Tracker's own terms (`providers/tracker/<tracker.provider>/mapping.md`), a new repository rule. Ask whether to go on.
 
 ## 2. The Thin Factory workflow
 
