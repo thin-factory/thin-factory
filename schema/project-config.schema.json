@@ -14,12 +14,13 @@
               "type": "string",
               "const": "linear"
             },
-            "team": {
+            "project": {
               "type": "string"
             }
           },
           "required": [
-            "provider"
+            "provider",
+            "project"
           ],
           "additionalProperties": false
         },

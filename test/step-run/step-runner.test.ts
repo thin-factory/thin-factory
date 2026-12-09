@@ -28,7 +28,7 @@ class RecordingAgentRunner extends AgentRunner {
 describe("StepRunner.run", () => {
   it("runs the Step's agent with the Kit prompt for its Step, the configured Linear tracker, GitHub and the default Status Lines", async () => {
     const harnessStub = await HarnessStub.install(0);
-    const projectDirectory = await ConfiguredProject.withConfig("tracker: { provider: linear, team: KUD }\n");
+    const projectDirectory = await ConfiguredProject.withConfig("tracker: { provider: linear, project: 1a2b3c4d5e6f }\n");
     await writeFile(path.join(projectDirectory, "AGENTS.md"), "# Project\n");
     const event = { kind: "dispatch", step: "triage" } as const;
 

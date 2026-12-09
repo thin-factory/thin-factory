@@ -67,8 +67,8 @@ export class ProjectConfigLoader {
     }));
 
   private static readonly LINEAR_TRACKER_SCHEMA = z
-    .strictObject({ provider: z.literal("linear"), team: z.string().exactOptional() })
-    .transform((tracker): LinearTrackerConfig => ({ provider: tracker.provider, team: tracker.team }));
+    .strictObject({ provider: z.literal("linear"), project: z.string() })
+    .transform((tracker): LinearTrackerConfig => ({ provider: tracker.provider, project: tracker.project }));
 
   private static readonly GITHUB_PROJECT_PATTERN = /^[^/\s]+\/[1-9]\d*$/;
 

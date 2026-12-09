@@ -21,22 +21,22 @@ export class LinearStatusCounter implements TrackerStatusCounter {
 
   private readonly client: LinearGuardClient;
 
-  private readonly team: string;
+  private readonly project: string;
 
-  constructor(client: LinearGuardClient, team: string) {
+  constructor(client: LinearGuardClient, project: string) {
     this.client = client;
-    this.team = team;
+    this.project = project;
   }
 
   async countIssuesIn(status: string): Promise<number> {
-    const issues = await this.allIssuesOf(LinearStatusCounter.ISSUES_BY_STATUS_QUERY_FILE, { team: this.team, status }, z.object({ id: z.string() }));
+    const issues = await this.allIssuesOf(LinearStatusCounter.ISSUES_BY_STATUS_QUERY_FILE, { project: this.project, status }, z.object({ id: z.string() }));
     return issues.length;
   }
 
   async countMovesIntoSince(status: string, since: Date): Promise<number> {
     const updatedIssues = await this.allIssuesOf(
       LinearStatusCounter.MOVES_INTO_STATUS_SINCE_QUERY_FILE,
-      { team: this.team, since: since.toISOString(), historyFirst: LinearStatusCounter.HISTORY_PAGE_SIZE },
+      { project: this.project, since: since.toISOString(), historyFirst: LinearStatusCounter.HISTORY_PAGE_SIZE },
       LinearStatusCounter.UPDATED_ISSUE_SCHEMA,
     );
     const historyEntries = updatedIssues.flatMap((issue) => issue.history.nodes);

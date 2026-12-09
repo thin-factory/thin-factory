@@ -32,12 +32,12 @@ class IssuePage {
 class StatusCounting {
   static counterOf(linearApi: GraphqlApiStub): LinearStatusCounter {
     const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
-    return new LinearStatusCounter(client, "KUD");
+    return new LinearStatusCounter(client, "1a2b3c4d5e6f");
   }
 }
 
 describe("LinearStatusCounter.countIssuesIn", () => {
-  it("counts the team's Issues in the status", async () => {
+  it("counts the project's Issues in the status", async () => {
     const linearApi = GraphqlApiStub.answering(IssuePage.of(4));
 
     const count = await StatusCounting.counterOf(linearApi).countIssuesIn("In Review");
@@ -45,7 +45,7 @@ describe("LinearStatusCounter.countIssuesIn", () => {
     assert.equal(count, 4);
     assert.deepEqual(
       linearApi.requests.map((request) => request.body),
-      [{ query: await GuardQuery.read("issues-by-status.graphql"), variables: { team: "KUD", status: "In Review", first: LinearStatusCounter.ISSUE_PAGE_SIZE, after: null } }],
+      [{ query: await GuardQuery.read("issues-by-status.graphql"), variables: { project: "1a2b3c4d5e6f", status: "In Review", first: LinearStatusCounter.ISSUE_PAGE_SIZE, after: null } }],
     );
   });
 
@@ -55,12 +55,12 @@ describe("LinearStatusCounter.countIssuesIn", () => {
     const count = await StatusCounting.counterOf(linearApi).countIssuesIn("In Progress");
 
     assert.equal(count, 3);
-    assert.deepEqual(linearApi.requests[1]?.body.variables, { team: "KUD", status: "In Progress", first: LinearStatusCounter.ISSUE_PAGE_SIZE, after: "cursor-2" });
+    assert.deepEqual(linearApi.requests[1]?.body.variables, { project: "1a2b3c4d5e6f", status: "In Progress", first: LinearStatusCounter.ISSUE_PAGE_SIZE, after: "cursor-2" });
   });
 });
 
 describe("LinearStatusCounter.countMovesIntoSince", () => {
-  it("counts moves into the status since the moment over the team's Issues updated since then", async () => {
+  it("counts moves into the status since the moment over the project's Issues updated since then", async () => {
     const linearApi = GraphqlApiStub.answering(await LinearFixture.read("moves-into-status-since.json"));
 
     const count = await StatusCounting.counterOf(linearApi).countMovesIntoSince("In Progress", UTC_MIDNIGHT);
@@ -68,7 +68,7 @@ describe("LinearStatusCounter.countMovesIntoSince", () => {
     assert.equal(count, 2);
     assert.deepEqual(linearApi.requests[0]?.body, {
       query: await GuardQuery.read("moves-into-status-since.graphql"),
-      variables: { team: "KUD", since: UTC_MIDNIGHT.toISOString(), first: LinearStatusCounter.ISSUE_PAGE_SIZE, historyFirst: LinearStatusCounter.HISTORY_PAGE_SIZE, after: null },
+      variables: { project: "1a2b3c4d5e6f", since: UTC_MIDNIGHT.toISOString(), first: LinearStatusCounter.ISSUE_PAGE_SIZE, historyFirst: LinearStatusCounter.HISTORY_PAGE_SIZE, after: null },
     });
   });
 

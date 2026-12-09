@@ -5,6 +5,8 @@ import type { BlockerSnapshot, PickCandidate, TrackerPickReader } from "../track
 export class LinearPickSnapshotReader implements TrackerPickReader {
   private static readonly QUERY_FILE = "pick-candidate.graphql";
 
+  private static readonly IDENTIFIER_SEPARATOR = "-";
+
   private static readonly BLOCKS_RELATION = "blocks";
 
   private static readonly FINISHED_STATE_TYPES: readonly string[] = ["completed", "canceled"];
@@ -26,17 +28,17 @@ export class LinearPickSnapshotReader implements TrackerPickReader {
 
   private readonly client: LinearGuardClient;
 
-  private readonly team: string;
+  private readonly project: string;
 
-  constructor(client: LinearGuardClient, team: string) {
+  constructor(client: LinearGuardClient, project: string) {
     this.client = client;
-    this.team = team;
+    this.project = project;
   }
 
   async read(identifiers: readonly string[]): Promise<readonly PickCandidate[]> {
-    const numbers = identifiers.flatMap((identifier) => this.teamIssueNumberOf(identifier));
+    const numbers = identifiers.flatMap((identifier) => LinearPickSnapshotReader.issueNumberOf(identifier));
     if (numbers.length === 0) return [];
-    const data = await this.client.query(LinearPickSnapshotReader.QUERY_FILE, { team: this.team, numbers }, LinearPickSnapshotReader.ISSUES_SCHEMA);
+    const data = await this.client.query(LinearPickSnapshotReader.QUERY_FILE, { project: this.project, numbers }, LinearPickSnapshotReader.ISSUES_SCHEMA);
     const candidates = data.issues.nodes.map((issue) => ({
       identifier: issue.identifier,
       issueId: issue.id,
@@ -48,10 +50,11 @@ export class LinearPickSnapshotReader implements TrackerPickReader {
     return identifiers.flatMap((identifier) => candidates.filter((candidate) => candidate.identifier === identifier));
   }
 
-  private teamIssueNumberOf(identifier: string): number[] {
-    const teamPrefix = `${this.team}-`;
-    if (!identifier.startsWith(teamPrefix)) return [];
-    const issueNumber = Number(identifier.slice(teamPrefix.length));
+  private static issueNumberOf(identifier: string): number[] {
+    const separatorIndex = identifier.lastIndexOf(LinearPickSnapshotReader.IDENTIFIER_SEPARATOR);
+    const hasTeamPrefix = separatorIndex > 0;
+    if (!hasTeamPrefix) return [];
+    const issueNumber = Number(identifier.slice(separatorIndex + 1));
     if (!Number.isInteger(issueNumber)) return [];
     return [issueNumber];
   }

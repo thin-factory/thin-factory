@@ -23,7 +23,7 @@ describe("TrackerSelection.of", () => {
   });
 
   it("builds the Linear tracker for a Linear tracker with its key", async () => {
-    const result = TrackerSelection.of(await ProjectConfigs.of("tracker: { provider: linear, team: KUD }\n"), { LINEAR_API_KEY: "lin_api_key" }, THIN_FACTORY_DIRECTORY);
+    const result = TrackerSelection.of(await ProjectConfigs.of("tracker: { provider: linear, project: 1a2b3c4d5e6f }\n"), { LINEAR_API_KEY: "lin_api_key" }, THIN_FACTORY_DIRECTORY);
 
     assert.ok(result.configured, "the tracker is configured");
     assert.ok(result.tracker.statusCounter instanceof LinearStatusCounter, "the tracker is Linear's");
@@ -45,8 +45,8 @@ describe("TrackerSelection.of", () => {
   });
 
   it("names what the Linear tracker misses", async () => {
-    const result = TrackerSelection.of(await ProjectConfigs.of("tracker: { provider: linear }\n"), {}, THIN_FACTORY_DIRECTORY);
+    const result = TrackerSelection.of(await ProjectConfigs.of("tracker: { provider: linear, project: 1a2b3c4d5e6f }\n"), {}, THIN_FACTORY_DIRECTORY);
 
-    assert.deepEqual(result, { configured: false, missingSettings: ["LINEAR_API_KEY", "tracker.team"] });
+    assert.deepEqual(result, { configured: false, missingSettings: ["LINEAR_API_KEY"] });
   });
 });

@@ -1,0 +1,12 @@
+query IssueTeamStates($issueId: String!, $name: String!) {
+  issue(id: $issueId) {
+    team {
+      key
+      states(filter: { name: { eq: $name } }) {
+        nodes {
+          id
+        }
+      }
+    }
+  }
+}
