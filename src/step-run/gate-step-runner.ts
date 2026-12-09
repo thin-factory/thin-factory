@@ -1,6 +1,6 @@
 import type { AgentRunOutcome } from "../agent-run/agent-runner.ts";
-import type { GithubGateRoundReader } from "../guards/github-gate-round-reader.ts";
-import type { GithubPullRequestHeadReader, GateHeadFacts } from "../guards/github-pull-request-head-reader.ts";
+import type { GithubGateRoundReader } from "../code-host/github/github-gate-round-reader.ts";
+import type { GithubPullRequestHeadReader, GateHeadFacts } from "../code-host/github/github-pull-request-head-reader.ts";
 import { GateRoundGuard } from "../guards/gate-round-guard.ts";
 import { ThinFactoryBranch } from "../routing/thin-factory-branch.ts";
 import type { ThinFactoryEvent } from "../routing/thin-factory-event.ts";

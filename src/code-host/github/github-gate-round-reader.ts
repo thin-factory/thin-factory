@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { GithubGuardClient } from "../code-host/github/github-guard-client.ts";
+import type { GithubGuardClient } from "./github-guard-client.ts";
 
 export class GithubGateRoundReader {
   static readonly GATE_STATUS_CONTEXT = "thin-factory/gate";

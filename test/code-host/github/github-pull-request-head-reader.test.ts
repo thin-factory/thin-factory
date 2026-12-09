@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
-import { GithubGuardClient } from "../../src/code-host/github/github-guard-client.ts";
-import { GithubPullRequestHeadReader } from "../../src/guards/github-pull-request-head-reader.ts";
-import { GithubApiStub, type GithubAnswers } from "../support/github-api-stub.ts";
+import { GithubGuardClient } from "../../../src/code-host/github/github-guard-client.ts";
+import { GithubPullRequestHeadReader } from "../../../src/code-host/github/github-pull-request-head-reader.ts";
+import { GithubApiStub, type GithubAnswers } from "../../support/github-api-stub.ts";
 
 const HEAD_SHA = "6dcbd2575d7d97bf08b14409965af613a8f808f8";
 
@@ -38,11 +38,11 @@ class HeadAnswers {
   private static readonly RUN_DURATION_MILLISECONDS = 30_000;
 
   static async pullRequest(): Promise<unknown> {
-    return JSON.parse(await readFile(new URL("../fixtures/github-api/pull-request.json", import.meta.url), "utf8"));
+    return JSON.parse(await readFile(new URL("../../fixtures/github-api/pull-request.json", import.meta.url), "utf8"));
   }
 
   static async fixtureRuns(): Promise<readonly WorkflowRun[]> {
-    const fixture = JSON.parse(await readFile(new URL("../fixtures/github-api/workflow-runs.json", import.meta.url), "utf8")) as { readonly workflow_runs: readonly WorkflowRun[] };
+    const fixture = JSON.parse(await readFile(new URL("../../fixtures/github-api/workflow-runs.json", import.meta.url), "utf8")) as { readonly workflow_runs: readonly WorkflowRun[] };
     return fixture.workflow_runs;
   }
 
