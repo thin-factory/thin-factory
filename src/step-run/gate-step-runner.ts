@@ -1,6 +1,6 @@
 import type { AgentRunOutcome } from "../agent-run/agent-runner.ts";
-import type { GithubGateRoundReader } from "../code-host/github/github-gate-round-reader.ts";
-import type { GithubPullRequestHeadReader, GateHeadFacts } from "../code-host/github/github-pull-request-head-reader.ts";
+import type { GateRoundReader } from "../code-host/gate-round-reader.ts";
+import type { GateHeadFacts, PullRequestHeadReader } from "../code-host/pull-request-head-reader.ts";
 import { GateRoundGuard } from "../guards/gate-round-guard.ts";
 import { ThinFactoryBranch } from "../routing/thin-factory-branch.ts";
 import type { ThinFactoryEvent } from "../routing/thin-factory-event.ts";
@@ -9,8 +9,8 @@ import type { StepRunContext, StepRunner } from "./step-runner.ts";
 
 export interface GateStepRunnerCollaborators {
   readonly stepRunner: StepRunner;
-  readonly gateRoundReader: GithubGateRoundReader;
-  readonly pullRequestHeadReader: GithubPullRequestHeadReader;
+  readonly gateRoundReader: GateRoundReader;
+  readonly pullRequestHeadReader: PullRequestHeadReader;
   readonly issueStatusReader: TrackerIssueStatusReader;
 }
 

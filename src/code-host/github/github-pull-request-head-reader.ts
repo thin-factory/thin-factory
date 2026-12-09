@@ -1,12 +1,6 @@
 import { z } from "zod";
+import type { GateHeadFacts, PullRequestHeadReader } from "../pull-request-head-reader.ts";
 import type { GithubGuardClient } from "./github-guard-client.ts";
-
-export interface GateHeadFacts {
-  readonly sha: string;
-  readonly branch: string;
-  readonly unfinishedWorkflows: readonly string[];
-  readonly hasGateResultAfterChecks: boolean;
-}
 
 interface WorkflowRun {
   readonly id: number;
@@ -17,7 +11,7 @@ interface WorkflowRun {
   readonly updated_at: string;
 }
 
-export class GithubPullRequestHeadReader {
+export class GithubPullRequestHeadReader implements PullRequestHeadReader {
   private static readonly GATE_STATUS_CONTEXT = "thin-factory/gate";
 
   private static readonly GATE_RESULT_STATES: readonly string[] = ["success", "failure"];

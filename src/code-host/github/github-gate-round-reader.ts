@@ -1,7 +1,8 @@
 import { z } from "zod";
+import type { GateRoundReader } from "../gate-round-reader.ts";
 import type { GithubGuardClient } from "./github-guard-client.ts";
 
-export class GithubGateRoundReader {
+export class GithubGateRoundReader implements GateRoundReader {
   static readonly GATE_STATUS_CONTEXT = "thin-factory/gate";
 
   private static readonly FAILED_STATE = "failure";

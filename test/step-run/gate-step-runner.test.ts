@@ -3,9 +3,8 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import { AgentRunner } from "../../src/agent-run/agent-runner.ts";
 import { ProcessRunner } from "../../src/agent-run/process-runner.ts";
-import { GithubGateRoundReader } from "../../src/code-host/github/github-gate-round-reader.ts";
-import { GithubGuardClient } from "../../src/code-host/github/github-guard-client.ts";
-import { GithubPullRequestHeadReader, type GateHeadFacts } from "../../src/code-host/github/github-pull-request-head-reader.ts";
+import type { GateRoundReader } from "../../src/code-host/gate-round-reader.ts";
+import type { GateHeadFacts, PullRequestHeadReader } from "../../src/code-host/pull-request-head-reader.ts";
 import type { ThinFactoryEvent } from "../../src/routing/thin-factory-event.ts";
 import { GateStepRunner } from "../../src/step-run/gate-step-runner.ts";
 import { StepRunner, type StepRunContext } from "../../src/step-run/step-runner.ts";
@@ -15,23 +14,16 @@ import { HarnessStub } from "../support/harness-stub.ts";
 
 const THIN_FACTORY_DIRECTORY = fileURLToPath(new URL("../..", import.meta.url));
 
-const UNREACHABLE_GITHUB_CLIENT = new GithubGuardClient({
-  repository: "mohasarc/sandbox",
-  token: "unused",
-  fetchImplementation: () => Promise.reject(new Error("the test reads GitHub through stubs")),
-});
-
-class StubGateRoundReader extends GithubGateRoundReader {
+class StubGateRoundReader implements GateRoundReader {
   readonly countedPullRequests: number[] = [];
 
   private readonly failedRounds: number;
 
   constructor(failedRounds: number) {
-    super(UNREACHABLE_GITHUB_CLIENT);
     this.failedRounds = failedRounds;
   }
 
-  override countFailedRounds(pullRequestNumber: number): Promise<number> {
+  countFailedRounds(pullRequestNumber: number): Promise<number> {
     this.countedPullRequests.push(pullRequestNumber);
     return Promise.resolve(this.failedRounds);
   }
@@ -39,7 +31,7 @@ class StubGateRoundReader extends GithubGateRoundReader {
 
 const CHECKED_HEAD_SHA = "6dcbd2575d7d97bf08b14409965af613a8f808f8";
 
-class StubPullRequestHeadReader extends GithubPullRequestHeadReader {
+class StubPullRequestHeadReader implements PullRequestHeadReader {
   readonly readPullRequests: { readonly pullRequestNumber: number; readonly workflowNames: readonly string[] }[] = [];
 
   private readonly unfinished: readonly string[];
@@ -49,13 +41,12 @@ class StubPullRequestHeadReader extends GithubPullRequestHeadReader {
   private readonly branch: string;
 
   constructor(head: { readonly unfinished?: readonly string[]; readonly hasGateResultAfterChecks?: boolean; readonly branch?: string } = {}) {
-    super(UNREACHABLE_GITHUB_CLIENT);
     this.unfinished = head.unfinished ?? [];
     this.hasGateResultAfterChecks = head.hasGateResultAfterChecks ?? false;
     this.branch = head.branch ?? "thin-factory/KUD-42";
   }
 
-  override read(pullRequestNumber: number, workflowNames: readonly string[]): Promise<GateHeadFacts> {
+  read(pullRequestNumber: number, workflowNames: readonly string[]): Promise<GateHeadFacts> {
     this.readPullRequests.push({ pullRequestNumber, workflowNames });
     const unfinishedWorkflows = workflowNames.filter((workflowName) => this.unfinished.includes(workflowName));
     return Promise.resolve({ sha: CHECKED_HEAD_SHA, branch: this.branch, unfinishedWorkflows, hasGateResultAfterChecks: this.hasGateResultAfterChecks });
@@ -78,8 +69,8 @@ class StubIssueStatusReader implements TrackerIssueStatusReader {
 }
 
 interface GateRunCollaborators {
-  readonly gateRoundReader?: GithubGateRoundReader;
-  readonly pullRequestHeadReader?: GithubPullRequestHeadReader;
+  readonly gateRoundReader?: GateRoundReader;
+  readonly pullRequestHeadReader?: PullRequestHeadReader;
   readonly issueStatusReader?: TrackerIssueStatusReader;
 }
 
