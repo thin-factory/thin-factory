@@ -19,7 +19,7 @@ describe("LinearPickSnapshotReader.read", () => {
     const linearApi = GraphqlApiStub.answering(await LinearFixture.read("pick-candidates.json"));
     const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
 
-    const candidates = await new LinearPickSnapshotReader(client, "KUD").read(["KUD-4", "KUD-3"]);
+    const candidates = await new LinearPickSnapshotReader(client, "1a2b3c4d5e6f").read(["KUD-4", "KUD-3"]);
 
     assert.deepEqual(candidates, [
       {
@@ -45,22 +45,22 @@ describe("LinearPickSnapshotReader.read", () => {
     ]);
   });
 
-  it("asks Linear for the picked Issues of the Project's team with the pick-candidate guard query", async () => {
+  it("asks Linear for the picked Issues of the Linear project with the pick-candidate guard query", async () => {
     const linearApi = GraphqlApiStub.answering(await LinearFixture.read("pick-candidates.json"));
     const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
     const pickCandidateQuery = await readFile(new URL("../../../providers/tracker/linear/guard-queries/pick-candidate.graphql", import.meta.url), "utf8");
 
-    await new LinearPickSnapshotReader(client, "KUD").read(["KUD-4", "OPS-7", "KUD-3"]);
+    await new LinearPickSnapshotReader(client, "1a2b3c4d5e6f").read(["KUD-4", "OPS-7", "KUD-3", "nonsense"]);
 
     assert.equal(linearApi.requests.length, 1);
-    assert.deepEqual(linearApi.requests[0]?.body, { query: pickCandidateQuery, variables: { team: "KUD", numbers: [4, 3] } });
+    assert.deepEqual(linearApi.requests[0]?.body, { query: pickCandidateQuery, variables: { project: "1a2b3c4d5e6f", numbers: [4, 7, 3] } });
   });
 
   it("reads nothing from Linear when the agent picked nothing", async () => {
     const linearApi = GraphqlApiStub.answering();
     const client = new LinearGuardClient({ apiKey: "lin_api_key", fetchImplementation: linearApi.fetch, thinFactoryDirectory: THIN_FACTORY_DIRECTORY });
 
-    const candidates = await new LinearPickSnapshotReader(client, "KUD").read([]);
+    const candidates = await new LinearPickSnapshotReader(client, "1a2b3c4d5e6f").read([]);
 
     assert.deepEqual(candidates, []);
     assert.equal(linearApi.requests.length, 0);

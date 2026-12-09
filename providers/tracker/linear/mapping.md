@@ -2,13 +2,13 @@
 
 How the Thin Factory's terms map onto Linear, the Project's Tracker. `providers/tracker/linear/usage.md` says how to read and change them.
 
-## Team
+## Linear project
 
-The Project's Issues live in one Linear team. Its key is `tracker.team` in `.thin-factory/config.yml`, for example `KUD`. Issue identifiers are Linear's own, for example `KUD-42`. An Issue's reference in a PR title is its identifier in parentheses, for example `(KUD-42)`.
+The Project's Issues are the Issues of one Linear project, whatever their team. It is `tracker.project` in `.thin-factory/config.yml`: the slug ID, the last part of the Linear project's URL, for example `1a2b3c4d5e6f` for `https://linear.app/acme/project/wall-1a2b3c4d5e6f`. Ignore Issues outside it. Issue identifiers are Linear's own and carry their team's key, for example `KUD-42`. An Issue's reference in a PR title is its identifier in parentheses, for example `(KUD-42)`.
 
 ## Statuses
 
-Each Thin Factory status is the team's workflow state with exactly that name, state type and color, in this order.
+Each Thin Factory status is, in each team that has Issues in the Linear project, the team's workflow state with exactly that name, state type and color, in this order.
 
 | Order | Thin Factory status | Linear workflow state | State type | Color |
 | --- | --- | --- | --- | --- |
@@ -22,7 +22,7 @@ Each Thin Factory status is the team's workflow state with exactly that name, st
 | 8 | Done | `Done` | completed | `#5e6ad2` |
 | 9 | Canceled | `Canceled` | canceled | `#95a2b3` |
 
-- **Order** is relative. A state's `position` sits between those of its neighbours in the table, and other team states may sit in between. Linear fills a started state's circle by its position among the started states, so the order sets the icons.
+- **Order** is relative. A state's `position` sits between those of its neighbours in the table, and other states of the team may sit in between. Linear fills a started state's circle by its position among the started states, so the order sets the icons.
 - **Statuses the guards read by name** (`src/guards/pick-guard.ts`, `src/guards/caps-snapshot-reader.ts`, `src/step-run/gate-step-runner.ts`): a Build picks only from Todo and claims into In Progress, a Fix Build picks only from Needs Fix and claims into Fixing, `max_building` counts only Issues In Progress, `max_builds_per_day` counts only moves into In Progress, `max_fixing` counts Issues in Fixing, `max_fix_builds_per_day` counts moves into Fixing, `max_in_review` counts In Review and In Progress for a Build, and the Gate judges only a PR whose Issue is In Review. A misnamed state yields no pick, a count of 0, or a skipped Gate, without any error.
 
 Ignore Issues in any other workflow state.

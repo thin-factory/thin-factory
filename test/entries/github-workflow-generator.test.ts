@@ -60,7 +60,7 @@ class GeneratedWorkflowOf {
 }
 
 const PINNED_CONFIG = "thin_factory_version: v0.1.0\n";
-const PINNED_CONFIG_WITH_LINEAR_TRACKER = `${PINNED_CONFIG}tracker: { provider: linear, team: KUD }\n`;
+const PINNED_CONFIG_WITH_LINEAR_TRACKER = `${PINNED_CONFIG}tracker: { provider: linear, project: 1a2b3c4d5e6f }\n`;
 const PINNED_CONFIG_WITH_GITHUB_TRACKER = `${PINNED_CONFIG}tracker: { provider: github, project: acme/7 }\n`;
 
 describe("GithubWorkflowGenerator.generate notice", () => {

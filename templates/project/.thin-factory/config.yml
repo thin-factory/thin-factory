@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=config.schema.json
 thin_factory_version: <pinned Thin Factory ref>
-tracker: { provider: linear, team: <Linear team key> }
+tracker: { provider: linear, project: <Linear project slug ID> }
 # tracker: { provider: github, project: <organization>/<Project number>, repository: <owner>/<repository, when the Issues live elsewhere> }
 code_host: { provider: github, repository: <owner>/<repository> }
 owners: [<Owner GitHub login>]

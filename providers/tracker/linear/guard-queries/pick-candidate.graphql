@@ -1,5 +1,5 @@
-query PickCandidates($team: String!, $numbers: [Float!]!) {
-  issues(filter: { team: { key: { eq: $team } }, number: { in: $numbers } }, first: 250) {
+query PickCandidates($project: String!, $numbers: [Float!]!) {
+  issues(filter: { project: { slugId: { eq: $project } }, number: { in: $numbers } }, first: 250) {
     nodes {
       id
       identifier

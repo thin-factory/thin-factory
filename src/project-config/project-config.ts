@@ -33,7 +33,7 @@ export class HarnessConfig {
 
 export interface LinearTrackerConfig {
   readonly provider: "linear";
-  readonly team: string | undefined;
+  readonly project: string;
 }
 
 export interface GithubProjectReference {
