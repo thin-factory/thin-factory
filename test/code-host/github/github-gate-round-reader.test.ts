@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
-import { GithubGateRoundReader } from "../../src/guards/github-gate-round-reader.ts";
-import { GithubGuardClient } from "../../src/code-host/github/github-guard-client.ts";
-import { GithubApiStub, type GithubAnswers } from "../support/github-api-stub.ts";
+import { GithubGateRoundReader } from "../../../src/code-host/github/github-gate-round-reader.ts";
+import { GithubGuardClient } from "../../../src/code-host/github/github-guard-client.ts";
+import { GithubApiStub, type GithubAnswers } from "../../support/github-api-stub.ts";
 
 const COMMITS_PATH = "/repos/mohasarc/sandbox/pulls/57/commits?per_page=100&page=1";
 
@@ -18,7 +18,7 @@ interface CommitStatus {
 
 class GateRoundAnswers {
   static async commits(): Promise<readonly { readonly sha: string }[]> {
-    return JSON.parse(await readFile(new URL("../fixtures/github-api/pull-request-commits.json", import.meta.url), "utf8")) as { readonly sha: string }[];
+    return JSON.parse(await readFile(new URL("../../fixtures/github-api/pull-request-commits.json", import.meta.url), "utf8")) as { readonly sha: string }[];
   }
 
   static statusPathOf(sha: string): string {

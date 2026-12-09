@@ -9,11 +9,11 @@ import { GithubWorkflowGenerator, type PinnedProjectConfig } from "../entries/gi
 import { LocalEntry, type LocalEventOptions } from "../entries/local-entry.ts";
 import { LocalStepStarter } from "../entries/local-step-starter.ts";
 import type { StepStarter, StepStartRequest } from "../entries/step-starter.ts";
-import { GithubGateRoundReader } from "../guards/github-gate-round-reader.ts";
+import { GithubGateRoundReader } from "../code-host/github/github-gate-round-reader.ts";
 import { GithubGuardClient } from "../code-host/github/github-guard-client.ts";
 import { GithubStatusLineWriter } from "../code-host/github/github-status-line-writer.ts";
 import type { PullRequestStatusLineWriter } from "../code-host/pull-request-status-line-writer.ts";
-import { GithubPullRequestHeadReader } from "../guards/github-pull-request-head-reader.ts";
+import { GithubPullRequestHeadReader } from "../code-host/github/github-pull-request-head-reader.ts";
 import { CapsSnapshotReader } from "../guards/caps-snapshot-reader.ts";
 import type { ProjectConfig } from "../project-config/project-config.ts";
 import { ProjectConfigLoader } from "../project-config/project-config-loader.ts";
