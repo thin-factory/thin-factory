@@ -50,6 +50,11 @@ Ask, one at a time, only what step 1 didn't settle:
 5. Priorities, in order.
 6. Anti-goals: what the Project deliberately doesn't do.
 7. Ready bar additions: what a Ready Issue carries in this Project on top of `kits/shared/ready-bar.md`. "None" is an answer.
+8. When the Project repository is public (`gh repo view --json visibility`), who may make an Issue Ready. Tell the Owner that anyone can open an Issue, and that once one meets the Ready bar a Build runs on that person's text. Then ask how an Issue whose author isn't an Owner becomes Ready, offering:
+   - only after an Owner comments approving it, the same as an Owner's Issue is Ready
+   - never by Triage: the Owner moves it to Todo by hand
+
+   Write the answer into the Ready bar additions in `.thin-factory/project.md` (step 5), as a requirement every Step reads, and tell the Owner this is where to change it later.
 
 ## 3. Walk the config
 
